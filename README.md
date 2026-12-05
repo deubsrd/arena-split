@@ -39,6 +39,10 @@ Escolha no lobby da TV (botões ou ▲ ▼ no controle remoto) ou na sala online
 - Soldado novo: membros arredondados com joelho e cotovelo, capacete, colete com porta-carregadores e mochila; segura a arma com as duas mãos, mira para cima e para baixo, agacha dobrando as pernas, abaixa a arma correndo e inclina a arma na recarga. O corpo caído usa as mesmas peças.
 - Zumbis com os braços esticados para a frente (estavam para trás).
 
+## Extras
+- Tiro atravessa parede fina (madeira, chapa de contêiner e de galpão, lataria, vidro) e perde dano; concreto e tronco seguram. Sniper atravessa duas e perde menos; escopeta não atravessa.
+- Modo realista (botão no lobby e na sala): dano 1,6×, sem mira na tela, sem minimapa e sem números de dano, renasce em 5 s.
+
 ## Física
 - Motor de física cannon-es: objetos soltos pelo mapa (cones, baldes, caixas de papelão, galões, tambores, paletes, pneus, sacos de areia) que caem, rolam e se empilham.
 - Barris e caixotes também são soltos: dá para empurrar (devagar, porque são pesados), derrubar com tiro e jogar longe com explosão.

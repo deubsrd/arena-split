@@ -205,6 +205,9 @@ const M = {
   car: [0x8a2c22, 0x2a4c6e, 0xd0c8b0, 0x3d4a2a].map(c => pm({ color: c, rough: .32, metal: .5 }, 'metal'))
 };
 const lam = o => GFX.mat(o); // materiais simples (cor sólida) dos modelos
+// quanto dano sobra depois de atravessar (madeira, chapa de contêiner e de galpão, lataria, vidro)
+// penT: espessura máxima que a bala vence (contêiner e carro são ocos por dentro)
+[M.plank, M.crate].forEach(m => { m.userData.pen = .65; m.userData.penT = .4; }); M.cont.forEach(m => { m.userData.pen = .5; m.userData.penT = 2.7; }); M.roof.userData.pen = .5; M.roof.userData.penT = .4; M.car.forEach(m => { m.userData.pen = .55; m.userData.penT = 2.2; }); M.glass.userData.pen = .9; M.glass.userData.penT = 2.2;
 const MAPG = new THREE.Group(); scene.add(MAPG); // tudo do mapa atual (trocar de mapa limpa este grupo)
 let ground = null, GROUND_SND = 'dirt';
 function buildGround(D) {
@@ -556,7 +559,7 @@ function mergeStatic() {
   }
   STATIC.length = 0;
 }
-let PROPID = 0, CAMRAY = [], SPAWNS = [], COOP_SPAWN = [], BASEPICK = 0, WATER = [], MAPID = '';
+let REAL = store('as-real') === '1', PROPID = 0, CAMRAY = [], SPAWNS = [], COOP_SPAWN = [], BASEPICK = 0, WATER = [], MAPID = '';
 
 /* ---------- minimapa (fundo pré-desenhado) ---------- */
 const MM_S = 4; let MM_W = 0;
@@ -1520,6 +1523,7 @@ function setTxt(H, k, el, v, html) { if (H.cache[k] === v) return; H.cache[k] = 
 function note(p, txt, big) { p.note = txt; p.noteT = big ? 2.6 : 1.6; p.noteBig = !!big; if (NET.role === 'host' && p.i !== NET.me) emit(['nt', txt, !!big]); }
 function feed(html) { emit(['fd', html]); const d = document.createElement('div'); d.innerHTML = html; $('feed').prepend(d); setTimeout(() => d.remove(), 4100); while ($('feed').children.length > 4) $('feed').lastChild.remove(); }
 function dmgNum(p, d, head) {
+  if (REAL) return; // realista: sem números de dano
   if (NET.role === 'host' && p.i !== NET.me) { emit(['dn', Math.round(d), !!head]); return; }
   const H = HUD[p.i]; if (H.nums.childElementCount > 5) H.nums.firstChild.remove();
   const e = document.createElement('b'); e.textContent = Math.round(d); if (head) e.className = 'hd';
@@ -1633,6 +1637,7 @@ function onData(i, c, d) {
   else if (d.t === 'lobby') { if (state === 'end') toLobby(); }
   else if (d.t === 'mode') { if (state === 'lobby' && (d.m === 'vs' || d.m === 'coop')) setMode(d.m); }
   else if (d.t === 'map') { if (state === 'lobby' && typeof d.id === 'string') setMap(d.id); }
+  else if (d.t === 'real') { if (state === 'lobby') setReal(!!d.v); }
   else if (d.t === 'ready') { if (state === 'lobby') { p.ready = !!d.v; updLobby(); checkStart(); } }
 }
 // pacote do convidado online: [seq, mx, my, flags, yaw, pitch, j, r, s, c, a, g, x, y, z, vx, vz, vy, -, spawnN, eyeH]
@@ -1773,6 +1778,27 @@ function firstHit(p, origin, dir, range) {
   }
   return null;
 }
+// a parede é fina o bastante? raio de volta, de um pouco além, procura a face de saída
+const ray2 = new THREE.Raycaster(), _tp = new THREE.Vector3(), _td = new THREE.Vector3();
+function thinAt(x, dir, T) { _tp.copy(x.point).addScaledVector(dir, T + .02); ray2.set(_tp, _td.copy(dir).negate()); ray2.far = T + .02; const h = ray2.intersectObject(x.object, false)[0]; return !!h && h.distance > .03; }
+// tiro atravessando: fuzil, SMG e pistola passam 1 parede fina; sniper passa 2 e perde menos; escopeta não passa
+function shotHit(p, origin, dir, range, W) {
+  ray.set(origin, dir); ray.far = range;
+  const hits = ray.intersectObjects(RAYOBJ, false), thru = [];
+  let pm = 1, pen = W.pel > 1 ? 0 : W.snd === 4 ? 2 : 1;
+  for (const x of hits) {
+    const u = x.object.userData || {};
+    if (u.pl !== undefined) { if (u.pl === p.i) continue; const o = P[u.pl]; if (!o.alive || !o.active || mode === 'coop') continue; }
+    if (u.z && !u.z.alive) continue;
+    if (u.barrel && !u.barrel.alive) continue;
+    if (u.crate && !u.crate.alive) continue;
+    if (u.rag && !u.rag.on) continue;
+    const mu = x.object.material && x.object.material.userData, k = mu ? mu.pen : 0;
+    if (k && pen > 0 && !(u.pl !== undefined || u.z || u.barrel || u.crate || u.prop || u.rag) && thinAt(x, dir, mu.penT || .4)) { pm *= W.snd === 4 ? Math.min(.88, k + .25) : k; pen--; thru.push(x); continue; }
+    x.pm = pm; x.thru = thru; return x;
+  }
+  return thru.length ? { miss: true, thru, pm } : null;
+}
 function fire(p) {
   const W = WEAP[p.cur], st = p.w[p.cur];
   if (st.mag <= 0) { if (st.res > 0) startReload(p); else if (!p.prevF) { sfxP(p, 'empty'); note(p, 'SEM MUNIÇÃO — TROQUE DE ARMA'); } p.cd = .25; return; }
@@ -1794,7 +1820,8 @@ function castShot(p, W) {
   const out = [];
   for (let k = 0; k < W.pel; k++) {
     tmpD.set((Math.random() - .5) * 2 * sp, (Math.random() - .5) * 2 * sp, -1).normalize().applyEuler(p.cam.rotation);
-    const h = firstHit(p, eyeV, tmpD, W.range);
+    const r = shotHit(p, eyeV, tmpD, W.range, W), h = r && !r.miss ? r : null;
+    if (r) r.thru.forEach(x => spark(x.point, 0, x.face ? x.face.normal.clone().transformDirection(x.object.matrixWorld) : null)); // furo na parede atravessada
     const end = h ? h.point.clone() : eyeV.clone().addScaledVector(tmpD, W.range);
     if (k < 3) tracer(p.ads > .5 && W.scope ? eyeV.clone().addScaledVector(tmpD, .5).setY(eyeV.y - .1) : muzzle, end);
     if (!h) { out.push({ end }); continue; }
@@ -1802,7 +1829,7 @@ function castShot(p, W) {
     const nrm = isStatic && h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : null;
     spark(h.point, u.pl !== undefined ? 0xb0121a : u.z ? 0x3f6b1c : u.crate ? 0x9a7440 : u.rag ? (u.rag.kind === 'zom' ? 0x3f6b1c : 0xb0121a) : 0, nrm);
     if (u.rag && PH) PH.hitRag(u.rag, u.seg, h.point, tmpD, W.dmg * .45); // corpo no chão também sente o tiro (só visual)
-    out.push({ end, u, point: h.point.clone(), dist: h.distance, n: nrm });
+    out.push({ end, u, point: h.point.clone(), dist: h.distance, n: nrm, pm: h.pm });
   }
   return out;
 }
@@ -1823,7 +1850,7 @@ function shotKick(p, W) {
 // dano de um projétil: cabeça ×2, pernas ×0,72; cai com a distância (escopeta já cai por bago)
 const FALL = { rifle: [45, 130, .72], smg: [18, 55, .6], pistol: [22, 70, .65], sniper: null, shotgun: null };
 function hitDmg(W, k, u, dist) {
-  let d = W.dmg * (u.head ? 2 : u.leg ? .72 : 1);
+  let d = W.dmg * (u.head ? 2 : u.leg ? .72 : 1) * (REAL ? 1.6 : 1);
   if (W.pel > 1) d *= Math.max(.35, 1 - dist / W.range);
   const f = FALL[k]; if (f && dist > f[0]) d *= Math.max(f[2], 1 - (1 - f[2]) * (dist - f[0]) / (f[1] - f[0]));
   return d;
@@ -1834,7 +1861,7 @@ function applyHits(p, W, hits, pred) {
   SHOT_PRED = pred;
   for (const h of hits) {
     const u = h.u; if (!u) continue;
-    const d = hitDmg(W, p.cur, u, h.dist || 0);
+    const d = hitDmg(W, p.cur, u, h.dist || 0) * (h.pm || 1);
     if (u.pl !== undefined) { const o = P[u.pl]; if (o.inv <= 0) { dmgTotal += d; hitAny = true; head = head || u.head; victim = o; } }
     else if (u.z) { hitAny = true; head = head || u.head; hurtZombie(u.z, d, p, u.head, h.point, W.push * 2); }
     else if (u.barrel) { u.barrel.hp -= d; if (u.barrel.hp <= 0) blowBarrel(u.barrel, p); else if (PH) PH.hitProp(u.barrel.pr, h.point, shotDir(p, h.point), W.dmg * .35); }
@@ -1876,7 +1903,7 @@ function remoteShot(p, d) {
     else if (kind === 6) { const pr = PH && PH.byId(idx); if (pr && !pr.ref) u = { prop: pr }; }
     const nn = kind === 5 && e.length >= 10 ? new THREE.Vector3(+e[7] || 0, +e[8] || 0, +e[9] || 0) : null;
     if (kind) spark(end, kind === 1 ? 0xb0121a : kind === 2 ? 0x3f6b1c : kind === 4 ? 0x9a7440 : 0, nn && nn.lengthSq() > .5 ? nn.normalize() : null);
-    if (u) hits.push({ u, point: end, dist });
+    if (u) hits.push({ u, point: end, dist, pm: kind !== 5 && e.length >= 8 ? clamp(+e[7] || 1, .2, 1) : 1 });
   });
   EMIT_OFF--;
   applyHits(p, W, hits, true);
@@ -1901,7 +1928,7 @@ function damage(v, d, a, what, from) {
     else note(other(v), 'SEU PARCEIRO CAIU — AGUENTE!');
     return;
   }
-  v.rt = CFG.respawn;
+  v.rt = REAL ? 5 : CFG.respawn;
   if (a && a !== v) { a.kills++; vib(a, [30, 40, 60]); note(a, 'ABATE  +1'); feed(`<b style="color:var(--p${a.i + 1})">P${a.i + 1}</b> ✕ <b style="color:var(--p${v.i + 1})">P${v.i + 1}</b> · ${what}`); if (a.kills >= CFG.kills) setTimeout(() => { if (state === 'play') endMatch(); }, 900); }
   else { v.kills = Math.max(0, v.kills - 1); feed(`<b style="color:var(--p${v.i + 1})">P${v.i + 1}</b> ${what === 'QUEDA' ? 'caiu de muito alto' : 'se explodiu'} · −1`); }
 }
@@ -2229,7 +2256,8 @@ function drawHUD(p, dt) {
   setTxt(H, 'note', H.note, p.note); H.note.style.opacity = p.noteT > 0 ? 1 : 0; H.note.classList.toggle('big', !!p.noteBig);
   const scoped = !!(W.scope && p.ads > .7 && p.alive);
   H.scope.classList.toggle('on', scoped);
-  H.cross.style.opacity = p.alive && !scoped && !p.sprint && !p.zip ? (p.ads > .5 ? .6 : 1) : 0;
+  H.cross.style.opacity = p.alive && !scoped && !p.sprint && !p.zip && !REAL ? (p.ads > .5 ? .6 : 1) : 0;
+  H.mini.style.display = REAL ? 'none' : '';
   H.cross.style.transform = `scale(${(1 + (p.inp.f ? .25 : 0) + Math.min(1, p.vel.length() / CFG.speed) * .3) * (p.ads > .5 ? .6 : 1)})`;
   H.cross.classList.toggle('af', !!p.afOn);
   let m = '';
@@ -2410,7 +2438,7 @@ const ONL = (() => {
     const z = [];
     ZOMB.forEach((q, i) => { if (q.alive || q.dying > 0) z.push([i, r2(q.pos.x), r2(q.pos.y), r2(q.pos.z), r2(q.yaw), q.type === 'b' ? 2 : q.type === 'r' ? 1 : 0, (q.alive ? 1 : 0) | (q.climb ? 2 : 0) | (q.dying > 0 ? 4 : 0), q.atk > .7 ? r2(q.atk) : 0, r2(q.speed), r2(q.dying)]); });
     const m = {
-      t: 'w', n: ++wseq, st: state, mode, mp: MAPID, ct: r2(countT), tm: r2(matchT), pf: pausedFrom ? 1 : 0, wv: wave, ts: toSpawn, it: r2(interT),
+      t: 'w', n: ++wseq, st: state, mode, mp: MAPID, re: REAL ? 1 : 0, ct: r2(countT), tm: r2(matchT), pf: pausedFrom ? 1 : 0, wv: wave, ts: toSpawn, it: r2(interT),
       rd: [P[0].ready ? 1 : 0, P[1].ready ? 1 : 0],
       pl: [plArr(P[0]), plArr(P[1])],
       me: [Math.max(0, Math.round(g.hp)), Math.round(g.ar), ORDER.indexOf(g.cur), st.mag, st.res, g.gren, r2(Math.max(0, g.rl)), r2(Math.max(0, g.swapT)), r2(Math.max(0, g.throwT)), g.shots, r2(Math.max(0, g.rt)), g.rtt],
@@ -2428,6 +2456,7 @@ const ONL = (() => {
     if (m.n <= lastN && lastN - m.n < 100000) return; // chegou atrasado (canal sem ordem)
     lastN = m.n; snapAt = performance.now();
     if (m.mp && m.mp !== MAPID && MAPS[m.mp]) loadMap(m.mp); // quem criou a sala trocou o mapa
+    if (!!m.re !== REAL) { REAL = !!m.re; realUI(); }
     const prev = state;
     if (m.mode !== mode) { mode = m.mode; modeUI(mode); }
     state = m.st; countT = m.ct; matchT = m.tm; pausedFrom = !!m.pf; wave = m.wv; toSpawn = m.ts; interT = m.it;
@@ -2612,7 +2641,8 @@ const ONL = (() => {
       else if (u.prop) { e[3] = 6; e[4] = u.prop.i; }
       else if (u.rag) { e[3] = 0; }
       else { e[3] = 5; if (h.n) e.push(r2(h.n.x), r2(h.n.y), r2(h.n.z)); }
-      if (counts) { dmg += hitDmg(W, p.cur, u, h.dist || 0); head = head || !!u.head; hit = true; }
+      if (counts) { dmg += hitDmg(W, p.cur, u, h.dist || 0) * (h.pm || 1); head = head || !!u.head; hit = true; }
+      if (e[3] !== 5 && h.pm < 1) e[7] = r2(h.pm);
       return e;
     });
     if (hit) { p.hitT = .18; p.headHit = head; sfx(head ? 'head' : 'hit'); dmgNum(p, dmg, head); localVib(18); } else localVib(W.snd === 4 ? 40 : 8);
@@ -2709,6 +2739,7 @@ const ONL = (() => {
     $('tvBack').onclick = leave;
     $('olobby').querySelectorAll('[data-m]').forEach(el => el.onclick = () => pickMode(el.dataset.m));
     $('olobby').querySelectorAll('[data-map]').forEach(el => el.onclick = () => pickMap(el.dataset.map));
+    $('olobby').querySelector('[data-real]').onclick = () => { if (state !== 'lobby') return; if (NET.role === 'host') setReal(!REAL); else if (connected) sendMsg({ t: 'real', v: !REAL }); };
     $('oReady').onclick = toggleReady;
     $('oStart').onclick = () => tryStart(true);
     $('oShare').onclick = share;
@@ -2815,9 +2846,9 @@ function frame(now) {
 /* ---------- peças dos outros mapas (materiais criados só quando o mapa usa) ---------- */
 const MMF = {
   conc: () => tm('concrete', { rough: .9 }, undefined, [4, 4]),
-  shed: () => tm('container', { rough: .6, metal: .4 }, 0x7d8a90, [3, 3], 'metal'),
-  shedB: () => tm('container', { rough: .6, metal: .4 }, 0x3d5a78, [3, 3], 'metal'),
-  shedR: () => tm('container', { rough: .6, metal: .4 }, 0x8a3a2a, [3, 3], 'metal'),
+  shed: () => penM(tm('container', { rough: .6, metal: .4 }, 0x7d8a90, [3, 3], 'metal'), .5),
+  shedB: () => penM(tm('container', { rough: .6, metal: .4 }, 0x3d5a78, [3, 3], 'metal'), .5),
+  shedR: () => penM(tm('container', { rough: .6, metal: .4 }, 0x8a3a2a, [3, 3], 'metal'), .5),
   rack: () => pm({ color: 0xd2661c, rough: .5, metal: .5 }, 'metal'), rackB: () => pm({ color: 0x2b5c9a, rough: .5, metal: .5 }, 'metal'),
   yellow: () => pm({ color: 0xd8a51c, rough: .45, metal: .4 }, 'metal'), hull: () => pm({ color: 0x5a1e1a, rough: .6, metal: .3 }, 'metal'), hullD: () => pm({ color: 0x1c1c1e, rough: .7 }, 'metal'),
   white: () => pm({ color: 0xd6d4cc, rough: .6 }), tank: () => pm({ color: 0xc9c9c2, rough: .4, metal: .6 }, 'metal'), dark: () => pm({ color: 0x2a2a28, rough: .6, metal: .5 }, 'metal'),
@@ -2827,6 +2858,7 @@ const MMF = {
   fence: () => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.strokeStyle = '#b4b8b2'; g.lineWidth = 2; for (let i = -64; i < 128; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 64, 64); g.stroke(); g.beginPath(); g.moveTo(i + 64, 0); g.lineTo(i, 64); g.stroke(); } const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.encoding = THREE.sRGBEncoding; return GFX.mat({ map: t, alphaTest: .4, side: THREE.DoubleSide, rough: .5, metal: .5 }); },
   pool: () => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,.85)'); gr.addColorStop(.45, 'rgba(255,255,255,.3)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; return t; }
 };
+function penM(m, k) { m.userData.pen = k; m.userData.penT = .4; return m; }
 const MMC = {}; const MM = k => MMC[k] || (MMC[k] = MMF[k]());
 const lightCap = () => Q.level === 'alta' ? 6 : Q.level === 'media' ? 2 : 0;
 // mancha de luz no chão (barata: soma cor) e, se couber, uma luz de verdade
@@ -3191,6 +3223,9 @@ function loadMap(id) {
 }
 function mapUI() { document.querySelectorAll('[data-map]').forEach(el => el.classList.toggle('sel', el.dataset.map === MAPID)); document.querySelectorAll('.mapName').forEach(el => { el.textContent = MAPS[MAPID].name; }); }
 // troca de mapa (só no lobby). Online: quem criou a sala manda o mapa no estado do mundo
+// modo realista: dano 1,6×, sem mira na tela, sem minimapa e sem números; renasce em 5 s
+function realUI() { document.querySelectorAll('[data-real]').forEach(el => { el.classList.toggle('on', REAL); el.textContent = 'MODO REALISTA: ' + (REAL ? 'SIM' : 'NÃO'); }); }
+function setReal(v) { if (state !== 'lobby' || NET.role === 'client') return; REAL = !!v; store('as-real', REAL ? '1' : '0'); realUI(); updLobby(); broadcast(); }
 function setMap(id) {
   if (!MAPS[id] || id === MAPID || state !== 'lobby' || NET.role === 'client') return;
   store('as-map', id); loadMap(id);
@@ -3206,6 +3241,9 @@ window.__AS = { P, MAPS, loadMap, setMap, toLobby, renderer, get map() { return 
     box.innerHTML = MAPORDER.map(k => `<button class="mapb" data-map="${k}"><b>${MAPS[k].name}</b><span>${MAPS[k].desc}</span></button>`).join('');
   });
   $('mapsTV').querySelectorAll('[data-map]').forEach(el => el.onclick = () => setMap(el.dataset.map));
+  ['mapsTV', 'mapsOn'].forEach(id => { const b = document.createElement('button'); b.className = 'tbtn realb'; b.dataset.real = '1'; $(id).after(b); });
+  document.querySelector('#lobby [data-real]').onclick = () => setReal(!REAL);
+  realUI();
 })();
 loadMap(store('as-map') || 'campo');
 P.forEach(p => { p.active = true; spawn(p, true); });
