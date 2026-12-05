@@ -162,6 +162,7 @@ input.code{font:700 26px Oswald;letter-spacing:6px;text-transform:uppercase;widt
 <div class="ov" id="rot"><div class="ph"></div><h1>GIRE O CELULAR</h1><p>O controle funciona na horizontal.</p></div>
 
 <script src="lib/peerjs.min.js"></script>
+<script src="config.js"></script>
 <script src="data.js"></script>
 <script>
 {
@@ -388,9 +389,9 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 const ICE = { iceServers: [
   { urls: 'stun:stun.cloudflare.com:3478' },
   { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] },
-  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
-  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }
 ] };
+(() => { const T = window.AS_TURN || {}; if (!T.app || !T.key) return; fetch(`https://${T.app}.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(T.key)}`).then(r => r.json()).then(l => { if (Array.isArray(l) && l.length) ICE.iceServers = l.concat(ICE.iceServers.filter(x => String(x.urls).includes('stun'))); }).catch(() => { }); })();
 let fails = 0, connT = 0, connecting = false;
 function newPeer() {
   if (peer) try { peer.destroy(); } catch (e) { }

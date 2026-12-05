@@ -8,9 +8,20 @@ const MAXH = 6;                                   // jogadores humanos (celulare
 const ICE = { iceServers: [
   { urls: 'stun:stun.cloudflare.com:3478' },
   { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] },
-  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
-  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }
 ], sdpSemantics: 'unified-plan' };
+// servidor de retransmissão (TURN) próprio: liga aparelhos em redes diferentes (4G, operadoras com CGNAT)
+let turnReady = null;
+function loadTurn() {
+  if (turnReady) return turnReady;
+  const T = window.AS_TURN || {};
+  if (!T.app || !T.key) return (turnReady = Promise.resolve());
+  turnReady = fetch(`https://${T.app}.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(T.key)}`)
+    .then(r => r.json()).then(list => { if (Array.isArray(list) && list.length) ICE.iceServers = list.concat(ICE.iceServers.filter(s => String(s.urls).includes('stun'))); })
+    .catch(() => { });
+  return turnReady;
+}
+loadTurn();
 const TVM = !!window.AS_TV, STUB = {};
 const $ = id => document.getElementById(id) || (STUB[id] || (STUB[id] = document.createElement('div')));
 const UA = navigator.userAgent;
@@ -1647,6 +1658,7 @@ function hostStart() {
 // abre (ou reabre) a sala sempre com o MESMO código, para o link continuar valendo
 function hostPeer() {
   clearTimeout(reopenT);
+  if (!loadTurn.done) { loadTurn().then(() => { loadTurn.done = 1; hostPeer(); }); return; }
   if (peer && !peer.destroyed) try { peer.destroy(); } catch (_) { }
   const pr = peer = new Peer(OPREFIX + room, { debug: 1, config: ICE, pingInterval: 4000 });
   pr.on('open', () => { if (pr !== peer) return; idTries = 0; roomOpened = true; showWarn(''); showRoom(); });
@@ -1764,6 +1776,7 @@ let joinFails = 0;
 let joinT = 0;
 function clientJoin(code) {
   ROLE = 'client'; room = code.toUpperCase();
+  if (!loadTurn.done) { loadTurn().then(() => { loadTurn.done = 1; clientJoin(code); }); return; }
   clearTimeout(joinT);
   if (typeof Peer === 'undefined') { showWarn('Sem internet.'); return; }
   const tries = () => joinFails >= 24 ? false : true;
@@ -1784,10 +1797,22 @@ function clientJoin(code) {
 }
 function clientConnect(again) {
   const c = peer.connect(OPREFIX + room, { metadata: { v: 4, uid: clientUID, prof: AS.loadProfile() }, serialization: 'json', reliable: false });
-  const to = setTimeout(() => { if (hostConn !== c) { try { c.close(); } catch (_) { } again(1000, 'A sala não respondeu, tentando de novo…'); } }, 9000);
-  c.on('open', () => { hostConn = c; clearTimeout(to); joinFails = 0; showWarn(''); });
+  let ice = '';
+  const msg = t => { $('joinMsg').textContent = t; };
+  // acompanha a ligação direta entre os aparelhos
+  const watch = setInterval(() => {
+    const pc = c.peerConnection; if (!pc) return;
+    if (pc.iceConnectionState !== ice) {
+      ice = pc.iceConnectionState;
+      if (ice === 'checking') msg(`Sala ${room} encontrada. Ligando os aparelhos…`);
+      if (ice === 'failed') { clearInterval(watch); clearTimeout(to); try { c.close(); } catch (_) { } joinFails += 3;
+        again(2000, (window.AS_TURN && window.AS_TURN.key ? 'Ligação falhou, tentando de novo…' : 'A rede bloqueou a ligação direta (comum no 4G). Tentando de novo… Se continuar, use o mesmo Wi-Fi.')); }
+    }
+  }, 300);
+  const to = setTimeout(() => { clearInterval(watch); if (hostConn !== c) { try { c.close(); } catch (_) { } again(1000, ice === 'checking' || ice === 'new' ? 'A ligação está demorando, tentando de novo…' : 'A sala não respondeu, tentando de novo…'); } }, 22000);
+  c.on('open', () => { hostConn = c; clearTimeout(to); clearInterval(watch); joinFails = 0; showWarn(''); });
   c.on('data', clientData);
-  c.on('close', () => { if (hostConn === c) { hostConn = null; showWarn('Conexão com o anfitrião caiu. Reconectando…'); joinFails = 0; joinT = setTimeout(() => clientJoin(room), 1500); } });
+  c.on('close', () => { clearInterval(watch); if (hostConn === c) { hostConn = null; showWarn('Conexão com o anfitrião caiu. Reconectando…'); joinFails = 0; joinT = setTimeout(() => clientJoin(room), 1500); } });
   c.on('error', () => { });
 }
 let ROSTER = [];
