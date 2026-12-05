@@ -161,6 +161,35 @@ window.GFX = (() => {
       blobs(w, h, H, M, w * h / 500, w / 120, w / 50, rng(93), .3);
       return make(w, h, H, (x, y, i) => M[i] > 0 ? RGB([132, 124, 110], .8 + M[i] * .4) : n1[i] > .62 ? RGB([92, 104, 54], .8 + n2[i] * .3) : RGB([126, 104, 70], .8 + n2[i] * .35), 2);
     },
+    concrete() { // piso de concreto em placas, com manchas de óleo e desgaste
+      const w = S(), h = w, n = fbm(w, h, 24, 24, 3, 161), big = fbm(w, h, 3, 3, 4, 162), oil = fbm(w, h, 5, 5, 4, 163), H = new Float32Array(w * h), j = Math.max(1, w / 128);
+      for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { const joint = x < j || y < j; H[i] = joint ? .1 : .5 + n[i] * .12; }
+      return make(w, h, H, (x, y, i) => { if (H[i] < .2) return RGB([70, 70, 68], .9); let c = lerpC([150, 148, 142], [118, 116, 110], smooth(.35, .75, big[i])); c = lerpC(c, [62, 60, 56], smooth(.66, .82, oil[i]) * .7); return RGB(c, .88 + n[i] * .2); }, 1.2);
+    },
+    mud() { // chão de mata: terra escura, folhas caídas e raízes
+      const w = S(), h = w, n1 = fbm(w, h, 4, 4, 4, 171), n2 = fbm(w, h, 40, 40, 2, 172), H = new Float32Array(w * h), M = new Float32Array(w * h);
+      for (let i = 0; i < H.length; i++) H[i] = n1[i] * .3 + n2[i] * .25;
+      blobs(w, h, H, M, w * h / 140, w / 160, w / 60, rng(173), .18);
+      return make(w, h, H, (x, y, i) => {
+        if (M[i] > 0) { const t = M[i]; return RGB(t > .66 ? [86, 64, 34] : t > .33 ? [112, 86, 44] : [70, 82, 38], .75 + n2[i] * .4); }
+        return RGB(lerpC([58, 46, 32], [84, 70, 48], smooth(.35, .7, n1[i])), .8 + n2[i] * .3);
+      }, 2.2);
+    },
+    water() { // água: ondinhas no relevo, cor quase toda do reflexo
+      const w = S() / 2, h = w, a = fbm(w, h, 12, 12, 3, 181), b = fbm(w, h, 26, 26, 2, 182), H = new Float32Array(w * h);
+      for (let i = 0; i < H.length; i++) H[i] = a[i] * .6 + b[i] * .4;
+      return make(w, h, H, (x, y, i) => RGB([34, 52, 56], .85 + a[i] * .2), 1.6);
+    },
+    straw() { // telhado de palha
+      const w = S() / 2, h = w, st = fbm(w, h, 64, 3, 2, 191), n = fbm(w, h, 6, 6, 3, 192), H = new Float32Array(w * h), rows = 8;
+      for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { const ry = (y / h * rows) % 1; H[i] = st[i] * .6 + ry * .4; }
+      return make(w, h, H, (x, y, i) => RGB(lerpC([150, 124, 72], [96, 80, 46], smooth(.3, .8, n[i])), (.7 + st[i] * .4) * (.8 + ((y / h * rows) % 1) * .3)), 2.5);
+    },
+    bark() { // casca de árvore
+      const w = S() / 4, h = w, st = fbm(w, h, 10, 2, 3, 201), n = fbm(w, h, 24, 24, 2, 202), H = new Float32Array(w * h);
+      for (let i = 0; i < H.length; i++) H[i] = st[i] * .7 + n[i] * .3;
+      return make(w, h, H, (x, y, i) => RGB([82, 66, 48], .6 + st[i] * .6), 3);
+    },
     container(hex) { // chapa ondulada pintada, com ferrugem
       const w = S(), h = w / 2, n = fbm(w, h, 16, 8, 3, 101), rust = fbm(w, h, 10, 5, 4, 102 + (hex & 255)), streak = fbm(w, h, 48, 3, 2, 103), H = new Float32Array(w * h), ribs = 26;
       const base = [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255];
@@ -236,26 +265,45 @@ window.GFX = (() => {
 
   /* ---------- céu ---------- */
   // pinta o céu uma vez num cubo e usa como fundo e como luz ambiente/reflexo (PBR)
-  function sky(renderer, scene, sunDir, skyK = .32) {
-    const sk = new THREE.Sky(); sk.scale.setScalar(1000);
-    const u = sk.material.uniforms;
-    u.turbidity.value = 3.2; u.rayleigh.value = 2.4; u.mieCoefficient.value = .003; u.mieDirectionalG.value = .84;
-    u.sunPosition.value.copy(sunDir).multiplyScalar(400);
-    // o céu de Preetham passa de 1.0; reduz antes de guardar no cubo (8 bits) para não estourar em branco
-    sk.material.fragmentShader = sk.material.fragmentShader.replace('gl_FragColor = vec4( retColor, 1.0 );', 'gl_FragColor = vec4( retColor * SKYK * vec3( 0.84, 0.95, 1.14 ), 1.0 );');
-    sk.material.defines = { SKYK: skyK.toFixed(3) };
-    const sc = new THREE.Scene(); sc.add(sk);
+  // céu de cada mapa. o: { turb, ray, mie, k, tint } de dia; { night, top, hor, glow, stars } à noite; fog força a cor da neblina
+  let skyRT = null, skyEnv = null;
+  function sky(renderer, scene, sunDir, o = {}) {
+    const sc = new THREE.Scene();
+    if (o.night) { // degradê escuro, brilho da lua e estrelas
+      const mat = new THREE.ShaderMaterial({
+        side: THREE.BackSide, depthWrite: false,
+        uniforms: { top: { value: new THREE.Color(o.top) }, hor: { value: new THREE.Color(o.hor) }, glow: { value: new THREE.Color(o.glow) }, moon: { value: sunDir.clone().normalize() } },
+        vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: 'uniform vec3 top, hor, glow, moon; varying vec3 vD; void main(){ float h = max(vD.y, 0.0); vec3 c = mix(hor, top, pow(h, 0.45)); float m = max(dot(vD, moon), 0.0); c += glow * (pow(m, 900.0) * 9.0 + pow(m, 24.0) * 0.25); if (vD.y < 0.0) c = hor * 0.75; gl_FragColor = vec4(c, 1.0); }'
+      });
+      sc.add(new THREE.Mesh(new THREE.SphereGeometry(900, 32, 16), mat));
+      const r = rng(91), n = o.stars === undefined ? 700 : o.stars, pos = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { const a = r() * Math.PI * 2, y = .08 + r() * .92, q = Math.sqrt(1 - y * y); pos[i * 3] = Math.cos(a) * q * 800; pos[i * 3 + 1] = y * 800; pos[i * 3 + 2] = Math.sin(a) * q * 800; }
+      const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      sc.add(new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xc8d4ff, size: isTV ? 1 : 1.5, sizeAttenuation: false })));
+    } else {
+      const sk = new THREE.Sky(); sk.scale.setScalar(1000);
+      const u = sk.material.uniforms, t = o.tint || [.84, .95, 1.14];
+      u.turbidity.value = o.turb || 3.2; u.rayleigh.value = o.ray || 2.4; u.mieCoefficient.value = o.mie || .003; u.mieDirectionalG.value = .84;
+      u.sunPosition.value.copy(sunDir).multiplyScalar(400);
+      // o céu de Preetham passa de 1.0; reduz antes de guardar no cubo (8 bits) para não estourar em branco
+      sk.material.fragmentShader = sk.material.fragmentShader.replace('gl_FragColor = vec4( retColor, 1.0 );', `gl_FragColor = vec4( retColor * SKYK * vec3( ${t[0].toFixed(3)}, ${t[1].toFixed(3)}, ${t[2].toFixed(3)} ), 1.0 );`);
+      sk.material.defines = { SKYK: (o.k || .32).toFixed(3) };
+      sc.add(sk);
+    }
+    if (skyRT) skyRT.dispose(); if (skyEnv) skyEnv.dispose();
     const size = isTV ? 128 : 256;
-    const rt = new THREE.WebGLCubeRenderTarget(size, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    const rt = skyRT = new THREE.WebGLCubeRenderTarget(size, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     const cc = new THREE.CubeCamera(1, 2000, rt); sc.add(cc);
     cc.update(renderer, sc);
     // cor do horizonte (média de 4 lados) para a neblina emendar com o céu
     const px = new Uint8Array(4), acc = [0, 0, 0]; let n = 0;
-    [0, 1, 4, 5].forEach(f => { try { renderer.readRenderTargetPixels(rt, size / 2 | 0, (size * .45) | 0, 1, 1, px, f); acc[0] += px[0]; acc[1] += px[1]; acc[2] += px[2]; n++; } catch (e) { } });
+    if (!o.fog) [0, 1, 4, 5].forEach(f => { try { renderer.readRenderTargetPixels(rt, size / 2 | 0, (size * .45) | 0, 1, 1, px, f); acc[0] += px[0]; acc[1] += px[1]; acc[2] += px[2]; n++; } catch (e) { } });
     scene.background = rt.texture;
     let env = null;
-    if (Q.pbr) { const pm = new THREE.PMREMGenerator(renderer); env = pm.fromCubemap(rt.texture).texture; scene.environment = env; pm.dispose(); }
-    const fog = n ? new THREE.Color().setRGB(acc[0] / n / 255, acc[1] / n / 255, acc[2] / n / 255) : new THREE.Color(0xa9b8b0);
+    if (Q.pbr) { const pm = new THREE.PMREMGenerator(renderer); env = skyEnv = pm.fromCubemap(rt.texture).texture; scene.environment = env; pm.dispose(); }
+    sc.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.material) x.material.dispose(); });
+    const fog = o.fog !== undefined ? new THREE.Color(o.fog) : n ? new THREE.Color().setRGB(acc[0] / n / 255, acc[1] / n / 255, acc[2] / n / 255) : new THREE.Color(0xa9b8b0);
     return { fog, env };
   }
 

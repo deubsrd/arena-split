@@ -24,6 +24,13 @@ Ao vivo: https://arena-split.pages.dev (para abrir direto no modo TV: `?tv`; par
 - Efeitos: clarão em estrela, luz do tiro, cápsulas, buracos de bala, poeira e sangue no impacto, explosão com fogo, fumaça e mancha queimada.
 - Som: tiros em camadas com eco, som abafado de longe, lado certo no fone (online) e passos que mudam com o chão.
 
+## Mapas
+Escolha no lobby da TV (botões ou ▲ ▼ no controle remoto) ou na sala online (quem criou a sala decide; o convidado pode pedir outro).
+- **Campo de Treino**: pátio com sacos de areia, pátio de contêineres, colina com torre e tirolesa, pista de obstáculos e vila.
+- **Porto** (fim de tarde): cais com dois pórticos e navio atracado, pilhas de contêineres com escadas, pontes e tirolesas, armazém com estantes, cobertura de carga, tanques e vagões.
+- **Galpão** (noite): armazém com estantes cheias de caixas que caem, mezanino com escada, escritório, pátio com caminhões, tanques cercados e postes acesos.
+- **Selva**: base avançada com sacos de areia, casamata e torre, igarapé raso com duas pontes, palafitas, heliponto e mata fechada (as folhas não seguram tiro, os troncos sim).
+
 ## Física
 - Motor de física cannon-es: objetos soltos pelo mapa (cones, baldes, caixas de papelão, galões, tambores, paletes, pneus, sacos de areia) que caem, rolam e se empilham.
 - Barris e caixotes também são soltos: dá para empurrar (devagar, porque são pesados), derrubar com tiro e jogar longe com explosão.

@@ -98,6 +98,12 @@ canvas{display:block}
 .mode span{font-size:clamp(12px,1.6vh,15px);opacity:.75}
 .mode.sel{border-color:var(--sand);background:rgba(217,196,143,.16)}
 .mode.sel b{color:var(--sand)}
+.maps{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:94vw}
+.mapb{font:inherit;color:inherit;padding:7px 14px;border-radius:12px;background:rgba(0,0,0,.4);border:3px solid rgba(255,255,255,.15);cursor:pointer;text-align:left;min-width:150px}
+.mapb b{display:block;font:600 clamp(15px,2.2vh,20px) Oswald,sans-serif;letter-spacing:1px}
+.mapb span{font-size:clamp(11px,1.4vh,13px);opacity:.7}
+.mapb.sel{border-color:var(--sand);background:rgba(217,196,143,.16)}.mapb.sel b{color:var(--sand)}
+.mapb:disabled{cursor:default}.mapb:focus{outline:3px solid #fff;outline-offset:2px}
 .cards{display:flex;gap:4vw;position:relative}
 .card{width:clamp(200px,24vh,300px);background:rgba(0,0,0,.45);border-radius:16px;padding:14px;text-align:center;border:3px solid var(--c)}
 .card h2{white-space:nowrap;margin:0 0 8px;font:700 clamp(24px,3.6vh,36px) Oswald,sans-serif;color:var(--c);letter-spacing:2px}
@@ -222,7 +228,7 @@ body.touch #feed{left:10px;right:auto;top:160px;transform:none;text-align:left;f
 body.touch #join{top:auto;bottom:10px;right:auto;left:50%;transform:translateX(-50%);padding:6px 10px;font-size:12px}
 body.touch #join .qr{display:none}
 body.touch #join b{font-size:15px}
-@media (max-height:500px){.screen{gap:8px;justify-content:flex-start;padding:10px}.choice{padding:14px 18px}.pane{padding:12px}.how{font-size:12px;line-height:1.4}.logo.sm{font-size:30px}.oslots{gap:10px}.ocard{width:auto;min-width:140px;padding:6px 14px}.ocard h2{font-size:18px;margin:0 0 2px}.ocard .st{margin-top:2px;font-size:14px}.modes{gap:10px}.mode{padding:6px 12px;width:auto;max-width:300px}.mode b{font-size:18px}.mode span{font-size:11px}.ob{min-height:42px;padding:8px 18px;font-size:16px}.oqr .qr{width:90px}.olrow{gap:16px}}
+@media (max-height:500px){.mapb{min-width:0;padding:4px 10px}.mapb span{display:none}.mapb b{font-size:14px}.screen{gap:8px;justify-content:flex-start;padding:10px}.choice{padding:14px 18px}.pane{padding:12px}.how{font-size:12px;line-height:1.4}.logo.sm{font-size:30px}.oslots{gap:10px}.ocard{width:auto;min-width:140px;padding:6px 14px}.ocard h2{font-size:18px;margin:0 0 2px}.ocard .st{margin-top:2px;font-size:14px}.modes{gap:10px}.mode{padding:6px 12px;width:auto;max-width:300px}.mode b{font-size:18px}.mode span{font-size:11px}.ob{min-height:42px;padding:8px 18px;font-size:16px}.oqr .qr{width:90px}.olrow{gap:16px}}
 </style>
 </head>
 <body>
@@ -240,13 +246,14 @@ body.touch #join b{font-size:15px}
     <div class="mode" data-m="vs"><b>⚔ 1 CONTRA 1</b><span>Mata-mata: primeiro a 10 abates ou mais abates em 6 min</span></div>
     <div class="mode" data-m="coop"><b>🧟 NÓS × ZUMBIS</b><span>Cooperativo em ondas. Dá para jogar sozinho</span></div>
   </div>
+  <div class="maps" id="mapsTV"></div>
   <div class="cards">
     <div class="card" id="c1" style="--c:var(--p1)"><h2>JOGADOR 1</h2><div class="qr" id="q1">…</div><div class="st" id="st1">CONECTANDO…</div></div>
     <div class="card" id="c2" style="--c:var(--p2)"><h2>JOGADOR 2</h2><div class="qr" id="q2">…</div><div class="st" id="st2">CONECTANDO…</div></div>
   </div>
   <div class="lrow"><span class="code" id="code"></span><button class="tbtn" id="tvBack">◀ MENU</button><button class="tbtn" id="qBtn">QUALIDADE</button><button class="tbtn" id="fsBtn">⛶ TELA CHEIA</button><button class="tbtn" id="goBtn">▶ COMEÇAR</button></div>
   <div class="how">Leia o QR do seu jogador com a câmera do celular, escolha o modo e toque em <b>PRONTO</b>. No celular dá para <b>ajustar o HUD</b> antes de começar.<br>
-  Controle remoto / teclado: <b>◀ ▶</b> troca o modo · <b>OK</b> começa · <b>F</b> tela cheia</div>
+  Controle remoto / teclado: <b>◀ ▶</b> troca o modo · <b>▲ ▼</b> troca o mapa · <b>OK</b> começa · <b>F</b> tela cheia</div>
 </div>
 
 <div id="endS" class="hide">
@@ -291,6 +298,7 @@ body.touch #join b{font-size:15px}
     <button class="mode" data-m="vs"><b>⚔ 1 CONTRA 1</b><span>Primeiro a 10 abates ou mais abates em 6 min</span></button>
     <button class="mode" data-m="coop"><b>🧟 NÓS × ZUMBIS</b><span>Cooperativo em ondas. Dá para jogar sozinho</span></button>
   </div>
+  <div class="maps" id="mapsOn"></div>
   <div class="row"><button class="ob" id="oReady">ESTOU PRONTO</button><button class="ob ghost" id="oStart">▶ COMEÇAR</button></div>
   <div class="olstat" id="olStat"></div>
   <div class="how" id="oHint"></div>
