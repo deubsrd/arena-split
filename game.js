@@ -2110,6 +2110,7 @@ function frame(now) { FRAMES++;
   $('touch').classList.toggle('on', inMatch && TOUCH && !$('pause').classList.contains('on'));
   renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.setScissor(0, 0, innerWidth, innerHeight);
   renderer.render(scene, cam);
+  msFrame(dt);
 }
 function updSmokesVis(t) {
   for (const S of SMOKES) { if (S.t <= 0) continue; const age = 13 - S.t, grow = Math.min(1, age / 1.6), fade = Math.min(1, S.t / 2.5);
@@ -2204,6 +2205,126 @@ function deadUI() {
 $('dkits').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.k; sendKit(i); $('dkits').querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b)); });
 setInterval(deadUI, 200);
 buildMenu(); scr('menu');
+
+
+/* ================= MEU SOLDADO: personagem 3D, kits, peças e retículo ================= */
+const MS = { r: null, scene: null, cam: null, C: null, gun: null, yaw: .5, dist: 4.4, open: false, tab: 'pers', kit: 0, slot: 'pri', anim: 'mirar' };
+function msInit() {
+  if (MS.r) return;
+  const cv = $('msView');
+  MS.r = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+  MS.scene = new THREE.Scene();
+  MS.scene.add(new THREE.HemisphereLight(0xe8efe4, 0x4b4334, .95));
+  const sun = new THREE.DirectionalLight(0xfff1d6, .8); sun.position.set(3, 6, 4); MS.scene.add(sun);
+  const fl = new THREE.Mesh(new THREE.CircleGeometry(1.4, 32), new THREE.MeshLambertMaterial({ color: 0x3a4230 })); fl.rotation.x = -Math.PI / 2; MS.scene.add(fl);
+  MS.cam = new THREE.PerspectiveCamera(30, 1, .1, 50);
+  // girar com o dedo / mouse, aproximar com pinça / roda
+  let drag = null, pinch = 0;
+  cv.addEventListener('pointerdown', e => { drag = { x: e.clientX }; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener('pointermove', e => { if (!drag) return; MS.yaw -= (e.clientX - drag.x) * .012; drag.x = e.clientX; });
+  cv.addEventListener('pointerup', () => drag = null); cv.addEventListener('pointercancel', () => drag = null);
+  cv.addEventListener('wheel', e => { e.preventDefault(); MS.dist = clamp(MS.dist + e.deltaY * .003, 1.6, 6); }, { passive: false });
+  cv.addEventListener('touchmove', e => { if (e.touches.length === 2) { const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY); if (pinch) MS.dist = clamp(MS.dist - (d - pinch) * .01, 1.4, 5); pinch = d; drag = null; } }, { passive: true });
+  cv.addEventListener('touchend', () => pinch = 0);
+}
+function msChar() {
+  const id = PROF.char;
+  AS.loadChar(id).then(g => {
+    if (PROF.char !== id) return;
+    if (MS.C) MS.scene.remove(MS.C.g);
+    MS.C = AS.makeChar(g, { cor: AS.PCOL[ME % 6] }); MS.C.g.rotation.y = 0; MS.scene.add(MS.C.g); MS.C.play(MS.anim, 0); MS.gunKey = ''; msGun();
+  });
+}
+function msGun() {
+  if (!MS.C) return;
+  const K = PROF.kits[MS.kit], w = K.pri, key = JSON.stringify(w);
+  if (MS.gunKey === key) return; MS.gunKey = key;
+  if (MS.gun) MS.C.g.remove(MS.gun);
+  const g = gunModel(w.id, AS.partOp('skin', w.skin).c, w); const k = AS.charById(PROF.char).h / 1.8;
+  g.position.set(.1, 1.24 * k, -.42); g.scale.setScalar(.95); MS.C.g.add(g); MS.gun = g;
+}
+function msFrame(dt) {
+  if (!MS.open || !MS.r) return;
+  const cv = $('msView'), w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== Math.round(w * Math.min(devicePixelRatio, 2)) || cv.height !== Math.round(h * Math.min(devicePixelRatio, 2))) { MS.r.setPixelRatio(Math.min(devicePixelRatio, 2)); MS.r.setSize(w, h, false); MS.cam.aspect = w / h; MS.cam.updateProjectionMatrix(); }
+  const k = AS.charById(PROF.char).h / 1.8;
+  MS.cam.position.set(Math.sin(MS.yaw) * -MS.dist, 1.05 * k + (MS.dist < 2 ? .35 : 0), Math.cos(MS.yaw) * -MS.dist); MS.cam.lookAt(0, (MS.dist < 2 ? 1.4 : .95) * k, 0);
+  if (MS.C) { MS.C.update(dt); if (MS.gun) MS.gun.rotation.x = 0; }
+  MS.r.render(MS.scene, MS.cam);
+}
+function openSoldado() { msInit(); MS.open = true; $('soldado').classList.remove('hide'); msChar(); msRender(); }
+function closeSoldado() { MS.open = false; $('soldado').classList.add('hide'); AS.saveProfile(PROF); pushProf(); buildMenu(); }
+$('msBtn').onclick = openSoldado; $('msBtn2').onclick = openSoldado; $('msClose').onclick = closeSoldado;
+$('msTabs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; MS.tab = b.dataset.t; msRender(); });
+$('msAnim').onclick = () => { MS.anim = MS.anim === 'mirar' ? 'parado' : MS.anim === 'parado' ? 'andar' : MS.anim === 'andar' ? 'comemorar' : 'mirar'; if (MS.C) MS.C.play(MS.anim, .2); };
+function save() { AS.saveProfile(PROF); msGun(); }
+function bars(wid, parts) {
+  const A = AS.stats(wid, {}), B = AS.stats(wid, parts);
+  return AS.BARS.map(([nome, f]) => { const a = clamp(f(A), 0, 1), b = clamp(f(B), 0, 1), d = b - a; return `<div class="bar"><span>${nome}</span><div class="bt"><i style="width:${(a * 100).toFixed(0)}%"></i><b class="${d > .005 ? 'up' : d < -.005 ? 'dn' : ''}" style="width:${(b * 100).toFixed(0)}%"></b></div></div>`; }).join('');
+}
+function opts(list, cur, attr) { return list.map(([id, nome]) => `<button class="op${id === cur ? ' sel' : ''}" data-${attr}="${id}">${esc(nome)}</button>`).join(''); }
+function msRender() {
+  document.querySelectorAll('#msTabs button').forEach(b => b.classList.toggle('sel', b.dataset.t === MS.tab));
+  const el = $('msBody');
+  if (MS.tab === 'pers') {
+    el.innerHTML = `<label class="fld">Nome<input class="tx" id="msNome" maxlength="16" value="${esc(PROF.nome)}"></label>
+      <div class="grid3">${AS.CHARS.map(c => `<button class="ch${c.id === PROF.char ? ' sel' : ''}" data-c="${c.id}"><img src="assets/chars/${c.id}.webp" alt=""><b>${c.nome}</b><small>${esc(c.desc)}</small></button>`).join('')}</div>
+      <div class="st4">${[['Partidas', PROF.stats.partidas], ['Vitórias', PROF.stats.vitorias], ['Abates', PROF.stats.abates], ['Mortes', PROF.stats.mortes], ['Precisão', (PROF.stats.tiros ? Math.round(PROF.stats.acertos / PROF.stats.tiros * 100) : 0) + '%']].map(([a, b]) => `<div><b>${b}</b><span>${a}</span></div>`).join('')}</div>`;
+    $('msNome').onchange = e => { PROF.nome = e.target.value.trim().slice(0, 16) || 'Soldado'; save(); };
+  } else if (MS.tab === 'kits') {
+    const K = PROF.kits[MS.kit], W = K[MS.slot] || K.pri;
+    const isW = MS.slot === 'pri' || MS.slot === 'sec';
+    let h = `<div class="seg">${PROF.kits.map((k, i) => `<button class="${i === MS.kit ? 'sel' : ''}" data-kit="${i}">${esc(k.nome)}</button>`).join('')}</div>
+      <label class="fld">Nome do kit<input class="tx" id="msKn" maxlength="14" value="${esc(K.nome)}"></label>
+      <label class="ck"><input type="radio" name="usar" ${PROF.kit === MS.kit ? 'checked' : ''} id="msUse"> Usar este kit na próxima partida</label>
+      <div class="seg">${[['pri', 'Principal'], ['sec', 'Secundária'], ['exp', 'Explosivo'], ['tac', 'Complementar']].map(([s, n]) => `<button class="${s === MS.slot ? 'sel' : ''}" data-slot="${s}">${n}</button>`).join('')}</div>`;
+    if (isW) {
+      const list = (MS.slot === 'pri' ? AS.PRI : AS.SEC).map(id => [id, WEAP[id].name]);
+      h += `<div class="ops">${opts(list, W.id, 'w')}</div>`;
+      ['sight', 'barrel', 'mag', 'grip', 'skin'].forEach(part => {
+        if (!AS.partAllowed(W.id, part)) return;
+        h += `<div class="prow"><span>${AS.PARTS[part].nome}</span><div class="ops">${AS.PARTS[part].ops.map(o => `<button class="op${(W[part] || AS.PARTS[part].ops[0].id) === o.id ? ' sel' : ''}" data-part="${part}" data-v="${o.id}">${part === 'skin' ? `<i class="sw" style="background:#${o.c.toString(16).padStart(6, '0')}"></i>` : ''}${esc(o.nome)}</button>`).join('')}</div></div>`;
+      });
+      if (WEAP[W.id].scope) h += `<p class="obs">A sniper usa a luneta própria.</p>`;
+      if (WEAP[W.id].melee) h += `<p class="obs">A faca não leva peças: ataque corpo a corpo, ${WEAP.knife.dmg} de dano.</p>`;
+      else h += `<h4>Números da arma <small>cinza = sem peças · cor = com as peças</small></h4>${bars(W.id, W)}`;
+    } else {
+      const C = MS.slot === 'exp' ? AS.EXP : AS.TAC;
+      h += `<div class="ops col">${Object.entries(C).map(([id, o]) => `<button class="op${K[MS.slot] === id ? ' sel' : ''}" data-x="${id}"><b>${o.nome}</b><small>${o.desc}</small></button>`).join('')}</div>`;
+    }
+    el.innerHTML = h;
+    $('msKn').onchange = e => { K.nome = e.target.value.trim().slice(0, 14) || ('KIT ' + (MS.kit + 1)); save(); msRender(); };
+    $('msUse').onchange = () => { PROF.kit = MS.kit; save(); sendKit(MS.kit); };
+  } else {
+    const X = PROF.cross;
+    el.innerHTML = `<div class="xprev" id="xprev">${AS.crossSVG(X)}</div>
+      <div class="ops">${opts(AS.CROSS_STYLES, X.style, 'xs')}</div>
+      <label class="fld">Cor <span class="row">${['#ffffff', '#7ee06a', '#ffd23a', '#ff4b3e', '#3dd6ff', '#ff4bd8'].map(c => `<button class="swb${X.color === c ? ' sel' : ''}" data-xc="${c}" style="background:${c}"></button>`).join('')}<input type="color" id="xcol" value="${X.color}"></span></label>
+      <label class="fld">Tamanho <input type="range" id="xsize" min="10" max="64" value="${X.size}"></label>
+      <label class="fld">Espessura <input type="range" id="xthick" min="1" max="6" value="${X.thick}"></label>
+      <label class="fld">Espaçamento <input type="range" id="xgap" min="0" max="20" value="${X.gap}"></label>
+      <label class="ck"><input type="checkbox" id="xout" ${X.outline ? 'checked' : ''}> Contorno escuro</label>
+      <button class="big ghost" id="xreset">PADRÃO</button>`;
+    const upd = () => { $('xprev').innerHTML = AS.crossSVG(X); save(); };
+    $('xsize').oninput = e => { X.size = +e.target.value; upd(); }; $('xthick').oninput = e => { X.thick = +e.target.value; upd(); }; $('xgap').oninput = e => { X.gap = +e.target.value; upd(); };
+    $('xout').onchange = e => { X.outline = e.target.checked; upd(); }; $('xcol').oninput = e => { X.color = e.target.value; upd(); };
+    $('xreset').onclick = () => { PROF.cross = Object.assign({}, AS.CROSS_DEF); save(); msRender(); };
+  }
+}
+$('msBody').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const K = PROF.kits[MS.kit], d = b.dataset;
+  if (d.c) { PROF.char = d.c; save(); msChar(); }
+  else if (d.kit) { MS.kit = +d.kit; MS.gunKey = ''; msGun(); }
+  else if (d.slot) MS.slot = d.slot;
+  else if (d.w) { K[MS.slot] = { id: d.w, sight: 'iron', barrel: 'none', mag: 'std', grip: 'none', skin: K[MS.slot].skin || 'preto' }; save(); }
+  else if (d.part) { K[MS.slot][d.part] = d.v; save(); }
+  else if (d.x) { K[MS.slot] = d.x; save(); }
+  else if (d.xs) { PROF.cross.style = d.xs; save(); }
+  else if (d.xc) { PROF.cross.color = d.xc; save(); }
+  else return;
+  msRender();
+});
 
 BASEPICK = PICK.length;
 window.__AS = { AG, H, ZOMB, get state() { return state; }, get countT() { return countT; }, get frames() { return FRAMES; }, get ROLE() { return ROLE; }, get ME() { return ME; }, SET, setMode: m => setMode(m), matchStart: () => matchStart(), hostStart, LOCAL };

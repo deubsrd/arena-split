@@ -138,6 +138,39 @@ input.code{font:700 24px Oswald;letter-spacing:6px;text-transform:uppercase;widt
 #set button{width:40px;height:36px;border-radius:8px;border:0;background:rgba(255,255,255,.14);color:#fff;font-size:15px}
 .mdesc{opacity:.65;font-size:13px;margin:8px 0 0}
 .bigt{font:700 clamp(44px,10vh,100px) Oswald,sans-serif;line-height:1;text-align:center;margin-top:4vh}
+/* meu soldado */
+.msw{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:16px;width:min(1180px,100%);min-height:calc(100% - 10px)}
+@media(max-width:760px),(max-height:480px) and (max-width:1000px){.msw{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr)}}
+@media(max-width:560px){.msw{grid-template-columns:1fr}}
+.msl{display:flex;flex-direction:column;gap:8px;min-height:260px}
+#msView{flex:1;width:100%;min-height:240px;border-radius:14px;background:radial-gradient(ellipse at 50% 40%,#5d6a4c,#20261a);touch-action:none;cursor:grab}
+.msb{justify-content:center}.obs{opacity:.6;font-size:12px}
+.msr{display:flex;flex-direction:column;gap:10px;min-width:0}
+.seg{display:flex;border-radius:10px;overflow:hidden;border:2px solid rgba(255,255,255,.2);flex-wrap:wrap}
+.seg button{flex:1;font:700 14px Oswald;letter-spacing:1px;padding:10px 8px;border:0;background:transparent;color:#fff;min-height:42px}
+.seg button.sel{background:var(--ol)}
+#msBody{display:flex;flex-direction:column;gap:10px;overflow:auto}
+.fld{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:13px}
+.ck{display:flex;align-items:center;gap:8px;font-size:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.grid3 .ch small{font:500 11px Inter;opacity:.65;text-align:center}
+.st4{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;text-align:center}
+.st4 div{background:rgba(255,255,255,.06);border-radius:8px;padding:8px 2px}.st4 b{display:block;font:700 20px Oswald}.st4 span{font-size:11px;opacity:.7}
+.ops{display:flex;flex-wrap:wrap;gap:6px}.ops.col{flex-direction:column}
+.op{background:rgba(255,255,255,.08);border:2px solid transparent;border-radius:9px;color:#fff;font:600 13px Inter;padding:8px 10px;text-align:left;display:inline-flex;gap:6px;align-items:center;flex-direction:row}
+.ops.col .op{flex-direction:column;align-items:flex-start}.op small{opacity:.65;font-weight:500}
+.op.sel{border-color:var(--sand);background:rgba(217,196,143,.18)}
+.sw{width:14px;height:14px;border-radius:4px;display:inline-block;border:1px solid #0008}
+.prow{display:grid;grid-template-columns:96px 1fr;gap:8px;align-items:start}.prow>span{font-size:13px;opacity:.75;padding-top:9px}
+h4{margin:6px 0 0;font:700 15px Oswald;letter-spacing:1px}h4 small{font:500 11px Inter;opacity:.6;letter-spacing:0}
+.bar{display:grid;grid-template-columns:140px 1fr;gap:8px;align-items:center;font-size:12px}
+.bt{position:relative;height:10px;background:rgba(255,255,255,.08);border-radius:5px;overflow:hidden}
+.bt i{position:absolute;left:0;top:0;bottom:0;background:rgba(255,255,255,.35)}
+.bt b{position:absolute;left:0;top:0;bottom:0;background:var(--sand);opacity:.85;height:4px;top:6px}
+.bt b.up{background:#7ee06a}.bt b.dn{background:#ff6b5e}
+.xprev{height:150px;border-radius:12px;background:linear-gradient(#a9b8b0 50%,#77746a 50%);display:flex;align-items:center;justify-content:center}
+.swb{width:30px;height:30px;border-radius:8px;border:2px solid #0006}.swb.sel{outline:3px solid var(--sand)}
+input[type=color]{width:44px;height:32px;border:0;background:none}
 /* pausa */
 .ov{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(10,13,8,.94);padding:18px;z-index:8;overflow:auto;touch-action:auto}
 .ov.on{display:flex}
@@ -171,7 +204,7 @@ input.code{font:700 24px Oswald;letter-spacing:6px;text-transform:uppercase;widt
   <div class="box"><h3>SEU SOLDADO</h3>
     <div class="row" style="margin-bottom:10px"><input class="tx" id="nome" maxlength="16" placeholder="Seu nome" style="flex:1"></div>
     <div id="chars"></div></div>
-  <div class="box"><h3>KIT</h3><div id="kits"></div></div>
+  <div class="box"><h3>KIT</h3><div id="kits"></div><div class="row" style="margin-top:10px"><button class="big ghost" id="msBtn">MEU SOLDADO · montar kits, peças e retículo</button></div></div>
   <div class="box"><div class="row" style="justify-content:space-between">
     <button class="big" id="criar">CRIAR SALA</button>
     <div class="row"><input class="tx code" id="code" maxlength="5" placeholder="CÓDIGO" autocomplete="off"><button class="big green" id="entrar">ENTRAR</button></div></div>
@@ -185,7 +218,7 @@ input.code{font:700 24px Oswald;letter-spacing:6px;text-transform:uppercase;widt
   <div class="row" style="justify-content:center"><a id="rlink" href="#"></a><button class="big ghost" id="rcopy">COPIAR LINK</button></div>
   <div class="box"><h3 id="rcount">JOGADORES</h3><div id="rplayers"></div></div>
   <div class="box"><h3>PARTIDA</h3><div id="set"></div></div>
-  <div class="row" style="justify-content:center"><button class="big ghost" id="rready">ESTOU PRONTO</button><button class="big ghost" id="rteam">TROCAR EQUIPE</button><button class="big" id="rstart">▶ COMEÇAR</button><button class="big ghost" id="rsair">SAIR</button></div>
+  <div class="row" style="justify-content:center"><button class="big ghost" id="rready">ESTOU PRONTO</button><button class="big ghost" id="rteam">TROCAR EQUIPE</button><button class="big" id="rstart">▶ COMEÇAR</button><button class="big ghost" id="msBtn2">MEU SOLDADO</button><button class="big ghost" id="rsair">SAIR</button></div>
   <div id="rwarn"></div>
   <p class="keys">PC: WASD anda · mouse mira · clique atira · botão direito mira · Shift corre · Espaço pula · C agacha · R recarrega · Q troca arma · G explosivo · F complementar · H cura · Tab placar · Esc pausa</p>
 </div>
@@ -197,6 +230,14 @@ input.code{font:700 24px Oswald;letter-spacing:6px;text-transform:uppercase;widt
   <p class="sub" id="endGuest">Aguardando o anfitrião escolher revanche ou voltar à sala.</p>
 </div>
 
+<div class="scr hide" id="soldado" style="z-index:7;background:#161b12">
+  <div class="msw">
+    <div class="msl"><canvas id="msView"></canvas><div class="row msb"><button class="big ghost" id="msAnim">POSE</button><span class="obs">arraste para girar · pinça ou roda para aproximar</span></div></div>
+    <div class="msr"><div class="row" style="justify-content:space-between"><div class="logo" style="font-size:26px;margin:0">MEU SOLDADO</div><button class="big" id="msClose">PRONTO</button></div>
+      <div class="seg" id="msTabs"><button data-t="pers">PERSONAGEM</button><button data-t="kits">KITS</button><button data-t="cross">RETÍCULO</button></div>
+      <div id="msBody"></div></div>
+  </div>
+</div>
 <div class="ov" id="pause"><h1>PAUSA</h1>
   <div class="cfg">
     <label>Sensibilidade no toque<input type="range" id="sens" min="0.3" max="3" step="0.05"></label>
