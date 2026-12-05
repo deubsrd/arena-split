@@ -1,0 +1,84 @@
+/* Arena Split v4 — personagens 3D (.glb): carga, cópia por jogador, cor da equipe, LOD e animações */
+(function (G) {
+'use strict';
+const AS = G.AS = G.AS || {};
+const BASE = (G.AS_BASE || '') + 'assets/chars/';
+const cache = {};        // id -> Promise<gltf>
+AS.loadChar = id => {
+  if (!cache[id]) cache[id] = new Promise((res, rej) => new THREE.GLTFLoader().load(BASE + id + '.glb', g => {
+    // cores por vértice vêm lineares; o jogo não usa gestão de cor, então volta para sRGB
+    const done = new Set();
+    g.scene.traverse(o => { const a = o.isMesh && o.geometry.attributes.color; if (!a || done.has(a)) return; done.add(a);
+      for (let i = 0; i < a.count; i++) { a.setXYZ(i, Math.pow(a.getX(i), 1 / 2.2), Math.pow(a.getY(i), 1 / 2.2), Math.pow(a.getZ(i), 1 / 2.2)); } a.needsUpdate = true; });
+    res(g);
+  }, undefined, rej));
+  return cache[id];
+};
+AS.preloadChars = (ids, onProgress) => {
+  let n = 0;
+  return Promise.all(ids.map(id => AS.loadChar(id).then(g => { n++; onProgress && onProgress(n, ids.length); return g; }).catch(e => { console.warn('personagem', id, e); n++; return null; })));
+};
+
+const LOOP = { parado: 1, andar: 1, correr: 1, agachar: 1, agachar_andar: 1, mirar: 1, tirolesa: 1, comemorar: 1, curar: 1 };
+// cria uma cópia animável. opts: { cor: '#rrggbb', lod: true }
+AS.makeChar = (gltf, opts = {}) => {
+  const root = THREE.SkeletonUtils.clone(gltf.scene);
+  const g = new THREE.Group();
+  root.rotation.y = Math.PI;                 // o modelo olha para +Z; no jogo a frente é -Z
+  g.add(root);
+  const lodM = [[], [], []], sockets = {};
+  const teamMats = [];
+  root.traverse(o => {
+    if (o.isMesh) {
+      o.frustumCulled = false;
+      const n = (o.name || '') + ' ' + (o.parent ? o.parent.name : '');
+      lodM[/_LOD1/.test(n) ? 1 : /_LOD2/.test(n) ? 2 : 0].push(o);
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      const nm = mats.map(m => {
+        const c = m.clone();
+        // materiais Lambert são bem mais leves na TV
+        const L = new THREE.MeshLambertMaterial({ color: /EQUIPE/.test(c.name) ? c.color : 0xffffff, vertexColors: !/EQUIPE/.test(c.name), name: c.name });
+        if (/EQUIPE/.test(c.name)) { L.emissive = new THREE.Color(0x111111); teamMats.push(L); }
+        return L;
+      });
+      o.material = Array.isArray(o.material) ? nm : nm[0];
+    }
+    if (/_mao_direita_arma$/.test(o.name)) sockets.rhand = o;
+    if (/_mao_esquerda_apoio$/.test(o.name)) sockets.lhand = o;
+    if (/_cabeca_capacete$/.test(o.name)) sockets.head = o;
+    if (/_costas_mochila$/.test(o.name)) sockets.back = o;
+    if (/_cintura_secundaria$/.test(o.name)) sockets.hip = o;
+  });
+  // só um nível de detalhe visível por vez
+  const lods = lodM.filter(a => a.length);
+  lods.forEach((a, i) => a.forEach(m => m.visible = i === 0));
+  const mixer = new THREE.AnimationMixer(root);
+  const acts = {};
+  (gltf.animations || []).forEach(cl => {
+    const a = mixer.clipAction(cl);
+    if (!LOOP[cl.name]) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
+    acts[cl.name] = a;
+  });
+  const C = {
+    g, root, mixer, acts, sockets, lods, cur: null, curName: '', lod: 0,
+    setColor(hex) { teamMats.forEach(m => m.color.set(hex)); },
+    setLod(i) { i = Math.min(i, lods.length - 1); if (i === C.lod) return; lods.forEach((a, k) => a.forEach(m => m.visible = k === i)); C.lod = i; },
+    play(name, fade = .18, speed = 1) {
+      const a = acts[name]; if (!a) return;
+      a.timeScale = speed;
+      if (C.curName === name) return;
+      a.reset(); a.enabled = true; a.setEffectiveWeight(1); a.play();
+      if (C.cur) C.cur.crossFadeTo(a, fade, false);
+      C.cur = a; C.curName = name;
+    },
+    // ação curta por cima (atirar, recarregar, arremessar, dano): troca e depois volta
+    once(name, fade = .08, speed = 1) { const a = acts[name]; if (!a) return; C.curName = ''; C.play(name, fade, speed); C.lock = (a.getClip().duration / speed) * .92; },
+    lock: 0,
+    update(dt) { if (C.lock > 0) C.lock -= dt; mixer.update(dt); },
+    setLayer(l) { g.traverse(o => o.layers.set(l)); }
+  };
+  if (opts.cor) C.setColor(opts.cor);
+  C.play('parado', 0);
+  return C;
+};
+})(typeof window !== 'undefined' ? window : globalThis);

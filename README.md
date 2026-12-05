@@ -8,6 +8,11 @@ Ao vivo: https://arena-split.pages.dev
 - **1 contra 1** — mata-mata: primeiro a 10 abates ou mais abates em 6 minutos.
 - **Nós × Zumbis** — cooperativo em ondas; dá para jogar sozinho e o 2º jogador entra no meio pelo QR.
 
+## Online (até 6 jogadores, cada um no seu aparelho)
+`online.html`: um jogador cria a sala e vira o anfitrião (o jogo roda no aparelho dele); os outros entram pelo código ou pelo link.
+PC joga com teclado e mouse; celular joga com o toque na tela. Modos: Todos contra todos, Equipes, Nós × Zumbis e Sozinho contra bots.
+Personagens 3D em `assets/chars/` (feitos no Blender, scripts em `tools/blender/`).
+
 ## Arquivos
 | Arquivo | O que é |
 |---|---|
