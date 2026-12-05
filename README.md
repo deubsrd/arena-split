@@ -31,6 +31,14 @@ Escolha no lobby da TV (botões ou ▲ ▼ no controle remoto) ou na sala online
 - **Galpão** (noite): armazém com estantes cheias de caixas que caem, mezanino com escada, escritório, pátio com caminhões, tanques cercados e postes acesos.
 - **Selva**: base avançada com sacos de areia, casamata e torre, igarapé raso com duas pontes, palafitas, heliponto e mata fechada (as folhas não seguram tiro, os troncos sim).
 
+## Armas e personagens
+- Recuo com padrão por arma: o fuzil sobe e depois desvia para os lados; agachado e mirando o recuo cai.
+- Dano por parte do corpo (cabeça ×2, pernas ×0,72) e dano que cai com a distância (fuzil, SMG e pistola).
+- Quem leva tiro sente um tranco na mira.
+- Arma na mão com mais vida: balança quando a mira vira, respira parada, afunda ao cair no chão; pente sai e volta na recarga; ferrolho, corrediça da pistola e bomba da escopeta correm depois do tiro.
+- Soldado novo: membros arredondados com joelho e cotovelo, capacete, colete com porta-carregadores e mochila; segura a arma com as duas mãos, mira para cima e para baixo, agacha dobrando as pernas, abaixa a arma correndo e inclina a arma na recarga. O corpo caído usa as mesmas peças.
+- Zumbis com os braços esticados para a frente (estavam para trás).
+
 ## Física
 - Motor de física cannon-es: objetos soltos pelo mapa (cones, baldes, caixas de papelão, galões, tambores, paletes, pneus, sacos de areia) que caem, rolam e se empilham.
 - Barris e caixotes também são soltos: dá para empurrar (devagar, porque são pesados), derrubar com tiro e jogar longe com explosão.
