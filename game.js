@@ -1297,7 +1297,7 @@ function damage(v, d, a, what, from, quiet) {
   }
   v.rt = CFG.respawn;
   if (a && a !== v) {
-    a.kills++; if (mode === 'teams') teamK[a.team]++;
+    a.kills++; if (mode === 'teams') teamK[a.team]++; KST[what] = (KST[what] || 0) + 1;
     vib(a, [30, 40, 60]); note(a, 'ABATE  +1');
     feed(`${agLabel(a)} ✕ ${agLabel(v)} · ${what}`);
     const lim = SET.kills;
@@ -1426,7 +1426,7 @@ function updateBot(b, dt) {
     // trocar para a secundária quando a principal acabou
     if (st.mag <= 0 && st.res <= 0 && b.slots[1] && b.cur !== b.slots[1]) b.ctr.s++;
     else if (st.mag <= 0 && b.rl <= 0) b.ctr.r++;
-    const want = W.melee ? 2 : W.pel > 1 ? 9 : W.scope || W.id === 'dmr' ? 30 : 16;
+    const want = W.melee ? 2 : W.pel > 1 ? 6 : W.scope || W.id === 'dmr' ? 30 : 16;
     const onAim = Math.abs(dyw) < .12 + 1 / Math.max(4, dist);
     if (A.react <= 0 && onAim && dist < W.range * .95) {
       A.burst -= dt; if (W.auto) { if (A.burst > -.25) b.inp.f = true; if (A.burst < -.25 - (1 - D.burst) * .6) A.burst = .4 + D.burst * .8; } else b.inp.f = !b.prevF;
@@ -1604,8 +1604,9 @@ function syncChar(p, dt, viewer) {
     const sp = p.anim === 'andar' || p.anim === 'correr' || p.anim === 'agachar_andar' ? clamp(Math.hypot(p.vel.x, p.vel.y) / (p.anim === 'correr' ? 9 : p.anim === 'andar' ? 5.6 : 2.8), .6, 1.5) : 1;
     p.char.play(p.anim, .18, sp);
   }
-  p.char.update(dt);
-  if (viewer) { const d = viewer.pos.distanceTo(p.pos); p.char.setLod(d < 14 ? 0 : d < 32 ? 1 : 2); }
+  const dv = viewer ? viewer.pos.distanceTo(p.pos) : 0;
+  p.char.update(dt, dv > 35);
+  if (viewer) p.char.setLod(dv < 14 ? 0 : dv < 32 ? 1 : 2);
   if (p.gun3) { p.gun3.rotation.x = p.pitch * .8; p.gun3.visible = p.alive && !p.zip && p.healT <= 0; if (p.gun3.userData.flash) p.gun3.userData.flash.visible = p.flashT > 0; }
   syncGun3(p);
 }
@@ -2643,8 +2644,25 @@ function predictMe(dt) {
   me.vel.copy(PRED.vel); me.ground = PRED.ground;
 }
 
+// ---- simulação rápida só com bots (equilíbrio das armas) ----
+const KST = {}, UST = {};
+function balanceSim(sec, nb = 6) {
+  ROLE = 'host'; ME = 0; H.forEach(p => { p.connected = false; p.active = false; });
+  SET.bots = Math.min(5, nb); mode = 'ffa'; SET.kills = 9999; SET.time = 99999; SET.diff = 'dificil';
+  resetMatch(); state = 'play';
+  const dt = 1 / 30;
+  for (let t = 0; t < sec; t += dt) {
+    AG.forEach(p => { if (p.active && p.alive) UST[p.cur] = (UST[p.cur] || 0) + dt; if (p.bot && p.active && !p.alive && p.rt < .05) { const K = p.prof.kits[p.kitI]; K.pri.id = pick(AS.PRI); K.sec.id = pick(AS.SEC); } });
+    AG.forEach(p => { if (p.active) { p.body.position.copy(p.pos); p.body.rotation.y = p.yaw; p.body.updateMatrixWorld(true); } });
+    AG.forEach(p => updatePlayer(p, dt)); separateAgents(); updThrown(dt); updMines(dt, t); updFires(dt, t);
+    PICK.forEach(k => { if (!k.active && !k.dead) { k.t -= dt; if (k.t <= 0) { k.active = true; } } });
+  }
+  const out = {}; Object.keys(UST).forEach(w => { const n = WEAP[w] ? WEAP[w].name : w; out[n] = { min: +(UST[w] / 60).toFixed(1), abates: KST[n] || 0, porMin: +((KST[n] || 0) / (UST[w] / 60)).toFixed(2) }; });
+  Object.keys(KST).forEach(n => { if (!out[n]) out[n] = { abates: KST[n] }; });
+  return out;
+}
 BASEPICK = PICK.length;
-window.__AS = { AG, H, ZOMB, get state() { return state; }, get countT() { return countT; }, get frames() { return FRAMES; }, get ROLE() { return ROLE; }, get ME() { return ME; }, SET, setMode: m => setMode(m), matchStart: () => matchStart(), hostStart, LOCAL };
+window.__AS = { balanceSim, AG, H, ZOMB, get state() { return state; }, get countT() { return countT; }, get frames() { return FRAMES; }, get ROLE() { return ROLE; }, get ME() { return ME; }, SET, setMode: m => setMode(m), matchStart: () => matchStart(), hostStart, LOCAL };
 renderer.setScissorTest(true);
 if (TVM) tvStart();
 requestAnimationFrame(frame);

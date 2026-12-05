@@ -30,7 +30,9 @@ AS.makeChar = (gltf, opts = {}) => {
   const teamMats = [];
   root.traverse(o => {
     if (o.isMesh) {
-      o.frustumCulled = false;
+      // recorte por câmera com uma esfera folgada (o corpo se mexe com a animação)
+      if (!o.geometry.userData.bsOk) { o.geometry.computeBoundingSphere(); o.geometry.boundingSphere.radius *= 1.6; o.geometry.userData.bsOk = true; }
+      o.frustumCulled = true;
       const n = (o.name || '') + ' ' + (o.parent ? o.parent.name : '');
       lodM[/_LOD1/.test(n) ? 1 : /_LOD2/.test(n) ? 2 : 0].push(o);
       const mats = Array.isArray(o.material) ? o.material : [o.material];
@@ -74,7 +76,9 @@ AS.makeChar = (gltf, opts = {}) => {
     // ação curta por cima (atirar, recarregar, arremessar, dano): troca e depois volta
     once(name, fade = .08, speed = 1) { const a = acts[name]; if (!a) return; C.curName = ''; C.play(name, fade, speed); C.lock = (a.getClip().duration / speed) * .92; },
     lock: 0,
-    update(dt) { if (C.lock > 0) C.lock -= dt; mixer.update(dt); },
+    acc: 0, skip: 0,
+    // longe da câmera a animação é atualizada menos vezes por segundo
+    update(dt, far) { if (C.lock > 0) C.lock -= dt; C.acc += dt; if (far && ++C.skip % 3) return; mixer.update(C.acc); C.acc = 0; },
     setLayer(l) { g.traverse(o => o.layers.set(l)); }
   };
   if (opts.cor) C.setColor(opts.cor);

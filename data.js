@@ -21,10 +21,10 @@ AS.charById = id => AS.CHARS.find(c => c.id === id) || AS.CHARS[0];
 AS.WEAP = {
   rifle:    { name: 'FUZIL',        slot: 'pri', dmg: 18, rate: 0.1,   mag: 30, res: 120, spread: 0.016, pel: 1, reload: 1.8, range: 150, auto: true,  kick: 0.011, zoom: 34, adsT: .25, snd: 0, push: .5 },
   smg:      { name: 'SMG',          slot: 'pri', dmg: 12, rate: 0.066, mag: 32, res: 160, spread: 0.03,  pel: 1, reload: 1.5, range: 70,  auto: true,  kick: 0.007, zoom: 40, adsT: .18, snd: 3, push: .3 },
-  shotgun:  { name: 'ESCOPETA',     slot: 'pri', dmg: 12, rate: 0.85,  mag: 6,  res: 30,  spread: 0.075, pel: 9, reload: 2.2, range: 34,  auto: false, kick: 0.05,  zoom: 46, adsT: .22, snd: 2, push: .6 },
+  shotgun:  { name: 'ESCOPETA',     slot: 'pri', dmg: 13, rate: 0.8,   mag: 6,  res: 30,  spread: 0.055, pel: 9, reload: 2.2, range: 38,  auto: false, kick: 0.05,  zoom: 46, adsT: .22, snd: 2, push: .6 },
   sniper:   { name: 'SNIPER',       slot: 'pri', dmg: 95, rate: 1.25,  mag: 5,  res: 20,  spread: 0.06,  ads: 0.0006, pel: 1, reload: 2.6, range: 260, auto: false, kick: 0.07, zoom: 12, adsT: .45, snd: 4, scope: true, push: 3 },
-  lmg:      { name: 'METRALHADORA', slot: 'pri', dmg: 16, rate: 0.085, mag: 75, res: 150, spread: 0.032, pel: 1, reload: 3.4, range: 120, auto: true,  kick: 0.009, zoom: 38, adsT: .42, snd: 0, push: .5, slow: .88 },
-  dmr:      { name: 'DMR',          slot: 'pri', dmg: 42, rate: 0.3,   mag: 12, res: 48,  spread: 0.014, ads: 0.003, pel: 1, reload: 2.2, range: 200, auto: false, kick: 0.035, zoom: 26, adsT: .34, snd: 1, push: 1 },
+  lmg:      { name: 'METRALHADORA', slot: 'pri', dmg: 17, rate: 0.085, mag: 75, res: 150, spread: 0.028, pel: 1, reload: 3.4, range: 120, auto: true,  kick: 0.009, zoom: 38, adsT: .42, snd: 0, push: .5, slow: .88 },
+  dmr:      { name: 'DMR',          slot: 'pri', dmg: 36, rate: 0.36,  mag: 10, res: 40,  spread: 0.016, ads: 0.004, pel: 1, reload: 2.4, range: 200, auto: false, kick: 0.045, zoom: 26, adsT: .38, snd: 1, push: 1 },
   pistol:   { name: 'PISTOLA',      slot: 'sec', dmg: 24, rate: 0.22,  mag: 12, res: 72,  spread: 0.01,  pel: 1, reload: 1.2, range: 90,  auto: false, kick: 0.02,  zoom: 42, adsT: .14, snd: 1, push: .5 },
   revolver: { name: 'REVÓLVER',     slot: 'sec', dmg: 48, rate: 0.5,   mag: 6,  res: 36,  spread: 0.012, pel: 1, reload: 2.4, range: 80,  auto: false, kick: 0.055, zoom: 40, adsT: .18, snd: 2, push: 1 },
   knife:    { name: 'FACA',         slot: 'sec', dmg: 55, rate: 0.55,  mag: 1,  res: 0,   spread: 0,     pel: 1, reload: 0,   range: 2.3, auto: false, kick: 0.0,   zoom: 50, adsT: .1,  snd: -1, push: 1.5, melee: true }
