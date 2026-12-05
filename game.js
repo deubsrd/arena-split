@@ -1635,20 +1635,49 @@ function showWarn(t) { const w = $('warn'); if (!w) return; w.textContent = t; w
 
 /* ---------- anfitrião ---------- */
 let idTries = 0;
+let roomOpened = false, reopenT = 0;
 function hostStart() {
   ROLE = 'host'; ME = 0;
   const me = H[0]; me.connected = true; me.remote = true; me.prof = AS.loadProfile(); me.name = me.prof.nome; me.kitI = me.prof.kit; setChar(me, me.prof.char);
   room = room || randCode();
   if (typeof Peer === 'undefined') { showWarn('Sem internet: a sala funciona só neste aparelho (com bots).'); showRoom(); return; }
-  peer = new Peer(OPREFIX + room, { debug: 1, config: ICE, pingInterval: 4000 });
-  peer.on('open', () => { idTries = 0; showWarn(''); showRoom(); });
-  peer.on('error', e => {
-    if (e.type === 'unavailable-id') { peer.destroy(); idTries++; room = randCode(); setTimeout(() => hostStart(), 600); return; }
-    if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { showWarn('Servidor de pareamento instável — reconectando… (quem já está na sala continua)'); setTimeout(() => { try { if (peer.disconnected) peer.reconnect(); } catch (_) { } }, 2000); return; }
+  hostPeer();
+}
+// abre (ou reabre) a sala sempre com o MESMO código, para o link continuar valendo
+function hostPeer() {
+  clearTimeout(reopenT);
+  if (peer && !peer.destroyed) try { peer.destroy(); } catch (_) { }
+  const pr = peer = new Peer(OPREFIX + room, { debug: 1, config: ICE, pingInterval: 4000 });
+  pr.on('open', () => { if (pr !== peer) return; idTries = 0; roomOpened = true; showWarn(''); showRoom(); });
+  pr.on('error', e => {
+    if (pr !== peer) return;
+    if (e.type === 'unavailable-id') {
+      // o servidor ainda guarda o código da sessão anterior (aparelho voltou do segundo plano): tenta o mesmo código de novo
+      idTries++;
+      if (!roomOpened && idTries > 2) { room = randCode(); idTries = 0; }
+      else showWarn(`Reabrindo a sala ${room}… (tentativa ${idTries})`);
+      try { pr.destroy(); } catch (_) { }
+      reopenT = setTimeout(hostPeer, roomOpened ? 3000 : 800); return;
+    }
+    if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { showWarn('Sem conexão com o servidor de salas — reconectando… (quem já está na sala continua jogando)'); reopenT = setTimeout(hostWake, 2500); return; }
     console.warn('peer', e.type, e);
   });
-  peer.on('disconnected', () => setTimeout(() => { try { if (peer && peer.disconnected && !peer.destroyed) peer.reconnect(); } catch (_) { } }, 1500));
-  peer.on('connection', c => {
+  pr.on('disconnected', () => { if (pr === peer) reopenT = setTimeout(hostWake, 1200); });
+  pr.on('close', () => { if (pr === peer) reopenT = setTimeout(hostPeer, 1500); });
+  hostConnHandlers(pr);
+}
+function hostWake() {
+  if (ROLE !== 'host' || typeof Peer === 'undefined') return;
+  if (!peer || peer.destroyed) return hostPeer();
+  if (peer.disconnected) { try { peer.reconnect(); } catch (_) { return hostPeer(); } reopenT = setTimeout(() => { if (peer && (peer.disconnected || peer.destroyed)) hostPeer(); }, 5000); }
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (ROLE === 'host') hostWake();
+  else if (ROLE === 'client' && !hostConn) { joinFails = 0; clientJoin(room); }
+});
+function hostConnHandlers(pr) {
+  pr.on('connection', c => {
     c.on('open', () => {
       const md = c.metadata || {};
       // volta para a mesma vaga se for a mesma pessoa
@@ -1731,21 +1760,34 @@ function hostNet(dt, now) {
 /* ---------- convidado ---------- */
 let clientUID = store('as-uid'); if (!clientUID) { clientUID = Math.random().toString(36).slice(2); store('as-uid', clientUID); }
 let joinFails = 0;
+let joinT = 0;
 function clientJoin(code) {
   ROLE = 'client'; room = code.toUpperCase();
+  clearTimeout(joinT);
   if (typeof Peer === 'undefined') { showWarn('Sem internet.'); return; }
-  if (peer) try { peer.destroy(); } catch (_) { }
-  showWarn(''); $('joinMsg').textContent = 'Procurando a sala ' + room + '…';
-  peer = new Peer({ debug: 1, config: ICE, pingInterval: 4000 });
-  peer.on('open', () => {
-    const c = peer.connect(OPREFIX + room, { metadata: { v: 4, uid: clientUID, prof: AS.loadProfile() }, serialization: 'json', reliable: false });
-    const to = setTimeout(() => { if (hostConn !== c) { joinFails++; $('joinMsg').textContent = joinFails > 2 ? 'Sala não encontrada. Confira o código.' : 'Tentando de novo…'; if (joinFails <= 2) clientJoin(room); } }, 8000);
-    c.on('open', () => { hostConn = c; clearTimeout(to); joinFails = 0; });
-    c.on('data', clientData);
-    c.on('close', () => { if (hostConn === c) { hostConn = null; showWarn('Conexão com o anfitrião caiu. Reconectando…'); setTimeout(() => clientJoin(room), 1500); } });
-    c.on('error', () => { });
-  });
-  peer.on('error', e => { if (e.type === 'peer-unavailable') { joinFails++; $('joinMsg').textContent = 'Sala ' + room + ' não encontrada. Confira o código.'; return; } $('joinMsg').textContent = 'Rede instável, tentando de novo…'; setTimeout(() => clientJoin(room), 2000); });
+  const tries = () => joinFails >= 24 ? false : true;
+  const again = (ms, msg) => { joinFails++; if (!tries()) { $('joinMsg').textContent = `Sala ${room} não encontrada. Confira o código e se o anfitrião está com o jogo aberto na tela.`; return; } $('joinMsg').textContent = msg + ` (tentativa ${joinFails})`; joinT = setTimeout(() => clientJoin(room), ms); };
+  if (!peer || peer.destroyed || peer.disconnected) {
+    if (peer) try { peer.destroy(); } catch (_) { }
+    const pr = peer = new Peer({ debug: 1, config: ICE, pingInterval: 4000 });
+    pr.on('open', () => { if (pr === peer) clientConnect(again); });
+    pr.on('error', e => {
+      if (pr !== peer) return;
+      if (e.type === 'peer-unavailable') { again(2500, `Procurando a sala ${room}… o anfitrião precisa estar com o jogo aberto na tela`); return; }
+      try { pr.destroy(); } catch (_) { }
+      again(2500, 'Rede instável, tentando de novo…');
+    });
+    pr.on('disconnected', () => { try { if (pr === peer && !pr.destroyed) pr.reconnect(); } catch (_) { } });
+  } else clientConnect(again);
+  showWarn(''); if (!joinFails) $('joinMsg').textContent = 'Procurando a sala ' + room + '…';
+}
+function clientConnect(again) {
+  const c = peer.connect(OPREFIX + room, { metadata: { v: 4, uid: clientUID, prof: AS.loadProfile() }, serialization: 'json', reliable: false });
+  const to = setTimeout(() => { if (hostConn !== c) { try { c.close(); } catch (_) { } again(1000, 'A sala não respondeu, tentando de novo…'); } }, 9000);
+  c.on('open', () => { hostConn = c; clearTimeout(to); joinFails = 0; showWarn(''); });
+  c.on('data', clientData);
+  c.on('close', () => { if (hostConn === c) { hostConn = null; showWarn('Conexão com o anfitrião caiu. Reconectando…'); joinFails = 0; joinT = setTimeout(() => clientJoin(room), 1500); } });
+  c.on('error', () => { });
 }
 let ROSTER = [];
 function clientData(d) {
@@ -2174,6 +2216,7 @@ function showRoom() {
   const link = location.origin + location.pathname + '?sala=' + room;
   $('rlink').textContent = link; $('rlink').href = link;
   $('rstart').style.display = ROLE === 'host' ? '' : 'none';
+  if (ROLE === 'host' && TOUCH) $('rwarn').textContent = 'Deixe esta tela aberta: se trocar de app para mandar o link, volte aqui que a sala reabre com o mesmo código.';
   renderSet(); onRoster(ROLE === 'host' ? null : ROSTER);
 }
 $('rcopy').onclick = () => { const link = $('rlink').textContent; try { navigator.clipboard.writeText(link).then(() => { $('rcopy').textContent = 'COPIADO ✓'; setTimeout(() => $('rcopy').textContent = 'COPIAR LINK', 1500); }); } catch (_) { } if (navigator.share && TOUCH) navigator.share({ title: 'Arena Split', text: 'Entra na minha sala do Arena Split: ' + room, url: link }).catch(() => { }); };
