@@ -98,6 +98,13 @@ body.touch .amw .ammo small{font-size:15px}body.touch .inv{font-size:14px}
 body.touch .hpw{left:50%;transform:translateX(-50%);bottom:6px}body.touch .hpw .hpn{display:none}
 body.touch #feed{top:auto;bottom:40%;right:auto;left:calc(12px + env(safe-area-inset-left));text-align:left}
 body.touch #pbtn{top:8px;bottom:auto;left:auto;right:calc(50% + 150px);transform:none}
+#editor{display:none}#editor.on{display:block}
+#ebar{position:fixed;left:50%;top:calc(6px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:rgba(15,18,12,.95);padding:6px 10px;border-radius:12px;border:1px solid rgba(255,255,255,.2);z-index:9;flex-wrap:wrap;justify-content:center;max-width:96vw}
+#ebar button{font:700 13px Oswald;letter-spacing:1px;padding:8px 10px;border-radius:8px;border:0;background:rgba(255,255,255,.14);color:#fff;min-height:38px}
+#ebar button.on{background:#d9a23a}#ebar .ok{background:#3a9d3a}#ebar label{font:600 12px Inter;display:flex;align-items:center;gap:6px}#ebar input{width:100px}
+#etip{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);font-size:13px;opacity:.75;pointer-events:none;white-space:nowrap;z-index:9}
+#touch.ed{background:radial-gradient(ellipse at 70% 60%,#252d1d,#0e110b 70%);z-index:8}
+#touch.ed .tb{outline:2px dashed rgba(255,255,255,.55);outline-offset:3px;opacity:1}#touch.ed .tb.sel{outline:2px solid #ffd36b}
 /* telas */
 .scr{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 20%,rgba(58,69,48,.88) 0%,rgba(22,27,18,.94) 60%,rgba(11,13,9,.97) 100%);display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:14px;z-index:5;overflow:auto;padding:max(18px,env(safe-area-inset-top)) 16px 24px;touch-action:auto}
 .logo{font:700 clamp(36px,7vh,72px) Oswald,sans-serif;letter-spacing:4px;line-height:1;color:var(--sand);text-shadow:0 4px 0 #000;margin-top:1vh}
@@ -238,17 +245,23 @@ input[type=color]{width:44px;height:32px;border:0;background:none}
       <div id="msBody"></div></div>
   </div>
 </div>
+<div id="editor"><div id="ebar">
+  <label>Tamanho <input type="range" id="eSize" min="40" max="170" step="2"></label>
+  <label>Transparência <input type="range" id="eOp" min="0.25" max="1" step="0.05"></label>
+  <button id="eMirror">ESPELHAR</button><button id="eFire2">TIRO NA ESQUERDA</button><button id="eReset">PADRÃO</button><button id="eCancel">CANCELAR</button><button class="ok" id="eSave">SALVAR</button>
+</div><div id="etip">Arraste um botão para mover · toque para selecionar e mudar o tamanho</div></div>
 <div class="ov" id="pause"><h1>PAUSA</h1>
   <div class="cfg">
     <label>Sensibilidade no toque<input type="range" id="sens" min="0.3" max="3" step="0.05"></label>
     <label>Sensibilidade do mouse<input type="range" id="msens" min="0.2" max="3" step="0.05"></label>
     <label>Sensibilidade mirando<input type="range" id="adsS" min="0.3" max="1.5" step="0.05"></label>
+    <label>Mira assistida (toque)<input type="range" id="aa" min="0" max="1" step="0.05"></label>
     <label class="ck"><input type="checkbox" id="inv"> Inverter mira vertical</label>
     <label class="ck"><input type="checkbox" id="vibOn"> Vibração</label>
     <label class="ck"><input type="checkbox" id="adsHold"> Mirar só enquanto segura</label>
   </div>
   <p class="keys">O jogo continua para os outros jogadores enquanto você está na pausa.</p>
-  <div class="row"><button class="big" id="pok">CONTINUAR</button><button class="big ghost" id="psair">SAIR DA SALA</button></div>
+  <div class="row"><button class="big ghost" id="hudBtn">AJUSTAR BOTÕES</button><button class="big" id="pok">CONTINUAR</button><button class="big ghost" id="psair">SAIR DA SALA</button></div>
 </div>
 
 <script src="lib/three.min.js"></script>

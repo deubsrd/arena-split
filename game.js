@@ -1894,13 +1894,13 @@ function runEvent(e, mine) {
 
 /* ================= controles locais: teclado e mouse (PC) ou toque (celular) ================= */
 const LOCAL = Object.assign({ mx: 0, my: 0, f: false, sp: false, ah: false, yaw: 0, pitch: 0, rec: 0, ctr: { j: 0, r: 0, s: 0, c: 0, a: 0, g: 0, h: 0, t: 0 },
-  sens: 1, msens: 1, adsS: .7, inv: false, vibOn: true, adsHold: false, seq: 0 }, (() => { try { return JSON.parse(store('as-ctl')) || {}; } catch (e) { return {}; } })());
+  sens: 1, msens: 1, adsS: .7, aa: .6, inv: false, vibOn: true, adsHold: false, seq: 0 }, (() => { try { return JSON.parse(store('as-ctl')) || {}; } catch (e) { return {}; } })());
 LOCAL.ctr = { j: 0, r: 0, s: 0, c: 0, a: 0, g: 0, h: 0, t: 0 }; LOCAL.f = false; LOCAL.mx = LOCAL.my = 0;
-function saveCtl() { const { sens, msens, adsS, inv, vibOn, adsHold } = LOCAL; store('as-ctl', JSON.stringify({ sens, msens, adsS, inv, vibOn, adsHold })); }
+function saveCtl() { const { sens, msens, adsS, aa, inv, vibOn, adsHold } = LOCAL; store('as-ctl', JSON.stringify({ sens, msens, adsS, aa, inv, vibOn, adsHold })); }
 const TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 let looking = false;
 const inGame = () => (ROLE === 'host' || ROLE === 'client' || (ROLE === 'tv' && testMode)) && (state === 'play' || state === 'countdown') && !$('pause').classList.contains('on');
-function look(dx, dy) { const me = H[ME]; const z = me && me.ads > .5 ? LOCAL.adsS * ((me.st[me.cur] || {}).zoom < 25 ? .5 : 1) : 1; LOCAL.yaw -= dx * z; LOCAL.pitch = clamp(LOCAL.pitch - dy * z * (LOCAL.inv ? -1 : 1), -1.45, 1.45); }
+function look(dx, dy) { const me = H[ME]; const z = (me && me.ads > .5 ? LOCAL.adsS * ((me.st[me.cur] || {}).zoom < 25 ? .5 : 1) : 1) * localAimFriction(); LOCAL.yaw -= dx * z; LOCAL.pitch = clamp(LOCAL.pitch - dy * z * (LOCAL.inv ? -1 : 1), -1.45, 1.45); }
 
 /* --- teclado e mouse --- */
 const KEYS = {};
@@ -1964,6 +1964,7 @@ function tbAt(x, y) {
 const ROLEOF = Object.fromEntries(TBTN.map(b => [b[0], b[5]]));
 const inMoveZone = x => TL.mirror ? x > innerWidth * .56 : x < innerWidth * .44;
 function tStart(e) {
+  if (editing) return;
   if (!inGame() || (e.target.closest && e.target.closest('button,.ov,#pause'))) return;
   e.preventDefault();
   for (const ch of e.changedTouches) {
@@ -2019,6 +2020,7 @@ function localInput(dt) {
   keyMove();
   const me = H[ME]; if (!me) return;
   LOCAL.rec *= Math.exp(-dt * (LOCAL.f ? 3 : 9));
+  if (TOUCH && inGame()) localSnap(dt);
   if (!inGame()) { LOCAL.f = false; }
   if (ROLE === 'host' || (ROLE === 'tv' && testMode)) {
     me.inp.mx = LOCAL.mx; me.inp.my = LOCAL.my; me.inp.f = LOCAL.f; me.inp.sp = LOCAL.sp; me.inp.ah = LOCAL.ah;
@@ -2117,9 +2119,10 @@ function frame(now) { FRAMES++;
     // suaviza posições recebidas
     const k = Math.min(1, dt * 14);
     target.forEach((T, a) => {
-      if (a.i === ME) { const d = a.pos.distanceTo(tmpV.set(T.x, T.y, T.z)); if (d > 4) a.pos.set(T.x, T.y, T.z); else a.pos.lerp(tmpV, Math.min(1, dt * 18)); }
+      if (a.i === ME) return;
       else { a.pos.lerp(tmpV.set(T.x, T.y, T.z), k); let dy = T.yaw - a.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; a.yaw += dy * k; a.pitch += (T.pitch - a.pitch) * k; }
     });
+    predictMe(dt);
     AG.forEach(a => { if (!a.active) return; if (!a.alive) a.deadT += dt; else a.deadT = 0; const sp = Math.hypot(a.vel.x, a.vel.y); a.bob += dt * (sp > .8 && a.ground ? (a.sprint ? 15 : 11) * (a.crouch ? .6 : 1) : 0); a.flashT -= dt; a.throwT -= dt; a.swapT -= dt; a.meleeT -= dt; });
     me.blind = Math.max(0, me.blind - dt);
     ZOMB.forEach(z => { if (!z.g.visible) return; z.pos.x += (z.tx - z.pos.x) * k; z.pos.y += (z.ty - z.pos.y) * k; z.pos.z += (z.tz - z.pos.z) * k;
@@ -2160,7 +2163,7 @@ function frame(now) { FRAMES++;
     drawScore(); boardT -= dt; if (boardT <= 0) { boardT = .5; drawBoard(); }
     $('vp0').classList.remove('hide'); $('score').classList.remove('hide');
   } else { $('vp0').classList.add('hide'); $('score').classList.add('hide'); }
-  $('touch').classList.toggle('on', inMatch && TOUCH && !$('pause').classList.contains('on'));
+  $('touch').classList.toggle('on', editing || (inMatch && TOUCH && !$('pause').classList.contains('on')));
   renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.setScissor(0, 0, innerWidth, innerHeight);
   renderer.render(scene, cam);
   msFrame(dt);
@@ -2244,10 +2247,10 @@ function onStateChange(prev, st) {
 $('again').onclick = () => { if (ROLE === 'host') matchStart(); };
 $('back').onclick = () => { if (ROLE === 'host') toLobby(); };
 /* pausa e ajustes (o jogo continua para os outros) */
-function openPause() { $('pause').classList.add('on'); $('sens').value = LOCAL.sens; $('msens').value = LOCAL.msens; $('adsS').value = LOCAL.adsS; $('inv').checked = LOCAL.inv; $('vibOn').checked = LOCAL.vibOn; $('adsHold').checked = LOCAL.adsHold; LOCAL.f = false; }
+function openPause() { $('pause').classList.add('on'); $('aa').value = LOCAL.aa; $('hudBtn').style.display = TOUCH ? '' : 'none'; $('sens').value = LOCAL.sens; $('msens').value = LOCAL.msens; $('adsS').value = LOCAL.adsS; $('inv').checked = LOCAL.inv; $('vibOn').checked = LOCAL.vibOn; $('adsHold').checked = LOCAL.adsHold; LOCAL.f = false; }
 function closePause() { $('pause').classList.remove('on'); }
 $('pbtn').onclick = openPause;
-$('pok').onclick = () => { LOCAL.sens = +$('sens').value; LOCAL.msens = +$('msens').value; LOCAL.adsS = +$('adsS').value; LOCAL.inv = $('inv').checked; LOCAL.vibOn = $('vibOn').checked; LOCAL.adsHold = $('adsHold').checked; saveCtl(); closePause(); if (!TOUCH) { try { const r = renderer.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (_) { } } };
+$('pok').onclick = () => { LOCAL.aa = +$('aa').value; LOCAL.sens = +$('sens').value; LOCAL.msens = +$('msens').value; LOCAL.adsS = +$('adsS').value; LOCAL.inv = $('inv').checked; LOCAL.vibOn = $('vibOn').checked; LOCAL.adsHold = $('adsHold').checked; saveCtl(); closePause(); if (!TOUCH) { try { const r = renderer.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (_) { } } };
 /* escolha de kit ao morrer */
 let deadShown = false;
 function deadUI() {
@@ -2543,6 +2546,101 @@ function toggleFS() { const d = document.documentElement; try { const r = docume
 if (TVMODE) {
   $('fsBtn').onclick = toggleFS;
   $('goBtn').onclick = () => { if (state === 'lobby' && canPlay()) matchStart(); };
+}
+
+
+/* ================= editor de botões (celular, online) ================= */
+let editing = false, edSel = 'fire', edDrag = null;
+function openEditor() {
+  editing = true; $('pause').classList.remove('on'); $('editor').classList.add('on'); $('touch').classList.add('on', 'ed');
+  buildTouch(); edSelect(edSel); $('eOp').value = TL.op; $('eMirror').classList.toggle('on', TL.mirror); $('eFire2').classList.toggle('on', TL.fire2); $('touch').style.setProperty('--op', 1);
+}
+function closeEditor(save) {
+  if (save) store('as-tlay', JSON.stringify(TL)); else { try { TL = JSON.parse(store('as-tlay')) || TL; } catch (e) { } }
+  editing = false; $('editor').classList.remove('on'); $('touch').classList.remove('ed'); buildTouch();
+}
+function edSelect(id) {
+  if (!TL.b[id] || (id === 'fire2' && !TL.fire2)) id = 'fire';
+  edSel = id; $('touch').querySelectorAll('.tb').forEach(el => el.classList.toggle('sel', el.dataset.id === id)); $('eSize').value = TL.b[id].s;
+}
+function edPlace(id) { const el = $('touch').querySelector(`.tb[data-id="${id}"]`), b = TL.b[id]; if (!el) return; el.style.left = (TL.mirror ? 1 - b.x : b.x) * innerWidth + 'px'; el.style.top = b.y * innerHeight + 'px'; el.style.width = el.style.height = b.s + 'px'; }
+document.addEventListener('touchstart', e => {
+  if (!editing || (e.target.closest && e.target.closest('#ebar'))) return;
+  e.preventDefault(); const ch = e.changedTouches[0]; let best = null, bd = 1e9;
+  $('touch').querySelectorAll('.tb').forEach(el => { const id = el.dataset.id, b = TL.b[id], d = Math.hypot(ch.clientX - (TL.mirror ? 1 - b.x : b.x) * innerWidth, ch.clientY - b.y * innerHeight); if (d < Math.max(36, b.s * .65) && d < bd) { bd = d; best = id; } });
+  if (best) { edSelect(best); edDrag = { id: best, tid: ch.identifier }; }
+}, { passive: false, capture: true });
+document.addEventListener('touchmove', e => {
+  if (!editing || !edDrag) return; e.preventDefault();
+  for (const ch of e.changedTouches) {
+    if (ch.identifier !== edDrag.tid) continue;
+    const b = TL.b[edDrag.id], h = b.s / 2, x = clamp(ch.clientX, h, innerWidth - h), y = clamp(ch.clientY, h, innerHeight - h);
+    b.x = TL.mirror ? 1 - x / innerWidth : x / innerWidth; b.y = y / innerHeight; edPlace(edDrag.id);
+  }
+}, { passive: false, capture: true });
+document.addEventListener('touchend', () => { edDrag = null; }, { capture: true });
+$('eSize').oninput = e => { TL.b[edSel].s = +e.target.value; edPlace(edSel); };
+$('eOp').oninput = e => { TL.op = +e.target.value; };
+$('eMirror').onclick = () => { TL.mirror = !TL.mirror; $('eMirror').classList.toggle('on', TL.mirror); buildTouch(); edSelect(edSel); };
+$('eFire2').onclick = () => { TL.fire2 = !TL.fire2; $('eFire2').classList.toggle('on', TL.fire2); buildTouch(); edSelect(TL.fire2 ? 'fire2' : edSel); };
+$('eReset').onclick = () => { TL = { mirror: false, op: .8, fire2: false, b: {} }; TBTN.forEach(([id, , x, y, s]) => TL.b[id] = { x, y, s }); $('eMirror').classList.remove('on'); $('eFire2').classList.remove('on'); $('eOp').value = TL.op; buildTouch(); edSelect('fire'); };
+$('eSave').onclick = () => closeEditor(true);
+$('eCancel').onclick = () => closeEditor(false);
+$('hudBtn').onclick = openEditor;
+
+/* ================= mira assistida local (toque) ================= */
+// reduz a velocidade da mira sobre um alvo e puxa a mira ao apertar MIRA
+let snapL = null, lastA = 0;
+function localAimFriction() {
+  const me = H[ME]; if (!me || !me.alive || !TOUCH || LOCAL.aa <= 0) return 1;
+  me.pitch = LOCAL.pitch; me.yaw = LOCAL.yaw;
+  for (const t of targets(me)) { const { a, dist } = angleTo(me, t); if (a < Math.max(.035, .8 / dist)) return 1 - .35 * LOCAL.aa; }
+  return 1;
+}
+function localSnapStart() {
+  const me = H[ME]; if (!me || !me.alive || !TOUCH || LOCAL.aa <= 0) return;
+  me.pitch = LOCAL.pitch; me.yaw = LOCAL.yaw;
+  let best = null, ba = .14 * (.5 + LOCAL.aa);
+  for (const t of targets(me)) { const { a, dist } = angleTo(me, t); if (a < ba && dist < 70) { ba = a; best = t; } }
+  if (best) snapL = { t: best, k: .14 };
+}
+function localSnap(dt) {
+  if (LOCAL.ctr.a !== lastA) { lastA = LOCAL.ctr.a; localSnapStart(); }
+  if (LOCAL.ah && !localSnap.ah) localSnapStart(); localSnap.ah = LOCAL.ah;
+  if (!snapL) return;
+  const me = H[ME]; snapL.k -= dt; const t = snapL.t;
+  eye(me, eyeV); const dx = t.x - eyeV.x, dy = t.y - eyeV.y, dz = t.z - eyeV.z;
+  const ty = Math.atan2(-dx, -dz), tp = Math.atan2(dy, Math.hypot(dx, dz));
+  let d = ty - LOCAL.yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2;
+  const s = Math.min(1, dt * 18 * LOCAL.aa); LOCAL.yaw += d * s; LOCAL.pitch += (tp - LOCAL.pitch) * s;
+  if (snapL.k <= 0) snapL = null;
+}
+
+/* ================= previsão do meu movimento (convidado) ================= */
+// o convidado anda na hora no próprio aparelho e vai corrigindo aos poucos para a posição do anfitrião
+const PRED = { vel: new THREE.Vector2(), vy: 0, ground: true, jumpSeen: 0, on: false };
+function predictMe(dt) {
+  const me = H[ME], T = target.get(me);
+  if (!me || !T || !me.alive || state !== 'play' || me.zip || me.onLadder) { PRED.on = false; if (T) me.pos.lerp(tmpV.set(T.x, T.y, T.z), Math.min(1, dt * 18)); PRED.jumpSeen = LOCAL.ctr.j; return; }
+  if (!PRED.on) { PRED.on = true; PRED.vel.copy(me.vel); PRED.vy = 0; PRED.ground = true; PRED.jumpSeen = LOCAL.ctr.j; }
+  const W = me.st[me.cur] || WEAP.rifle;
+  let mx = LOCAL.mx, my = LOCAL.my; const ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml; }
+  const sprint = LOCAL.sp && my > .4 && me.ads < .3 && !LOCAL.f && me.healT <= 0;
+  const spd = CFG.speed * (sprint ? 1.6 : 1) * (me.crouch ? .5 : 1) * (me.ads > .5 ? .6 : 1) * (me.healT > 0 ? .4 : 1) * (W.slow || 1);
+  const s = Math.sin(LOCAL.yaw), c = Math.cos(LOCAL.yaw), wx = (c * mx - s * my) * spd, wz = (-s * mx - c * my) * spd;
+  const acc = PRED.ground ? 42 : 11, ddx = wx - PRED.vel.x, ddz = wz - PRED.vel.y, dl = Math.hypot(ddx, ddz), stp = acc * dt;
+  if (me.slideT > 0) PRED.vel.copy(me.vel); else if (dl <= stp) PRED.vel.set(wx, wz); else { PRED.vel.x += ddx / dl * stp; PRED.vel.y += ddz / dl * stp; }
+  if (LOCAL.ctr.j !== PRED.jumpSeen) { PRED.jumpSeen = LOCAL.ctr.j; if (PRED.ground) { PRED.vy = CFG.jump; PRED.ground = false; } }
+  PRED.vy -= CFG.gravity * dt;
+  const P = { pos: me.pos, vel: PRED.vel };
+  me.pos.x += PRED.vel.x * dt; me.pos.z += PRED.vel.y * dt; me.pos.y += PRED.vy * dt;
+  const gh = collide(P, CFG.r, me.crouch ? 1.2 : 1.8);
+  if (me.pos.y <= gh) { me.pos.y = gh; PRED.vy = 0; PRED.ground = true; } else if (PRED.ground && me.pos.y - gh < .5 && PRED.vy <= 0) { me.pos.y = gh; PRED.vy = 0; } else if (me.pos.y > gh + .05) PRED.ground = false;
+  // correção suave para a posição do anfitrião (ele está ~1 RTT atrás)
+  const err = Math.hypot(T.x - me.pos.x, T.z - me.pos.z), ey = Math.abs(T.y - me.pos.y);
+  if (err > 3 || ey > 2.5) me.pos.set(T.x, T.y, T.z);
+  else { const k = Math.min(1, dt * (err > 1 ? 4 : 1.6)); me.pos.x += (T.x - me.pos.x) * k; me.pos.z += (T.z - me.pos.z) * k; if (!PRED.ground || ey > .6) me.pos.y += (T.y - me.pos.y) * Math.min(1, dt * 6); }
+  me.vel.copy(PRED.vel); me.ground = PRED.ground;
 }
 
 BASEPICK = PICK.length;
