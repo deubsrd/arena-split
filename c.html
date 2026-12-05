@@ -476,6 +476,20 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 if (!room) { $('go').textContent = 'ENTRAR COM CÓDIGO'; }
+
+/* ---------- só ajustar (aberto pelo modo online: c.html?edit=hud ou ?edit=cfg) ---------- */
+const EDIT = Q.get('edit');
+if (EDIT) {
+  $('start').classList.remove('on'); $('rot').classList.add('want');
+  const done = () => {
+    if (window.parent !== window) { window.parent.postMessage('as-edit-done', location.origin); return; } // aberto dentro do jogo
+    info('SALVO', 'Pode fechar esta aba e voltar para o jogo.'); setTimeout(() => { try { window.close(); } catch (e) { } }, 400);
+  };
+  const s0 = $('eSave').onclick, c0 = $('cfgOk').onclick;
+  $('eSave').onclick = () => { s0(); done(); };
+  $('cfgOk').onclick = () => { c0(); done(); };
+  if (EDIT === 'cfg') openCfg(); else openEditor();
+}
 }
 </script>
 </body>

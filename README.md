@@ -1,27 +1,39 @@
 # Arena Split
 
-Jogo de tiro 3D em primeira pessoa com **tela dividida** (P1 em cima, P2 embaixo), feito para rodar no navegador da TV ou de um PC ligado na TV. Cada jogador usa o **celular como controle**, entrando pelo QR code que aparece na tela.
+Jogo de tiro 3D em primeira pessoa que roda no navegador. Ao abrir, o menu oferece duas formas de jogar:
 
-Ao vivo: https://arena-split.pages.dev
+- **Jogar na TV** — **tela dividida** (P1 em cima, P2 embaixo) no navegador da TV ou de um PC ligado na TV. Cada jogador usa o **celular como controle**, entrando pelo QR code que aparece na tela.
+- **Jogar online** — cada jogador joga no **próprio celular ou computador**, de onde estiver. Um cria a sala e manda o link (ou o código de 5 letras); o outro entra pela tela "Entrar numa sala".
+
+Ao vivo: https://arena-split.pages.dev (para abrir direto no modo TV: `?tv`; para entrar numa sala online: `?sala=CÓDIGO`)
 
 ## Modos
 - **1 contra 1** — mata-mata: primeiro a 10 abates ou mais abates em 6 minutos.
-- **Nós × Zumbis** — cooperativo em ondas; dá para jogar sozinho e o 2º jogador entra no meio pelo QR.
+- **Nós × Zumbis** — cooperativo em ondas; dá para jogar sozinho e o 2º jogador entra no meio (pelo QR na TV, ou pelo link no online).
+
+## Controles no modo online
+- **Computador:** clique na tela para travar o mouse. WASD anda, Shift corre, mouse mira, clique atira, botão direito mira com zoom (E liga/desliga), Espaço pula/tirolesa, C agacha (correndo = desliza), R recarrega, Q ou rodinha troca arma, G granada, Esc solta o mouse.
+- **Celular (deitado):** joystick no polegar esquerdo (empurre até o topo para correr), arraste do lado direito para mirar e botões na tela. Usa o mesmo layout e a mesma sensibilidade do controle da TV; dá para mudar em ⚙ Ajustes → Posição dos botões.
+- No iPhone, para tela cheia: Compartilhar → Adicionar à Tela de Início e abrir pelo ícone.
 
 ## Arquivos
 | Arquivo | O que é |
 |---|---|
-| `index.html` | Tela principal (TV/PC): lobby, QR codes, HUD e estilos |
-| `host.js` | Motor do jogo: mapa, física, armas, zumbis, rede (Three.js + PeerJS) |
-| `c.html` | Controle do celular: joystick, botões, editor de HUD, ajustes, conexão |
-| `manifest.webmanifest`, `icon-*.png` | Para instalar o controle na tela inicial (tela cheia) |
+| `index.html` | Tela do jogo: menu, salas, lobby da TV, HUD e estilos |
+| `host.js` | Motor do jogo: mapa, física, armas, zumbis e rede (TV e online) |
+| `touch.js` | Controles de toque na própria tela do jogo (online no celular) |
+| `c.html` | Controle do celular no modo TV: joystick, botões, editor de HUD, ajustes, conexão |
+| `manifest.webmanifest`, `game.webmanifest`, `icon-*.png` | Para instalar o controle ou o jogo na tela inicial (tela cheia) |
 | `lib/` | Three.js r147, PeerJS 1.5.4 e qrcode-generator (cópias locais) |
 
 ## Como rodar
 Site estático, sem build. Publique a pasta em qualquer hospedagem **HTTPS** (Cloudflare Pages, GitHub Pages, Netlify).
 Para testar localmente: `python3 -m http.server` e abra `http://localhost:8000` (os celulares só entram por um endereço publicado).
 
-Teste sem celular: no lobby, **Shift+T** — WASD anda, setas miram, J atira, Espaço pula, C agacha, E mira, G granada, Q troca, Shift corre.
+Teste sem celular no modo TV: no lobby, **Shift+T** — WASD anda, setas miram, J atira, Espaço pula, C agacha, E mira, G granada, Q troca, Shift corre.
 
 ## Conexão
-Celular ↔ TV por WebRTC (PeerJS). O pareamento usa o servidor público do PeerJS; há STUN do Cloudflare/Google e TURN públicos como reserva. Reconexão automática e indicador de ping nos dois lados.
+Tudo por WebRTC (PeerJS), aparelho com aparelho, sem servidor de jogo. O pareamento usa o servidor público do PeerJS; há STUN do Cloudflare/Google e TURN públicos como reserva. Reconexão automática e indicador de ping.
+
+- **TV:** celular ↔ TV.
+- **Online:** quem cria a sala roda a partida (vida, dano, zumbis, itens, placar) e manda o estado do mundo ~30 vezes por segundo. O convidado mexe o próprio boneco, mira e atira no aparelho dele, sem esperar a rede; quem criou a sala confere cada tiro e aplica o dano. Por enquanto a sala online é para 2 jogadores.
