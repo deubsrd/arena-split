@@ -1,0 +1,482 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#11150e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Arena Split · Controle</title>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--c:#3d8bff;--ink:#f3f1ea;--op:.85}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#11150e;color:var(--ink);font-family:Inter,system-ui,sans-serif;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;overscroll-behavior:none}
+body{background:radial-gradient(ellipse at 70% 60%,#252d1d,#0e110b 70%)}
+#top{position:fixed;left:50%;top:max(6px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:center;gap:12px;pointer-events:none;font:700 17px Oswald,sans-serif;white-space:nowrap;z-index:2}
+.tag{background:var(--c);color:#fff;padding:1px 9px;border-radius:6px;font-size:19px}
+.hp{width:clamp(90px,18vw,180px);height:11px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden}
+.hp b{display:block;height:100%;width:100%;background:#7ee06a;transition:width .15s}
+.hp.low b{background:#ff4b3e}
+.hp{position:relative}.hp i{position:absolute;left:0;bottom:0;height:3px;width:0;background:#6fa8ff;transition:width .15s}
+.sig{display:inline-flex;align-items:flex-end;gap:2px;height:16px}.sig i{width:4px;background:rgba(255,255,255,.25);border-radius:1px}
+.sig i:nth-child(1){height:5px}.sig i:nth-child(2){height:8px}.sig i:nth-child(3){height:12px}.sig i:nth-child(4){height:16px}
+.sig.q1 i:nth-child(-n+1),.sig.q2 i:nth-child(-n+2),.sig.q3 i:nth-child(-n+3),.sig.q4 i:nth-child(-n+4){background:#7ee06a}
+.sig.q1 i:nth-child(-n+1){background:#ff4b3e}.sig.q2 i:nth-child(-n+2){background:#ffd36b}
+#weak{position:fixed;left:50%;top:calc(34px + env(safe-area-inset-top));transform:translateX(-50%);background:rgba(138,29,20,.9);padding:4px 12px;border-radius:8px;font:700 13px Oswald;letter-spacing:1px;display:none;z-index:3;pointer-events:none}
+#weak.on{display:block}
+#ammo,#gren{opacity:.9}
+#zone{position:fixed;top:0;bottom:0;width:44%;pointer-events:none;border-right:1px dashed rgba(255,255,255,.08)}
+#zone span{position:absolute;left:50%;bottom:16%;transform:translateX(-50%);font:600 12px Inter;opacity:.3;letter-spacing:1px;white-space:nowrap}
+#lookHint{position:fixed;top:28%;font:600 12px Inter;opacity:.3;letter-spacing:1px;pointer-events:none}
+#stick{position:fixed;width:140px;height:140px;margin:-70px 0 0 -70px;border-radius:50%;border:2px solid rgba(255,255,255,.28);background:rgba(255,255,255,.06);pointer-events:none;display:none}
+#stick.run{border-color:#ffb347;background:rgba(255,179,71,.12)}
+#stick:before{content:"CORRER";position:absolute;left:50%;top:-58px;transform:translateX(-50%);font:700 13px Oswald;letter-spacing:2px;color:#ffb347;padding:4px 10px;border:2px dashed rgba(255,179,71,.6);border-radius:8px;opacity:.55}
+#stick.run:before{opacity:1;background:rgba(255,179,71,.25);border-style:solid}
+#knob{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 2px 8px #000}
+.btn{position:fixed;border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;font:700 13px Oswald,sans-serif;letter-spacing:1px;color:#fff;background:rgba(255,255,255,.13);border:2px solid rgba(255,255,255,.32);pointer-events:none;opacity:var(--op);transform:translate(-50%,-50%);line-height:1.05}
+.btn.on{background:rgba(255,255,255,.38);transform:translate(-50%,-50%) scale(.93)}
+.btn.lit{border-color:#ffd36b;background:rgba(255,211,107,.3)}
+.btn[data-id=fire],.btn[data-id=fire2]{background:rgba(255,75,62,.55);border-color:#ff8a7f;font-size:17px}
+.btn[data-id=fire].on,.btn[data-id=fire2].on{background:rgba(255,75,62,.92)}
+.btn[data-id=gren]{background:rgba(110,140,60,.5);border-color:#a9c46a}
+.icon{position:fixed;top:calc(6px + env(safe-area-inset-top));width:44px;height:44px;border-radius:10px;font-size:20px;border:0;color:#fff;background:rgba(255,255,255,.1);z-index:3;display:flex;align-items:center;justify-content:center}
+#gear{left:calc(10px + env(safe-area-inset-left))}#fs{left:calc(60px + env(safe-area-inset-left))}
+.ov{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;background:rgba(10,13,8,.94);padding:18px;z-index:6;overflow:auto;touch-action:auto}
+.ov.on{display:flex}
+.ov h1{margin:0;font:700 clamp(28px,8vh,52px) Oswald,sans-serif;letter-spacing:2px;line-height:1}
+.ov p{margin:0;opacity:.8;max-width:560px;line-height:1.45;font-size:15px}
+.big{font:700 18px Oswald,sans-serif;letter-spacing:2px;padding:12px 26px;border-radius:12px;border:0;background:var(--c);color:#fff;min-height:50px}
+.ghost{background:rgba(255,255,255,.12)}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.seg{display:flex;border-radius:12px;overflow:hidden;border:2px solid rgba(255,255,255,.25)}
+.seg button{font:700 16px Oswald,sans-serif;letter-spacing:1px;padding:12px 18px;border:0;background:transparent;color:#fff;min-height:50px}
+.seg button.sel{background:var(--c)}
+.ready{background:#3a9d3a}
+#dead{background:rgba(110,0,0,.5);pointer-events:none;z-index:4}
+#rot{z-index:9}
+#rot .ph{width:46px;height:76px;border:4px solid #fff;border-radius:9px;animation:rt 1.6s ease-in-out infinite}
+@keyframes rt{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+@media (orientation:portrait){#rot.want{display:flex}}
+.cfg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 28px;width:min(760px,94vw);text-align:left}
+@media (min-width:760px){.cfg{grid-template-columns:repeat(3,minmax(0,1fr));width:min(980px,96vw)}}
+#cfg{justify-content:flex-start;gap:10px}#cfg h1{font-size:28px}
+.cfg label{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:14px}
+.cfg label.ck{flex-direction:row;align-items:center;gap:10px}
+.cfg input[type=range]{width:100%;height:34px}
+.cfg input[type=checkbox]{width:26px;height:26px}
+small.v{opacity:.6;font-weight:500}
+input.code{font:700 26px Oswald;letter-spacing:6px;text-transform:uppercase;width:200px;text-align:center;padding:8px;border-radius:10px;border:2px solid #fff;background:#000;color:#fff}
+/* editor */
+#editor{position:fixed;inset:0;z-index:7;display:none;background:radial-gradient(ellipse at 70% 60%,#252d1d,#0e110b 70%)}
+#editor.on{display:block}
+#editor .btn{pointer-events:none;outline:2px dashed rgba(255,255,255,.55);outline-offset:3px}
+#editor .btn.sel{outline-color:#ffd36b;outline-style:solid}
+#ebar{position:fixed;left:50%;top:calc(6px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:rgba(15,18,12,.95);padding:6px 10px;border-radius:12px;border:1px solid rgba(255,255,255,.2);z-index:8;flex-wrap:wrap;justify-content:center;max-width:96vw}
+#ebar button{font:700 13px Oswald;letter-spacing:1px;padding:8px 10px;border-radius:8px;border:0;background:rgba(255,255,255,.14);color:#fff;min-height:40px}
+#ebar button.on{background:#d9a23a}
+#ebar .ok{background:#3a9d3a}
+#ebar label{font:600 12px Inter;display:flex;align-items:center;gap:6px}
+#ebar input{width:110px}
+#ezone{position:fixed;top:0;bottom:0;width:44%;background:rgba(61,139,255,.08);border:2px dashed rgba(61,139,255,.5);pointer-events:none}
+#ezone span{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);font:700 14px Oswald;letter-spacing:2px;opacity:.6;white-space:nowrap}
+#etip{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);font-size:13px;opacity:.75;pointer-events:none;white-space:nowrap}
+</style>
+</head>
+<body>
+<div id="zone"><span>ANDAR · EMPURRE P/ CIMA = CORRER</span></div>
+<div id="lookHint">ARRASTE PARA MIRAR</div>
+<div id="top"><span class="tag" id="tag">P1</span><div class="hp" id="hp"><b></b><i id="arb"></i></div><span id="score">0 × 0</span><span id="ammo">FUZIL 30/120</span><span id="gren">💣 2</span><span id="sig" class="sig"><i></i><i></i><i></i><i></i></span></div>
+<div id="weak">SINAL FRACO · RECONECTANDO…</div>
+<div id="stick"><div id="knob"></div></div>
+<div id="btns"></div>
+<button class="icon" id="gear" aria-label="Ajustes">⚙</button>
+<button class="icon" id="fs" aria-label="Tela cheia">⛶</button>
+
+<div class="ov on" id="start">
+  <h1 id="stTitle">JOGADOR 1</h1>
+  <p>Deixe o celular <b>deitado</b>. Polegar esquerdo anda (empurre até o topo para <b>correr</b>), polegar direito mira. Você pode ajustar o tamanho e a posição de cada botão.</p>
+  <button class="big" id="go">ENTRAR</button>
+</div>
+<div class="ov" id="info"><h1 id="infoT">CONECTANDO…</h1><p id="infoP"></p>
+  <div class="row" id="codeRow" style="display:none"><input class="code" id="codeIn" maxlength="5" placeholder="SALA"><button class="big" id="codeGo">ENTRAR</button></div>
+</div>
+<div class="ov" id="lobby">
+  <h1 id="lbT">CONECTADO</h1>
+  <p id="lbP">Escolha o modo e toque em PRONTO.</p>
+  <div class="seg" id="modes"><button data-m="vs">⚔ 1 CONTRA 1</button><button data-m="coop">🧟 NÓS × ZUMBIS</button></div>
+  <button class="big" id="readyB">ESTOU PRONTO</button>
+  <div class="row"><button class="big ghost" id="hudB">AJUSTAR HUD</button><button class="big ghost" id="cfgB">SENSIBILIDADE</button><button class="big ghost" id="fsB">TELA CHEIA</button></div>
+</div>
+<div class="ov" id="endOv"><h1 id="endT">VITÓRIA</h1><p id="endP"></p>
+  <div class="row"><button class="big" id="againB">REVANCHE</button><button class="big ghost" id="lobbyB">TROCAR MODO</button></div></div>
+<div class="ov" id="dead"><h1>ABATIDO</h1><p id="deadP">renascendo…</p></div>
+<div class="ov" id="cfg"><h1>AJUSTES</h1>
+  <div class="cfg">
+    <label>Sensibilidade da mira <small class="v" id="v_sens"></small><input type="range" id="sens" min="0.3" max="3" step="0.05"></label>
+    <label>Sensibilidade mirando (MIRA) <small class="v" id="v_adsS"></small><input type="range" id="adsS" min="0.3" max="2" step="0.05"></label>
+    <label>Aceleração da mira (giro rápido) <small class="v" id="v_acc"></small><input type="range" id="acc" min="0" max="2" step="0.1"></label>
+    <label>Sensibilidade do giroscópio <small class="v" id="v_gyroS"></small><input type="range" id="gyroS" min="0.3" max="3" step="0.1"></label>
+    <label class="ck"><input type="checkbox" id="gyro"> Mirar inclinando o celular (giroscópio)</label>
+    <label class="ck"><input type="checkbox" id="inv"> Inverter mira vertical</label>
+    <label class="ck"><input type="checkbox" id="vibOn"> Vibração</label>
+    <label class="ck"><input type="checkbox" id="adsHold"> MIRA só enquanto segura</label>
+    <label>Assistência de mira <small class="v" id="v_aa"></small><input type="range" id="aa" min="0" max="1" step="0.05"></label>
+    <label class="ck"><input type="checkbox" id="af"> Tiro automático (atira quando a mira passa no alvo)</label>
+    <label class="ck"><input type="checkbox" id="fixStick"> Joystick fixo (não segue o dedo)</label>
+  </div>
+  <button class="big" id="cfgOk">SALVAR</button></div>
+<div id="editor">
+  <div id="ezone"><span>ÁREA DE ANDAR</span></div>
+  <div id="ebtns"></div>
+  <div id="ebar">
+    <label>Tamanho <input type="range" id="eSize" min="40" max="170" step="2"></label>
+    <label>Transparência <input type="range" id="eOp" min="0.25" max="1" step="0.05"></label>
+    <button id="eMirror">ESPELHAR</button>
+    <button id="eFire2">TIRO NA ESQUERDA</button>
+    <button id="eReset">PADRÃO</button>
+    <button class="ok" id="eSave">SALVAR</button>
+  </div>
+  <div id="etip">Arraste um botão para mover · toque para selecionar e mudar o tamanho</div>
+</div>
+<div class="ov" id="rot"><div class="ph"></div><h1>GIRE O CELULAR</h1><p>O controle funciona na horizontal.</p></div>
+
+<script src="lib/peerjs.min.js"></script>
+<script>
+{
+const PREFIX = 'arena-split-v1-';
+const Q = new URLSearchParams(location.search);
+let room = (Q.get('s') || '').toUpperCase();
+const slot = Q.get('p') === '2' ? 2 : 1;
+const $ = id => document.getElementById(id);
+const color = slot === 1 ? '#3d8bff' : '#ff4b3e';
+document.documentElement.style.setProperty('--c', color);
+$('tag').textContent = 'P' + slot; $('stTitle').textContent = 'JOGADOR ' + slot;
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } };
+if (!room) room = (store('as-room') || '').toUpperCase();
+
+/* ---------- configurações ---------- */
+const DEF_CFG = { sens: 1.1, adsS: 0.7, acc: 0.8, gyroS: 1.2, gyro: false, inv: false, vibOn: true, adsHold: false, aa: .6, af: false, fixStick: false };
+const cfg = Object.assign({}, DEF_CFG, store('as-cfg') || {});
+const BTN = [ // id, rótulo, x, y (fração da tela), tamanho px
+  ['fire', 'ATIRAR', .885, .72, 112], ['ads', 'MIRA', .885, .38, 64], ['jump', 'PULAR', .735, .88, 66],
+  ['crouch', 'AGACHAR', .625, .9, 60], ['reload', 'RECAR.', .735, .6, 56], ['gren', 'GRANADA', .755, .33, 58],
+  ['swap', 'TROCA', .955, .16, 50], ['fire2', 'ATIRAR', .1, .4, 84]
+];
+function defLayout() { const b = {}; BTN.forEach(([id, , x, y, s]) => b[id] = { x, y, s }); return { mirror: false, op: .85, fire2: false, b }; }
+let L = store('as-hud') || defLayout();
+BTN.forEach(([id, , x, y, s]) => { if (!L.b[id]) L.b[id] = { x, y, s }; });
+const ROLE = { fire: 'f', fire2: 'f', ads: 'a', jump: 'j', crouch: 'c', reload: 'r', gren: 'g', swap: 's' };
+
+function buildButtons(host, editing) {
+  host.innerHTML = BTN.filter(([id]) => id !== 'fire2' || L.fire2).map(([id, lab]) => `<div class="btn" data-id="${id}">${lab}</div>`).join('');
+  host.querySelectorAll('.btn').forEach(el => placeBtn(el));
+}
+function ex(id) { const b = L.b[id]; return L.mirror ? 1 - b.x : b.x; }
+function placeBtn(el) {
+  const id = el.dataset.id, b = L.b[id];
+  el.style.left = ex(id) * innerWidth + 'px'; el.style.top = b.y * innerHeight + 'px';
+  el.style.width = el.style.height = b.s + 'px'; el.style.fontSize = Math.max(11, b.s * (id.startsWith('fire') ? .16 : .2)) + 'px';
+}
+function applyLayout() {
+  document.documentElement.style.setProperty('--op', L.op);
+  buildButtons($('btns'));
+  const z = $('zone'); z.style.left = L.mirror ? '56%' : '0'; z.style.right = 'auto'; z.style.width = '44%';
+  z.style.borderRight = L.mirror ? '0' : ''; z.style.borderLeft = L.mirror ? '1px dashed rgba(255,255,255,.08)' : '0';
+  const lh = $('lookHint'); lh.style.left = L.mirror ? '20%' : '58%';
+  const ez = $('ezone'); ez.style.left = L.mirror ? '56%' : '0';
+}
+addEventListener('resize', () => { applyLayout(); if (editing) buildButtons($('ebtns')); });
+applyLayout();
+function inMoveZone(x) { return L.mirror ? x > innerWidth * .56 : x < innerWidth * .44; }
+
+/* ---------- entrada por toque (multitoque real) ---------- */
+const inp = { mx: 0, my: 0, sp: false, f: false, a: 0, ah: false, dx: 0, dy: 0, j: 0, r: 0, s: 0, c: 0, g: 0 };
+const touches = new Map();
+const stick = $('stick'), knob = $('knob'), R = 60;
+let editing = false, adsOn = false;
+function vib(p) { if (!cfg.vibOn) return; try { navigator.vibrate && navigator.vibrate(p); } catch (e) { } }
+function overlayOpen() { return !!document.querySelector('.ov.on:not(#dead)'); }
+function btnAt(x, y) {
+  let best = null, bd = 1e9;
+  document.querySelectorAll('#btns .btn').forEach(el => {
+    const id = el.dataset.id, b = L.b[id], cx = ex(id) * innerWidth, cy = b.y * innerHeight, d = Math.hypot(x - cx, y - cy);
+    if (d < b.s * .62 && d < bd) { bd = d; best = el; }
+  });
+  return best;
+}
+function fireHeld() { for (const t of touches.values()) if (t.role === 'f') return true; return false; }
+function onStart(e) {
+  if (editing) return edStart(e);
+  if (overlayOpen() || (e.target.closest && e.target.closest('.icon'))) return;
+  e.preventDefault();
+  for (const ch of e.changedTouches) {
+    const x = ch.clientX, y = ch.clientY, el = btnAt(x, y);
+    const t = { role: 'look', x, y, ox: x, oy: y, el: null, t0: performance.now() };
+    if (el) {
+      t.el = el; t.role = ROLE[el.dataset.id]; el.classList.add('on');
+      if (t.role === 'f') inp.f = true;
+      else if (t.role === 'a') { if (cfg.adsHold) inp.ah = true; else inp.a++; vib(10); }
+      else { inp[t.role]++; vib(12); }
+    } else if (inMoveZone(x)) {
+      t.role = 'move';
+      if (cfg.fixStick) { t.ox = (L.mirror ? .84 : .16) * innerWidth; t.oy = .68 * innerHeight; }
+      stick.style.display = 'block'; stick.style.left = t.ox + 'px'; stick.style.top = t.oy + 'px'; knob.style.transform = ''; stick.classList.remove('run');
+    }
+    touches.set(ch.identifier, t);
+  }
+}
+function onMove(e) {
+  if (editing) return edMove(e);
+  if (!touches.size) return;
+  e.preventDefault();
+  for (const ch of e.changedTouches) {
+    const t = touches.get(ch.identifier); if (!t) continue;
+    const x = ch.clientX, y = ch.clientY, dx = x - t.x, dy = y - t.y; t.x = x; t.y = y;
+    if (t.role === 'move') {
+      const vx = x - t.ox, vy = y - t.oy, l = Math.hypot(vx, vy), k = l > R ? R / l : 1;
+      knob.style.transform = `translate(${vx * k}px,${vy * k}px)`;
+      const run = l > R * 1.35 && vy < 0 && Math.abs(vx) < -vy * .8;
+      stick.classList.toggle('run', run);
+      if (run !== inp.sp && run) vib(15);
+      inp.sp = run;
+      const m = l / R, dead = .12;
+      if (m < dead) { inp.mx = inp.my = 0; }
+      else { const s = Math.min(1, (m - dead) / (1 - dead)) / l; inp.mx = vx * s; inp.my = -vy * s; }
+    } else if (t.role === 'look' || t.role === 'f') {
+      const sp = Math.hypot(dx, dy), accel = 1 + Math.min(2, sp / 22) * cfg.acc * .5;
+      const k = 0.0042 * cfg.sens * accel * (adsOn ? cfg.adsS : 1);
+      inp.dx += dx * k; inp.dy += dy * k * (cfg.inv ? -1 : 1);
+    }
+  }
+}
+function onEnd(e) {
+  if (editing) return edEnd(e);
+  for (const ch of e.changedTouches) {
+    const t = touches.get(ch.identifier); if (!t) continue;
+    touches.delete(ch.identifier);
+    if (t.role === 'move') { inp.mx = inp.my = 0; inp.sp = false; stick.style.display = 'none'; }
+    if (t.role === 'a' && cfg.adsHold) inp.ah = false;
+    if (t.el) t.el.classList.remove('on');
+  }
+  inp.f = fireHeld();
+}
+document.addEventListener('touchstart', onStart, { passive: false });
+document.addEventListener('touchmove', onMove, { passive: false });
+document.addEventListener('touchend', onEnd, { passive: false });
+document.addEventListener('touchcancel', onEnd, { passive: false });
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+/* ---------- giroscópio ---------- */
+let gyroOK = false;
+async function enableGyro() {
+  try { if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) { const r = await DeviceMotionEvent.requestPermission(); gyroOK = r === 'granted'; } else gyroOK = true; } catch (e) { gyroOK = false; }
+}
+addEventListener('devicemotion', e => {
+  if (!cfg.gyro || !gyroOK || !e.rotationRate || !connected) return;
+  const rr = e.rotationRate, dt = (e.interval || 16) > 1 ? (e.interval || 16) / 1000 : (e.interval || .016);
+  const ang = (screen.orientation && screen.orientation.angle !== undefined) ? screen.orientation.angle : (window.orientation || 90);
+  const s = (ang === 90) ? 1 : -1, k = cfg.gyroS * Math.PI / 180 * dt * (adsOn ? cfg.adsS : 1);
+  inp.dx += -s * (rr.beta || 0) * k; inp.dy += s * (rr.gamma || 0) * k * (cfg.inv ? -1 : 1);
+});
+
+/* ---------- editor de HUD ---------- */
+let edSel = 'fire', edDrag = null;
+function openEditor() {
+  editing = true; $('editor').classList.add('on'); buildButtons($('ebtns'));
+  selectBtn(edSel); $('eOp').value = L.op; $('eMirror').classList.toggle('on', L.mirror); $('eFire2').classList.toggle('on', L.fire2);
+  document.documentElement.style.setProperty('--op', 1);
+}
+function selectBtn(id) {
+  if (!L.b[id] || (id === 'fire2' && !L.fire2)) id = 'fire';
+  edSel = id; $('ebtns').querySelectorAll('.btn').forEach(el => el.classList.toggle('sel', el.dataset.id === id)); $('eSize').value = L.b[id].s;
+}
+function edStart(e) {
+  if (e.target.closest && e.target.closest('#ebar')) return;
+  e.preventDefault();
+  const ch = e.changedTouches[0]; let best = null, bd = 1e9;
+  $('ebtns').querySelectorAll('.btn').forEach(el => { const id = el.dataset.id, b = L.b[id], d = Math.hypot(ch.clientX - ex(id) * innerWidth, ch.clientY - b.y * innerHeight); if (d < Math.max(36, b.s * .65) && d < bd) { bd = d; best = id; } });
+  if (best) { selectBtn(best); edDrag = { id: best, tid: ch.identifier }; }
+}
+function edMove(e) {
+  if (!edDrag) return; e.preventDefault();
+  for (const ch of e.changedTouches) {
+    if (ch.identifier !== edDrag.tid) continue;
+    const b = L.b[edDrag.id], h = b.s / 2;
+    const x = Math.max(h, Math.min(innerWidth - h, ch.clientX)), y = Math.max(h, Math.min(innerHeight - h, ch.clientY));
+    const fx = x / innerWidth; b.x = L.mirror ? 1 - fx : fx; b.y = y / innerHeight;
+    placeBtn($('ebtns').querySelector(`[data-id="${edDrag.id}"]`));
+  }
+}
+function edEnd() { edDrag = null; }
+$('eSize').oninput = e => { L.b[edSel].s = +e.target.value; placeBtn($('ebtns').querySelector(`[data-id="${edSel}"]`)); };
+$('eOp').oninput = e => { L.op = +e.target.value; };
+$('eMirror').onclick = () => { L.mirror = !L.mirror; $('eMirror').classList.toggle('on', L.mirror); applyLayout(); buildButtons($('ebtns')); selectBtn(edSel); };
+$('eFire2').onclick = () => { L.fire2 = !L.fire2; $('eFire2').classList.toggle('on', L.fire2); buildButtons($('ebtns')); selectBtn(L.fire2 ? 'fire2' : edSel); };
+$('eReset').onclick = () => { L = defLayout(); $('eMirror').classList.remove('on'); $('eFire2').classList.remove('on'); $('eOp').value = L.op; applyLayout(); buildButtons($('ebtns')); selectBtn('fire'); };
+$('eSave').onclick = () => { store('as-hud', L); editing = false; $('editor').classList.remove('on'); applyLayout(); vib(20); };
+
+/* ---------- ajustes ---------- */
+const CFG_KEYS = ['sens', 'adsS', 'acc', 'gyroS', 'aa'], CK_KEYS = ['gyro', 'inv', 'vibOn', 'adsHold', 'af', 'fixStick'];
+function fillCfg() { CFG_KEYS.forEach(k => { $(k).value = cfg[k]; $('v_' + k).textContent = (+cfg[k]).toFixed(2) + 'x'; }); CK_KEYS.forEach(k => $(k).checked = !!cfg[k]); }
+CFG_KEYS.forEach(k => $(k).oninput = e => { $('v_' + k).textContent = (+e.target.value).toFixed(2) + 'x'; });
+$('gyro').onchange = e => { if (e.target.checked) enableGyro(); };
+function openCfg() { fillCfg(); $('cfg').classList.add('on'); }
+$('gear').onclick = openCfg; $('cfgB').onclick = openCfg;
+$('cfgOk').onclick = () => { CFG_KEYS.forEach(k => cfg[k] = +$(k).value); CK_KEYS.forEach(k => cfg[k] = $(k).checked); store('as-cfg', cfg); if (cfg.gyro) enableGyro(); sendCfg(); $('cfg').classList.remove('on'); };
+$('hudB').onclick = openEditor;
+
+/* ---------- tela cheia ---------- */
+async function goFull() {
+  const d = document.documentElement;
+  try { if (!document.fullscreenElement && !document.webkitFullscreenElement) await (d.requestFullscreen ? d.requestFullscreen({ navigationUI: 'hide' }) : d.webkitRequestFullscreen()); } catch (e) { }
+  try { await screen.orientation.lock('landscape'); } catch (e) { }
+  if (isIOS && !document.fullscreenElement && !navigator.standalone) {
+    info('TELA CHEIA NO IPHONE', 'O Safari não deixa esconder a barra. Toque em Compartilhar → "Adicionar à Tela de Início" e abra o controle pelo ícone: ele abre sem barra.');
+    setTimeout(() => { if (connected) render(); }, 6000);
+  }
+}
+$('fs').onclick = goFull; $('fsB').onclick = goFull;
+
+/* ---------- conexão ---------- */
+let peer = null, conn = null, connected = false, lastHost = 0, wake = null, st = null, ready = false;
+function info(title, txt, askCode) {
+  $('infoT').textContent = title; $('infoP').textContent = txt || '';
+  $('codeRow').style.display = askCode ? 'flex' : 'none';
+  $('info').classList.toggle('on', !!title);
+}
+async function keepAwake() { try { if ('wakeLock' in navigator) wake = await navigator.wakeLock.request('screen'); } catch (e) { } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); if (room && (!connected || performance.now() - lastHost > 2000)) { if (connected) lost(); else connect(); } } });
+const ICE = { iceServers: [
+  { urls: 'stun:stun.cloudflare.com:3478' },
+  { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] },
+  { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
+  { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }
+] };
+let fails = 0, connT = 0, connecting = false;
+function newPeer() {
+  if (peer) try { peer.destroy(); } catch (e) { }
+  peer = new Peer({ debug: 1, config: ICE, pingInterval: 4000 });
+  peer.on('open', open);
+  peer.on('error', e => {
+    connecting = false;
+    if (e.type === 'peer-unavailable') { fails++; if (fails >= 3) { info('SALA NÃO ENCONTRADA', 'Confira se o jogo está aberto na TV. Leia o QR de novo ou digite o código da sala.', true); return; } info('CONECTANDO…', 'Procurando a sala ' + room + '…'); retry(1500); return; }
+    info('CONECTANDO…', 'Rede instável, tentando de novo…'); retry(1500, true);
+  });
+  peer.on('disconnected', () => { setTimeout(() => { try { if (peer && !peer.destroyed && peer.disconnected) peer.reconnect(); } catch (e) { } }, 800); });
+}
+function connect(fresh) {
+  if (!room) { info('CÓDIGO DA SALA', 'Digite o código que aparece na TV (embaixo dos QR codes).', true); return; }
+  if (connected) return;
+  if (!$('info').classList.contains('on') || $('infoT').textContent !== 'CONECTANDO…') info('CONECTANDO…', 'Procurando a sala ' + room + '…');
+  if (fresh || !peer || peer.destroyed) newPeer();
+  else if (peer.disconnected) { try { peer.reconnect(); } catch (e) { newPeer(); } }
+  else if (peer.open) open();
+}
+$('codeGo').onclick = () => { const v = $('codeIn').value.trim().toUpperCase(); if (v.length >= 4) { room = v; fails = 0; connect(true); } };
+let retryT = 0;
+function retry(ms = 1500, fresh) { clearTimeout(retryT); retryT = setTimeout(() => { if (!connected) connect(fresh || fails >= 2); }, ms); }
+function lost(msg) {
+  if (!connected && !conn) return;
+  connected = false; const c = conn; conn = null; try { c && c.close(); } catch (e) { }
+  info('RECONECTANDO…', msg || 'A conexão caiu. Tentando voltar automaticamente…'); retry(600);
+}
+function open() {
+  if (connecting) return; connecting = true;
+  if (conn) try { conn.close(); } catch (e) { }
+  const c = conn = peer.connect(PREFIX + room, { metadata: { p: slot }, serialization: 'json', reliable: false });
+  clearTimeout(connT);
+  connT = setTimeout(() => { if (conn === c && !connected) { connecting = false; fails++; try { c.close(); } catch (e) { } conn = null; info('CONECTANDO…', fails >= 2 ? 'Tentando outro caminho de rede…' : 'Procurando a sala ' + room + '…'); retry(500, fails >= 2); } }, 7000);
+  c.on('open', () => {
+    if (conn !== c) return;
+    connecting = false; connected = true; fails = 0; lastHost = performance.now(); clearTimeout(connT);
+    store('as-room', room); vib([30, 40, 30]); info('', ''); $('weak').classList.remove('on');
+    history.replaceState(null, '', `?s=${room}&p=${slot}`); sendCfg();
+    const pc = c.peerConnection;
+    if (pc && pc.addEventListener) pc.addEventListener('iceconnectionstatechange', () => { if (conn === c && (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'closed')) lost(); });
+  });
+  c.on('data', onMsg);
+  c.on('close', () => { if (conn === c || conn === null) { connecting = false; if (connected) lost(); else retry(800); } });
+  c.on('error', () => { if (conn === c) { connecting = false; if (connected) lost(); else retry(1000); } });
+}
+addEventListener('online', () => { if (!connected && room) connect(true); });
+function sendCfg() { sendMsg({ t: 'cfg', af: !!cfg.af, aa: +cfg.aa }); }
+function sendMsg(m) { if (conn && conn.open) try { conn.send(m); } catch (e) { } }
+function onMsg(m) {
+  lastHost = performance.now();
+  if (!m) return;
+  if (m.t === 'p') { sendMsg({ t: 'P', ts: m.ts }); return; }
+  if (m.t === 'v') vib(m.p);
+  else if (m.t === 's') { if (st && m.n && st.n && m.n < st.n && st.n - m.n < 1000) return; st = m; render(); }
+}
+const MODE_N = { vs: '1 CONTRA 1', coop: 'NÓS × ZUMBIS' };
+function render() {
+  const m = st; if (!m || !connected) return;
+  adsOn = !!m.ads;
+  $('hp').querySelector('b').style.width = m.hp + '%'; $('hp').classList.toggle('low', m.hp <= 30);
+  $('score').textContent = m.mode === 'coop' ? `ONDA ${m.wave} · ${m.k} abates` : `${m.k} × ${m.ek}`;
+  $('ammo').textContent = m.rl ? 'RECARREGANDO…' : `${m.w} ${m.mag}/${m.res}`;
+  $('gren').textContent = '💣 ' + m.g;
+  $('arb').style.width = (m.ar || 0) + '%';
+  const q = !m.rtt ? 4 : m.rtt < 60 ? 4 : m.rtt < 110 ? 3 : m.rtt < 200 ? 2 : 1; $('sig').className = 'sig q' + q;
+  document.querySelectorAll('#btns .btn[data-id=ads]').forEach(el => el.classList.toggle('lit', !!m.ads));
+  document.querySelectorAll('#btns .btn[data-id=crouch]').forEach(el => el.classList.toggle('lit', !!m.cr));
+  const showLobby = m.st === 'lobby' && !editing && !$('cfg').classList.contains('on');
+  $('lobby').classList.toggle('on', showLobby);
+  if (m.st === 'lobby') {
+    ready = !!m.rd;
+    $('modes').querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.m === m.mode));
+    $('readyB').textContent = ready ? 'PRONTO ✓ (toque p/ cancelar)' : 'ESTOU PRONTO'; $('readyB').classList.toggle('ready', ready);
+    $('lbT').textContent = 'JOGADOR ' + slot + ' CONECTADO';
+    $('lbP').textContent = m.mode === 'coop'
+      ? (m.oc ? `Outro jogador ${m.ord ? 'pronto ✓' : 'ainda não está pronto'}. No modo zumbi dá para jogar sozinho também.` : 'Modo zumbi: dá para começar sozinho. O outro jogador pode entrar no meio da partida.')
+      : (m.oc ? `Outro jogador ${m.ord ? 'pronto ✓' : 'ainda não está pronto'}.` : 'Aguardando o outro jogador ler o QR code.');
+  }
+  if (m.st === 'paused') info('PAUSADO', 'O outro jogador caiu. Aguardando ele reconectar.');
+  else if ($('infoT').textContent === 'PAUSADO') info('', '');
+  $('endOv').classList.toggle('on', m.st === 'end');
+  if (m.st === 'end') {
+    if (m.mode === 'coop') { $('endT').textContent = 'FIM DE JOGO'; $('endP').textContent = `Vocês chegaram até a onda ${m.wave}. Seus abates: ${m.k}.`; }
+    else { $('endT').textContent = m.win > 0 ? 'VITÓRIA!' : m.win < 0 ? 'DERROTA' : 'EMPATE'; $('endP').textContent = `Placar final ${m.k} × ${m.ek} · ${m.d} mortes`; }
+  }
+  $('dead').classList.toggle('on', m.st === 'play' && !m.al);
+  $('deadP').textContent = 'renascendo em ' + Math.max(1, m.rt) + '…';
+}
+$('modes').onclick = e => { const b = e.target.closest('button'); if (b) { sendMsg({ t: 'mode', m: b.dataset.m }); vib(10); } };
+$('readyB').onclick = () => { sendMsg({ t: 'ready', v: !ready }); vib(20); };
+$('againB').onclick = () => { sendMsg({ t: 'again' }); vib(20); };
+$('lobbyB').onclick = () => { sendMsg({ t: 'lobby' }); vib(20); };
+$('go').onclick = async () => {
+  goFull(); keepAwake(); vib(20);
+  if (cfg.gyro) enableGyro();
+  $('start').classList.remove('on'); $('rot').classList.add('want');
+  connect();
+};
+
+/* ---------- envio ~60x/s (canal não ordenado, sem travar) ---------- */
+let lastSend = 0, prevKey = '', seq = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  if (!connected || !conn || !conn.open) return;
+  const quiet = now - lastHost;
+  $('weak').classList.toggle('on', quiet > 2500);
+  if (quiet > 5500) { lost('Sem resposta da TV. Reconectando…'); return; }
+  const key = `${inp.mx.toFixed(2)},${inp.my.toFixed(2)},${inp.sp},${inp.f},${inp.a},${inp.ah},${inp.j},${inp.r},${inp.s},${inp.c},${inp.g}`;
+  const moved = inp.dx !== 0 || inp.dy !== 0;
+  if (!moved && key === prevKey && now - lastSend < 150) return;
+  if (now - lastSend < 12) return;
+  const fl = (inp.f ? 1 : 0) | (inp.sp ? 2 : 0) | (inp.ah ? 4 : 0);
+  sendMsg([++seq, +inp.mx.toFixed(3), +inp.my.toFixed(3), fl, +inp.dx.toFixed(5), +inp.dy.toFixed(5), inp.j, inp.r, inp.s, inp.c, inp.a, inp.g]);
+  inp.dx = inp.dy = 0; prevKey = key; lastSend = now;
+}
+requestAnimationFrame(loop);
+if (!room) { $('go').textContent = 'ENTRAR COM CÓDIGO'; }
+}
+</script>
+</body>
+</html>

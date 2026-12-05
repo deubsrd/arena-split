@@ -1,0 +1,27 @@
+# Arena Split
+
+Jogo de tiro 3D em primeira pessoa com **tela dividida** (P1 em cima, P2 embaixo), feito para rodar no navegador da TV ou de um PC ligado na TV. Cada jogador usa o **celular como controle**, entrando pelo QR code que aparece na tela.
+
+Ao vivo: https://arena-split.pages.dev
+
+## Modos
+- **1 contra 1** — mata-mata: primeiro a 10 abates ou mais abates em 6 minutos.
+- **Nós × Zumbis** — cooperativo em ondas; dá para jogar sozinho e o 2º jogador entra no meio pelo QR.
+
+## Arquivos
+| Arquivo | O que é |
+|---|---|
+| `index.html` | Tela principal (TV/PC): lobby, QR codes, HUD e estilos |
+| `host.js` | Motor do jogo: mapa, física, armas, zumbis, rede (Three.js + PeerJS) |
+| `c.html` | Controle do celular: joystick, botões, editor de HUD, ajustes, conexão |
+| `manifest.webmanifest`, `icon-*.png` | Para instalar o controle na tela inicial (tela cheia) |
+| `lib/` | Three.js r147, PeerJS 1.5.4 e qrcode-generator (cópias locais) |
+
+## Como rodar
+Site estático, sem build. Publique a pasta em qualquer hospedagem **HTTPS** (Cloudflare Pages, GitHub Pages, Netlify).
+Para testar localmente: `python3 -m http.server` e abra `http://localhost:8000` (os celulares só entram por um endereço publicado).
+
+Teste sem celular: no lobby, **Shift+T** — WASD anda, setas miram, J atira, Espaço pula, C agacha, E mira, G granada, Q troca, Shift corre.
+
+## Conexão
+Celular ↔ TV por WebRTC (PeerJS). O pareamento usa o servidor público do PeerJS; há STUN do Cloudflare/Google e TURN públicos como reserva. Reconexão automática e indicador de ping nos dois lados.
