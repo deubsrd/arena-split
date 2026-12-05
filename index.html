@@ -2,7 +2,14 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0c0f0a">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Arena Split">
+<link rel="manifest" href="game.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>Arena Split</title>
 <link rel="icon" href="icon-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@500;700&display=swap" rel="stylesheet">
@@ -87,10 +94,17 @@ canvas{display:block}
 .logo em{font-style:normal;color:#fff}
 .modes{display:flex;gap:2vw;position:relative}
 .mode{width:clamp(230px,24vw,330px);padding:12px 16px;border-radius:14px;background:rgba(0,0,0,.4);border:3px solid rgba(255,255,255,.15);cursor:pointer;text-align:left}
-.mode b{display:block;font:700 clamp(20px,3vh,30px) Oswald;letter-spacing:1px}
+.mode b{display:block;font:700 clamp(20px,3vh,30px) Oswald,sans-serif;letter-spacing:1px}
 .mode span{font-size:clamp(12px,1.6vh,15px);opacity:.75}
 .mode.sel{border-color:var(--sand);background:rgba(217,196,143,.16)}
 .mode.sel b{color:var(--sand)}
+.maps{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;max-width:94vw}
+.mapb{font:inherit;color:inherit;padding:7px 14px;border-radius:12px;background:rgba(0,0,0,.4);border:3px solid rgba(255,255,255,.15);cursor:pointer;text-align:left;min-width:150px}
+.mapb b{display:block;font:600 clamp(15px,2.2vh,20px) Oswald,sans-serif;letter-spacing:1px}
+.mapb span{font-size:clamp(11px,1.4vh,13px);opacity:.7}
+.mapb.sel{border-color:var(--sand);background:rgba(217,196,143,.16)}.mapb.sel b{color:var(--sand)}
+.realb{margin-top:2px}.realb.on{border-color:var(--sand);color:var(--sand);background:rgba(217,196,143,.16)}
+.mapb:disabled{cursor:default}.mapb:focus{outline:3px solid #fff;outline-offset:2px}
 .cards{display:flex;gap:4vw;position:relative}
 .card{width:clamp(200px,24vh,300px);background:rgba(0,0,0,.45);border-radius:16px;padding:14px;text-align:center;border:3px solid var(--c)}
 .card h2{white-space:nowrap;margin:0 0 8px;font:700 clamp(24px,3.6vh,36px) Oswald,sans-serif;color:var(--c);letter-spacing:2px}
@@ -104,12 +118,118 @@ canvas{display:block}
 .warn{background:#8a1d14;padding:10px 16px;border-radius:8px;font-weight:700;max-width:760px;text-align:center;display:none;position:relative}
 .lrow{display:flex;gap:16px;align-items:center;position:relative}
 .code{font:700 18px Oswald,sans-serif;letter-spacing:3px;opacity:.7}
-.tbtn{font:700 16px Oswald;letter-spacing:2px;padding:10px 18px;border-radius:10px;border:2px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;cursor:pointer}
+.tbtn{font:700 16px Oswald,sans-serif;letter-spacing:2px;padding:10px 18px;border-radius:10px;border:2px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;cursor:pointer}
 .big{font:700 clamp(56px,11vh,130px) Oswald,sans-serif;line-height:1;position:relative;text-align:center}
 .stats{display:flex;gap:4vw;position:relative}
 .stats .card{width:clamp(220px,24vw,320px)}
 .stats table{width:100%;font-size:18px;border-collapse:collapse}.stats td{padding:5px 2px}.stats td+td{text-align:right;font-weight:700}
 .hide{display:none!important}
+/* menu inicial e modo online */
+.screen{position:fixed;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.2vh;padding:16px;overflow:auto;background:radial-gradient(ellipse at 50% 30%,#3a4530 0%,#161b12 60%,#0b0d09 100%)}
+.screen:before{content:"";position:fixed;inset:0;background:repeating-linear-gradient(135deg,rgba(217,196,143,.05) 0 22px,transparent 22px 44px);pointer-events:none}
+.logo.sm{font-size:clamp(30px,6vh,64px)}
+.choices,.panes{display:flex;gap:3vw;flex-wrap:wrap;justify-content:center;position:relative}
+.choice{width:clamp(260px,32vw,430px);padding:22px 24px;border-radius:18px;background:rgba(0,0,0,.45);border:3px solid rgba(255,255,255,.18);color:var(--ink);text-align:left;cursor:pointer;font:inherit}
+.choice b{display:block;font:700 clamp(24px,3.8vh,40px) Oswald,sans-serif;letter-spacing:1px;margin-bottom:6px}
+.choice span{font-size:clamp(13px,1.9vh,17px);opacity:.75;line-height:1.4}
+.choice:hover,.choice:focus{border-color:var(--sand);background:rgba(217,196,143,.16);outline:none}
+.choice:hover b,.choice:focus b{color:var(--sand)}
+.pane{width:clamp(260px,34vw,430px);background:rgba(0,0,0,.45);border-radius:16px;padding:18px;text-align:center;border:2px solid rgba(255,255,255,.15);display:flex;flex-direction:column;gap:12px;align-items:center}
+.pane h2{margin:0;font:700 26px Oswald,sans-serif;letter-spacing:2px;color:var(--sand)}
+.pane p{margin:0;opacity:.75;font-size:15px;line-height:1.4}
+.ob{font:700 18px Oswald,sans-serif;letter-spacing:2px;padding:12px 24px;border-radius:12px;border:0;background:var(--sand);color:#1b1f16;min-height:50px;cursor:pointer}
+.ob.ghost{background:rgba(255,255,255,.12);color:#fff}
+.ob.ready{background:#3a9d3a;color:#fff}
+.ob:disabled{opacity:.4;cursor:default}
+.ob:focus,.tbtn:focus,button.mode:focus{outline:3px solid #fff;outline-offset:2px}
+.ob.pulse{animation:pls 1.3s ease-in-out infinite}
+@keyframes pls{50%{box-shadow:0 0 0 8px rgba(217,196,143,.35)}}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;align-items:center;position:relative}
+#joinIn{font:700 26px Oswald,sans-serif;letter-spacing:6px;text-transform:uppercase;width:170px;text-align:center;padding:8px;border-radius:10px;border:2px solid #fff;background:#000;color:#fff}
+#joinIn.bad{border-color:#ff4b3e;animation:shk .3s}
+@keyframes shk{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+button.mode{font:inherit;color:inherit}
+.olrow{display:flex;gap:3vw;align-items:center;justify-content:center;flex-wrap:wrap;position:relative}
+.oslots{display:flex;gap:2vw}
+.ocard{width:clamp(150px,19vw,250px)}
+.ocard .st{font-size:clamp(14px,2vh,19px)}
+.oqr{display:flex;flex-direction:column;align-items:center;gap:6px}
+.oqr .qr{width:clamp(100px,17vh,180px);background:#fff;border-radius:10px;padding:6px}
+.oqr .qr svg{width:100%;height:auto;display:block}
+.oqr small{opacity:.7;font-size:13px;max-width:260px;word-break:break-all;text-align:center}
+.olstat{font:700 16px Oswald,sans-serif;letter-spacing:1px;color:#ffd36b;position:relative;text-align:center;min-height:1px}
+.onlonly{display:none!important}
+body.online .onlonly{display:flex!important}
+body.online .tvonly{display:none!important}
+body.pc .touchonly,body.touch .pconly{display:none!important}
+/* janelas sobre o jogo */
+.ov{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;background:rgba(10,13,8,.9);padding:18px;z-index:9;overflow:auto;touch-action:auto}
+.ov.on{display:flex}
+.ov h1{margin:0;font:700 clamp(28px,7vh,52px) Oswald,sans-serif;letter-spacing:2px;line-height:1}
+.ov p{margin:0;opacity:.8;max-width:640px;line-height:1.5;font-size:15px}
+.ov p b{color:var(--sand)}
+#lockOv{cursor:pointer;background:rgba(10,13,8,.72)}
+body.lockon .half .msg{visibility:hidden}
+#opts{justify-content:flex-start;padding-top:max(18px,env(safe-area-inset-top))}
+.cfg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 28px;width:min(760px,94vw);text-align:left}
+.cfg label{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:14px}
+.cfg label.ck{flex-direction:row;align-items:center;gap:10px}
+.cfg input[type=range]{width:100%;height:30px}
+.cfg input[type=checkbox]{width:24px;height:24px}
+.cfg select{font:600 15px Inter,sans-serif;padding:8px;border-radius:8px;background:#000;color:#fff;border:1px solid #fff5}
+small.v{opacity:.6;font-weight:500}
+#rot .ph{width:46px;height:76px;border:4px solid #fff;border-radius:9px;animation:rt 1.6s ease-in-out infinite}
+@keyframes rt{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
+#rot{z-index:10}
+#hudEd{padding:0;background:#11150e;z-index:12}
+#hudEd iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#hudClose{position:absolute;left:calc(8px + env(safe-area-inset-left));bottom:calc(8px + env(safe-area-inset-bottom));min-height:40px;padding:6px 14px;font-size:14px}
+@media (max-height:500px){.ov{gap:8px;padding:10px}.ov h1{font-size:26px}.cfg{gap:2px 24px}.cfg input[type=range]{height:24px}.ov .ob{min-height:40px;padding:6px 16px;font-size:15px}}
+.icon{position:fixed;top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));width:44px;height:44px;border-radius:10px;font-size:20px;border:0;color:#fff;background:rgba(0,0,0,.35);z-index:7;display:none;align-items:center;justify-content:center}
+body.touch .icon.on{display:flex}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#000c;padding:10px 18px;border-radius:10px;font-weight:700;z-index:11;opacity:0;transition:opacity .2s;pointer-events:none}
+#toast.on{opacity:1}
+/* controles de toque (online no celular) */
+#tc{position:fixed;inset:0;z-index:4;display:none;pointer-events:none}
+#tzone{position:fixed;top:0;bottom:0;width:44%}
+#tzone span{position:absolute;left:50%;bottom:10%;transform:translateX(-50%);font:600 11px Inter,sans-serif;opacity:.3;letter-spacing:1px;white-space:nowrap}
+#tstick{position:fixed;width:140px;height:140px;margin:-70px 0 0 -70px;border-radius:50%;border:2px solid rgba(255,255,255,.28);background:rgba(255,255,255,.06);display:none}
+#tstick.run{border-color:#ffb347;background:rgba(255,179,71,.12)}
+#tknob{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px 0 0 -31px;border-radius:50%;background:rgba(255,255,255,.55);box-shadow:0 2px 8px #000}
+.tcb{position:fixed;border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;font:700 13px Oswald,sans-serif;letter-spacing:1px;color:#fff;background:rgba(255,255,255,.13);border:2px solid rgba(255,255,255,.32);opacity:var(--op,.85);transform:translate(-50%,-50%);line-height:1.05}
+.tcb.on{background:rgba(255,255,255,.38);transform:translate(-50%,-50%) scale(.93)}
+.tcb.lit{border-color:#ffd36b;background:rgba(255,211,107,.3)}
+.tcb[data-id=fire],.tcb[data-id=fire2]{background:rgba(255,75,62,.55);border-color:#ff8a7f}
+.tcb[data-id=fire].on,.tcb[data-id=fire2].on{background:rgba(255,75,62,.92)}
+.tcb[data-id=gren]{background:rgba(110,140,60,.5);border-color:#a9c46a}
+/* HUD no modo online */
+body.online #score,body.online #score.solo{top:8px;bottom:auto;transform:translateX(-50%)}
+body.touch{touch-action:none;overscroll-behavior:none}
+body.touch .tag{display:none}
+body.touch #score{font-size:16px;top:calc(6px + env(safe-area-inset-top))!important}
+body.touch #score span{padding:2px 10px}
+body.touch #tm{min-width:60px;font-size:14px}
+body.touch #score.coop #s1,body.touch #score.coop #s2{font-size:13px}
+body.touch .stat{bottom:auto;top:calc(8px + env(safe-area-inset-top));font-size:20px;gap:8px}
+body.touch .hpw{left:calc(60px + env(safe-area-inset-left))}
+body.touch .hpbar{width:110px;height:8px;margin-bottom:3px}
+body.touch .arbar{width:110px;height:5px}
+body.touch .hpn small,body.touch .ammo small{font-size:13px}
+body.touch .amw{right:calc(12px + env(safe-area-inset-right));flex-direction:row;align-items:baseline;gap:8px}
+body.touch .wname{font-size:12px}
+body.touch .gren{font-size:13px;margin:0}
+body.touch .pose{font-size:11px;margin-bottom:2px}
+body.touch .half.full .mini{width:80px;height:80px;top:calc(62px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));right:auto}
+body.touch .msg{font-size:34px}
+body.touch .msg small{font-size:15px}
+body.touch .note{font-size:16px;top:24%}
+body.touch .note.big{font-size:28px}
+body.touch .hint{font-size:13px}
+body.touch #feed{left:10px;right:auto;top:160px;transform:none;text-align:left;font-size:11px}
+body.touch #join{top:auto;bottom:10px;right:auto;left:50%;transform:translateX(-50%);padding:6px 10px;font-size:12px}
+body.touch #join .qr{display:none}
+body.touch #join b{font-size:15px}
+@media (max-height:500px){.mapb{min-width:0;padding:4px 10px}.mapb span{display:none}.mapb b{font-size:14px}.screen{gap:8px;justify-content:flex-start;padding:10px}.choice{padding:14px 18px}.pane{padding:12px}.how{font-size:12px;line-height:1.4}.logo.sm{font-size:30px}.oslots{gap:10px}.ocard{width:auto;min-width:140px;padding:6px 14px}.ocard h2{font-size:18px;margin:0 0 2px}.ocard .st{margin-top:2px;font-size:14px}.modes{gap:10px}.mode{padding:6px 12px;width:auto;max-width:300px}.mode b{font-size:18px}.mode span{font-size:11px}.ob{min-height:42px;padding:8px 18px;font-size:16px}.oqr .qr{width:90px}.olrow{gap:16px}}
 </style>
 </head>
 <body>
@@ -120,31 +240,106 @@ canvas{display:block}
 <div id="feed"></div>
 <div id="join"><div class="qr" id="jq"></div><div><b>JOGADOR 2</b>leia para entrar<br>na partida</div></div>
 
-<div id="lobby">
+<div id="lobby" class="hide">
   <div class="logo">ARENA <em>SPLIT</em></div>
   <div class="warn" id="warn"></div>
   <div class="modes">
     <div class="mode" data-m="vs"><b>⚔ 1 CONTRA 1</b><span>Mata-mata: primeiro a 10 abates ou mais abates em 6 min</span></div>
     <div class="mode" data-m="coop"><b>🧟 NÓS × ZUMBIS</b><span>Cooperativo em ondas. Dá para jogar sozinho</span></div>
   </div>
+  <div class="maps" id="mapsTV"></div>
   <div class="cards">
     <div class="card" id="c1" style="--c:var(--p1)"><h2>JOGADOR 1</h2><div class="qr" id="q1">…</div><div class="st" id="st1">CONECTANDO…</div></div>
     <div class="card" id="c2" style="--c:var(--p2)"><h2>JOGADOR 2</h2><div class="qr" id="q2">…</div><div class="st" id="st2">CONECTANDO…</div></div>
   </div>
-  <div class="lrow"><span class="code" id="code"></span><button class="tbtn" id="fsBtn">⛶ TELA CHEIA</button><button class="tbtn" id="goBtn">▶ COMEÇAR</button></div>
+  <div class="lrow"><span class="code" id="code"></span><button class="tbtn" id="tvBack">◀ MENU</button><button class="tbtn" id="qBtn">QUALIDADE</button><button class="tbtn" id="fsBtn">⛶ TELA CHEIA</button><button class="tbtn" id="goBtn">▶ COMEÇAR</button></div>
   <div class="how">Leia o QR do seu jogador com a câmera do celular, escolha o modo e toque em <b>PRONTO</b>. No celular dá para <b>ajustar o HUD</b> antes de começar.<br>
-  Controle remoto / teclado: <b>◀ ▶</b> troca o modo · <b>OK</b> começa · <b>F</b> tela cheia</div>
+  Controle remoto / teclado: <b>◀ ▶</b> troca o modo · <b>▲ ▼</b> troca o mapa · <b>OK</b> começa · <b>F</b> tela cheia</div>
 </div>
 
 <div id="endS" class="hide">
   <div class="big" id="winT">VITÓRIA</div>
   <div class="stats" id="stats"></div>
-  <div class="how">No celular: <b>REVANCHE</b> ou <b>TROCAR MODO</b> · na TV: <b>OK</b> revanche, <b>Esc</b> volta ao lobby</div>
+  <div class="how tvonly">No celular: <b>REVANCHE</b> ou <b>TROCAR MODO</b> · na TV: <b>OK</b> revanche, <b>Esc</b> volta ao lobby</div>
+  <div class="row onlonly"><button class="ob" id="endAgain">REVANCHE</button><button class="ob ghost" id="endRoom">VOLTAR À SALA</button><button class="ob ghost" id="endLeave">SAIR</button></div>
 </div>
+
+<!-- menu inicial -->
+<div id="menu" class="screen hide">
+  <div class="logo">ARENA <em>SPLIT</em></div>
+  <div class="choices">
+    <button class="choice" id="goTV" autofocus><b>📺 JOGAR NA TV</b><span>Tela dividida na TV ou no PC ligado nela. Os celulares viram controle.</span></button>
+    <button class="choice" id="goOn"><b>🌐 JOGAR ONLINE</b><span>Cada jogador no seu celular ou computador, de onde estiver. Entra na sala pelo link ou pelo código.</span></button>
+  </div>
+  <div class="how">Controle remoto / teclado: <b>◀ ▶</b> escolhe · <b>OK</b> confirma</div>
+</div>
+
+<!-- online: criar ou entrar -->
+<div id="online" class="screen hide">
+  <div class="logo sm">JOGAR <em>ONLINE</em></div>
+  <div class="panes">
+    <div class="pane"><h2>CRIAR SALA</h2><p>Você cria a sala e manda o link ou o código para o outro jogador.</p><button class="ob" id="mkRoom">CRIAR SALA</button></div>
+    <div class="pane"><h2>ENTRAR NUMA SALA</h2><p>Digite o código de 5 letras que o outro jogador mandou.</p><div class="row"><input id="joinIn" maxlength="5" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="ob" id="joinBtn">ENTRAR</button></div></div>
+  </div>
+  <button class="tbtn" id="onBack">◀ VOLTAR</button>
+</div>
+
+<!-- online: sala -->
+<div id="olobby" class="screen hide">
+  <div class="logo sm">SALA <em id="oCode">…</em></div>
+  <div class="warn" id="owarn"></div>
+  <div class="olrow">
+    <div class="oslots">
+      <div class="card ocard" id="oc0" style="--c:var(--p1)"><h2>ANFITRIÃO</h2><div class="st" id="os0">…</div></div>
+      <div class="card ocard" id="oc1" style="--c:var(--p2)"><h2>CONVIDADO</h2><div class="st" id="os1">…</div></div>
+    </div>
+    <div class="oqr" id="oQrBox"><div class="qr" id="oQr"></div><small id="oLink"></small><button class="tbtn" id="oShare">🔗 COMPARTILHAR LINK</button></div>
+  </div>
+  <div class="modes">
+    <button class="mode" data-m="vs"><b>⚔ 1 CONTRA 1</b><span>Primeiro a 10 abates ou mais abates em 6 min</span></button>
+    <button class="mode" data-m="coop"><b>🧟 NÓS × ZUMBIS</b><span>Cooperativo em ondas. Dá para jogar sozinho</span></button>
+  </div>
+  <div class="maps" id="mapsOn"></div>
+  <div class="row"><button class="ob" id="oReady">ESTOU PRONTO</button><button class="ob ghost" id="oStart">▶ COMEÇAR</button></div>
+  <div class="olstat" id="olStat"></div>
+  <div class="how" id="oHint"></div>
+  <div class="how" id="oCtrl"></div>
+  <div class="row"><button class="tbtn" id="oOpts">⚙ AJUSTES</button><button class="tbtn" id="oLeave">✕ SAIR DA SALA</button></div>
+</div>
+
+<button class="icon" id="gearOn" aria-label="Ajustes">⚙</button>
+<div class="ov" id="lockOv"><h1 id="lockT">CLIQUE PARA JOGAR</h1><p id="lockSub" class="olstat"></p>
+  <p><b>WASD</b> anda · <b>Shift</b> corre · <b>mouse</b> mira · <b>clique</b> atira · <b>botão direito</b> mira com zoom (<b>E</b> liga/desliga)<br><b>Espaço</b> pula / tirolesa · <b>C</b> agacha (correndo = desliza) · <b>R</b> recarrega · <b>Q</b> ou rodinha troca arma · <b>G</b> granada · <b>Esc</b> solta o mouse</p>
+  <div class="row"><button class="ob ghost" id="lockOpts">⚙ AJUSTES</button><button class="ob ghost" id="lockLeave">SAIR DA SALA</button></div>
+</div>
+<div class="ov" id="opts"><h1>AJUSTES</h1>
+  <div class="cfg">
+    <label class="pconly">Sensibilidade do mouse <small class="v" id="v_ms"></small><input type="range" id="ms" min="0.2" max="3" step="0.05"></label>
+    <label class="touchonly">Sensibilidade da mira <small class="v" id="v_sens"></small><input type="range" id="sens" min="0.3" max="3" step="0.05"></label>
+    <label class="touchonly">Sensibilidade mirando (MIRA) <small class="v" id="v_adsS"></small><input type="range" id="adsS" min="0.3" max="2" step="0.05"></label>
+    <label class="touchonly">Assistência de mira <small class="v" id="v_aa"></small><input type="range" id="aa" min="0" max="1" step="0.05"></label>
+    <label>Qualidade gráfica <select id="qSel"><option value="auto">Automática</option><option value="baixa">Baixa (TV ou aparelho fraco)</option><option value="media">Média</option><option value="alta">Alta (com sombras)</option></select></label>
+    <label class="ck"><input type="checkbox" id="inv"> Inverter mira vertical</label>
+    <label class="ck touchonly"><input type="checkbox" id="af"> Tiro automático</label>
+    <label class="ck touchonly"><input type="checkbox" id="adsHold"> MIRA só enquanto segura</label>
+    <label class="ck touchonly"><input type="checkbox" id="fixStick"> Joystick fixo</label>
+    <label class="ck touchonly"><input type="checkbox" id="vibOn"> Vibração</label>
+  </div>
+  <div class="row"><button class="ob ghost touchonly" id="optHud">POSIÇÃO DOS BOTÕES</button><button class="ob" id="optSave">SALVAR</button></div>
+  <div class="row"><button class="ob ghost hide" id="optEnd">ENCERRAR PARTIDA</button><button class="ob ghost" id="optLeave">SAIR DA SALA</button></div>
+</div>
+<div class="ov" id="ostat"><h1 id="ostT"></h1><p id="ostP"></p><button class="ob hide" id="ostBtn">VOLTAR AO MENU</button></div>
+<div class="ov" id="hudEd"><iframe id="hudFrame" title="Posição dos botões"></iframe><button class="ob ghost" id="hudClose">✕ CANCELAR</button></div>
+<div class="ov" id="rot"><div class="ph"></div><h1>GIRE O CELULAR</h1><p>O jogo funciona com o celular deitado.</p></div>
+<div id="toast"></div>
 
 <script src="lib/three.min.js"></script>
 <script src="lib/peerjs.min.js"></script>
 <script src="lib/qrcode.js"></script>
+<script src="lib/Sky.js"></script>
+<script src="lib/cannon.min.js"></script>
+<script src="gfx.js"></script>
+<script src="touch.js"></script>
 <script src="host.js"></script>
 </body>
 </html>
