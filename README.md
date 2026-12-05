@@ -16,15 +16,24 @@ Ao vivo: https://arena-split.pages.dev (para abrir direto no modo TV: `?tv`; par
 - **Celular (deitado):** joystick no polegar esquerdo (empurre até o topo para correr), arraste do lado direito para mirar e botões na tela. Usa o mesmo layout e a mesma sensibilidade do controle da TV; dá para mudar em ⚙ Ajustes → Posição dos botões.
 - No iPhone, para tela cheia: Compartilhar → Adicionar à Tela de Início e abrir pelo ícone.
 
+## Gráficos
+- Qualidade automática pelo aparelho: **baixa** na TV, **média** no celular e **alta** no PC (dá para trocar no lobby da TV ou em ⚙ Ajustes no online).
+- Céu com luz do sol de verdade (modelo de Preetham), neblina que emenda com o horizonte, árvores e morros em volta do mapa.
+- Texturas com relevo geradas no próprio navegador (concreto, reboco, madeira, chapa de contêiner, sacos de areia, terra, asfalto, farda camuflada). Nada é baixado.
+- Média e alta: materiais com brilho e reflexo do céu (PBR). Alta: sombras do sol em tempo real.
+- Efeitos: clarão em estrela, luz do tiro, cápsulas, buracos de bala, poeira e sangue no impacto, explosão com fogo, fumaça e mancha queimada.
+- Som: tiros em camadas com eco, som abafado de longe, lado certo no fone (online) e passos que mudam com o chão.
+
 ## Arquivos
 | Arquivo | O que é |
 |---|---|
 | `index.html` | Tela do jogo: menu, salas, lobby da TV, HUD e estilos |
 | `host.js` | Motor do jogo: mapa, física, armas, zumbis e rede (TV e online) |
+| `gfx.js` | Qualidade por aparelho, texturas com relevo, céu e imagens dos efeitos |
 | `touch.js` | Controles de toque na própria tela do jogo (online no celular) |
 | `c.html` | Controle do celular no modo TV: joystick, botões, editor de HUD, ajustes, conexão |
 | `manifest.webmanifest`, `game.webmanifest`, `icon-*.png` | Para instalar o controle ou o jogo na tela inicial (tela cheia) |
-| `lib/` | Three.js r147, PeerJS 1.5.4 e qrcode-generator (cópias locais) |
+| `lib/` | Three.js r147 (+ Sky.js), PeerJS 1.5.4 e qrcode-generator (cópias locais) |
 
 ## Como rodar
 Site estático, sem build. Publique a pasta em qualquer hospedagem **HTTPS** (Cloudflare Pages, GitHub Pages, Netlify).

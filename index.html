@@ -169,6 +169,7 @@ body.lockon .half .msg{visibility:hidden}
 .cfg label.ck{flex-direction:row;align-items:center;gap:10px}
 .cfg input[type=range]{width:100%;height:30px}
 .cfg input[type=checkbox]{width:24px;height:24px}
+.cfg select{font:600 15px Inter,sans-serif;padding:8px;border-radius:8px;background:#000;color:#fff;border:1px solid #fff5}
 small.v{opacity:.6;font-weight:500}
 #rot .ph{width:46px;height:76px;border:4px solid #fff;border-radius:9px;animation:rt 1.6s ease-in-out infinite}
 @keyframes rt{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
@@ -243,7 +244,7 @@ body.touch #join b{font-size:15px}
     <div class="card" id="c1" style="--c:var(--p1)"><h2>JOGADOR 1</h2><div class="qr" id="q1">…</div><div class="st" id="st1">CONECTANDO…</div></div>
     <div class="card" id="c2" style="--c:var(--p2)"><h2>JOGADOR 2</h2><div class="qr" id="q2">…</div><div class="st" id="st2">CONECTANDO…</div></div>
   </div>
-  <div class="lrow"><span class="code" id="code"></span><button class="tbtn" id="tvBack">◀ MENU</button><button class="tbtn" id="fsBtn">⛶ TELA CHEIA</button><button class="tbtn" id="goBtn">▶ COMEÇAR</button></div>
+  <div class="lrow"><span class="code" id="code"></span><button class="tbtn" id="tvBack">◀ MENU</button><button class="tbtn" id="qBtn">QUALIDADE</button><button class="tbtn" id="fsBtn">⛶ TELA CHEIA</button><button class="tbtn" id="goBtn">▶ COMEÇAR</button></div>
   <div class="how">Leia o QR do seu jogador com a câmera do celular, escolha o modo e toque em <b>PRONTO</b>. No celular dá para <b>ajustar o HUD</b> antes de começar.<br>
   Controle remoto / teclado: <b>◀ ▶</b> troca o modo · <b>OK</b> começa · <b>F</b> tela cheia</div>
 </div>
@@ -308,6 +309,7 @@ body.touch #join b{font-size:15px}
     <label class="touchonly">Sensibilidade da mira <small class="v" id="v_sens"></small><input type="range" id="sens" min="0.3" max="3" step="0.05"></label>
     <label class="touchonly">Sensibilidade mirando (MIRA) <small class="v" id="v_adsS"></small><input type="range" id="adsS" min="0.3" max="2" step="0.05"></label>
     <label class="touchonly">Assistência de mira <small class="v" id="v_aa"></small><input type="range" id="aa" min="0" max="1" step="0.05"></label>
+    <label>Qualidade gráfica <select id="qSel"><option value="auto">Automática</option><option value="baixa">Baixa (TV ou aparelho fraco)</option><option value="media">Média</option><option value="alta">Alta (com sombras)</option></select></label>
     <label class="ck"><input type="checkbox" id="inv"> Inverter mira vertical</label>
     <label class="ck touchonly"><input type="checkbox" id="af"> Tiro automático</label>
     <label class="ck touchonly"><input type="checkbox" id="adsHold"> MIRA só enquanto segura</label>
@@ -325,6 +327,8 @@ body.touch #join b{font-size:15px}
 <script src="lib/three.min.js"></script>
 <script src="lib/peerjs.min.js"></script>
 <script src="lib/qrcode.js"></script>
+<script src="lib/Sky.js"></script>
+<script src="gfx.js"></script>
 <script src="touch.js"></script>
 <script src="host.js"></script>
 </body>
