@@ -24,6 +24,15 @@ Ao vivo: https://arena-split.pages.dev (para abrir direto no modo TV: `?tv`; par
 - Efeitos: clarão em estrela, luz do tiro, cápsulas, buracos de bala, poeira e sangue no impacto, explosão com fogo, fumaça e mancha queimada.
 - Som: tiros em camadas com eco, som abafado de longe, lado certo no fone (online) e passos que mudam com o chão.
 
+## Física
+- Motor de física cannon-es: objetos soltos pelo mapa (cones, baldes, caixas de papelão, galões, tambores, paletes, pneus, sacos de areia) que caem, rolam e se empilham.
+- Barris e caixotes também são soltos: dá para empurrar (devagar, porque são pesados), derrubar com tiro e jogar longe com explosão.
+- Tiro empurra o objeto no ponto atingido; explosão joga tudo para longe, conforme a distância e o peso.
+- Granada quica, rola e bate em objetos e corpos.
+- Destroços de madeira e metal batem nas paredes e ficam no chão por alguns segundos.
+- Quem morre cai de verdade (ragdoll): soldados e zumbis, com a arma caindo da mão. A câmera de quem morreu mostra o próprio corpo de cima.
+- No online, quem criou a sala simula os objetos e manda as posições; corpos e destroços são simulados em cada aparelho.
+
 ## Arquivos
 | Arquivo | O que é |
 |---|---|
@@ -33,7 +42,7 @@ Ao vivo: https://arena-split.pages.dev (para abrir direto no modo TV: `?tv`; par
 | `touch.js` | Controles de toque na própria tela do jogo (online no celular) |
 | `c.html` | Controle do celular no modo TV: joystick, botões, editor de HUD, ajustes, conexão |
 | `manifest.webmanifest`, `game.webmanifest`, `icon-*.png` | Para instalar o controle ou o jogo na tela inicial (tela cheia) |
-| `lib/` | Three.js r147 (+ Sky.js), PeerJS 1.5.4 e qrcode-generator (cópias locais) |
+| `lib/` | Three.js r147 (+ Sky.js), cannon-es 0.20 (física), PeerJS 1.5.4 e qrcode-generator (cópias locais) |
 
 ## Como rodar
 Site estático, sem build. Publique a pasta em qualquer hospedagem **HTTPS** (Cloudflare Pages, GitHub Pages, Netlify).
