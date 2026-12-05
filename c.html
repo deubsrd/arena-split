@@ -79,12 +79,18 @@ input.code{font:700 26px Oswald;letter-spacing:6px;text-transform:uppercase;widt
 #editor.on{display:block}
 #editor .btn{pointer-events:none;outline:2px dashed rgba(255,255,255,.55);outline-offset:3px}
 #editor .btn.sel{outline-color:#ffd36b;outline-style:solid}
-#ebar{position:fixed;left:50%;top:calc(6px + env(safe-area-inset-top));transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:rgba(15,18,12,.95);padding:6px 10px;border-radius:12px;border:1px solid rgba(255,255,255,.2);z-index:8;flex-wrap:wrap;justify-content:center;max-width:96vw}
-#ebar button{font:700 13px Oswald;letter-spacing:1px;padding:8px 10px;border-radius:8px;border:0;background:rgba(255,255,255,.14);color:#fff;min-height:40px}
-#ebar button.on{background:#d9a23a}
-#ebar .ok{background:#3a9d3a}
-#ebar label{font:600 12px Inter;display:flex;align-items:center;gap:6px}
-#ebar input{width:110px}
+#epanel{position:fixed;left:50%;top:max(4px,env(safe-area-inset-top));transform:translateX(-50%);width:min(400px,94vw);background:rgba(28,32,36,.92);border:1px solid rgba(255,255,255,.18);border-radius:6px;z-index:9;box-shadow:0 6px 20px rgba(0,0,0,.5)}
+.etop{display:flex;justify-content:space-between;gap:6px;padding:6px 8px;background:rgba(0,0,0,.35)}
+.eb{font:700 12px Inter,sans-serif;padding:7px 12px;border-radius:3px;border:0;background:#dfe8f0;color:#25405a;min-height:32px}.eb.er{background:#e86b5f;color:#fff}.eb.on{background:#d9a23a;color:#fff}
+.ename{font:700 14px Inter;padding:6px 10px;background:rgba(255,255,255,.08)}
+.egrid{display:grid;grid-template-columns:1fr auto;gap:10px;padding:8px 10px;align-items:center}
+.esl{display:flex;flex-direction:column;gap:4px}.esl label{display:grid;grid-template-columns:auto 1fr;font:600 12px Inter;color:#ddd;column-gap:6px}
+.esl label b{color:#e3c46a}.esl label input[type=range]{grid-column:1/3;width:100%;height:24px;accent-color:#e3c46a}.esl .eck{display:flex;align-items:center;gap:8px;font:700 12px Inter}.esl .eck input{width:20px;height:20px}
+#epad{display:grid;grid-template-columns:repeat(3,38px);grid-template-rows:repeat(3,34px);gap:3px}#epad button{border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,.55);color:#fff;border-radius:4px;font-size:15px}
+.emore{display:flex;gap:6px;flex-wrap:wrap;padding:0 10px 10px}.emore .eb{background:rgba(255,255,255,.14);color:#fff;padding:6px 10px}
+#eFold{position:absolute;left:50%;bottom:-20px;transform:translateX(-50%);width:44px;height:20px;border:0;border-radius:0 0 8px 8px;background:rgba(28,32,36,.92);color:#ccc;font-size:12px}
+#epanel.fold .ebody{display:none}
+.btn.hid{display:none}#editor .btn.hid{display:flex;opacity:.3!important}
 #ezone{position:fixed;top:0;bottom:0;width:44%;background:rgba(61,139,255,.08);border:2px dashed rgba(61,139,255,.5);pointer-events:none}
 #ezone span{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);font:700 14px Oswald;letter-spacing:2px;opacity:.6;white-space:nowrap}
 #etip{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);font-size:13px;opacity:.75;pointer-events:none;white-space:nowrap}
@@ -140,13 +146,16 @@ input.code{font:700 26px Oswald;letter-spacing:6px;text-transform:uppercase;widt
 <div id="editor">
   <div id="ezone"><span>ÁREA DE ANDAR</span></div>
   <div id="ebtns"></div>
-  <div id="ebar">
-    <label>Tamanho <input type="range" id="eSize" min="40" max="170" step="2"></label>
-    <label>Transparência <input type="range" id="eOp" min="0.25" max="1" step="0.05"></label>
-    <button id="eMirror">ESPELHAR</button>
-    <button id="eFire2">TIRO NA ESQUERDA</button>
-    <button id="eReset">PADRÃO</button>
-    <button class="ok" id="eSave">SALVAR</button>
+  <div id="epanel">
+    <div class="etop"><button class="eb" id="eCancel">CANCELAR</button><button class="eb er" id="eReset">REDEFINIR</button><button class="eb" id="eSave">CONFIRMAR</button></div>
+    <div class="ebody"><div class="ename" id="eName">Atirar</div>
+      <div class="egrid"><div class="esl">
+        <label>Escala <b id="eSizeV">100%</b><input type="range" id="eSize" min="40" max="200" step="1"></label>
+        <label>Opacidade <b id="eOpV">85%</b><input type="range" id="eOp" min="15" max="100" step="1"></label>
+        <label class="eck"><input type="checkbox" id="eHide"> ESCONDER BOTÃO</label></div>
+        <div id="epad"><span></span><button data-d="0,-1">▲</button><span></span><button data-d="-1,0">◀</button><span></span><button data-d="1,0">▶</button><span></span><button data-d="0,1">▼</button><span></span></div></div>
+      <div class="emore"><button class="eb" id="eMirror">ESPELHAR</button><button class="eb" id="eFire2">TIRO NA ESQUERDA</button><button class="eb" id="eResetAll">PADRÃO DE TUDO</button></div></div>
+    <button id="eFold">︽</button>
   </div>
   <div id="etip">Arraste um botão para mover · toque para selecionar e mudar o tamanho</div>
 </div>
@@ -190,6 +199,7 @@ function placeBtn(el) {
   const id = el.dataset.id, b = L.b[id];
   el.style.left = ex(id) * innerWidth + 'px'; el.style.top = b.y * innerHeight + 'px';
   el.style.width = el.style.height = b.s + 'px'; el.style.fontSize = Math.max(11, b.s * (id.startsWith('fire') ? .16 : .2)) + 'px';
+  el.style.opacity = b.op !== undefined ? b.op : ''; el.classList.toggle('hid', !!b.hide);
 }
 function applyLayout() {
   document.documentElement.style.setProperty('--op', L.op);
@@ -212,7 +222,7 @@ function vib(p) { if (!cfg.vibOn) return; try { navigator.vibrate && navigator.v
 function overlayOpen() { return !!document.querySelector('.ov.on:not(#dead)'); }
 function btnAt(x, y) {
   let best = null, bd = 1e9;
-  document.querySelectorAll('#btns .btn').forEach(el => {
+  document.querySelectorAll('#btns .btn:not(.hid)').forEach(el => {
     const id = el.dataset.id, b = L.b[id], cx = ex(id) * innerWidth, cy = b.y * innerHeight, d = Math.hypot(x - cx, y - cy);
     if (d < b.s * .62 && d < bd) { bd = d; best = el; }
   });
@@ -295,18 +305,22 @@ addEventListener('devicemotion', e => {
 });
 
 /* ---------- editor de HUD ---------- */
-let edSel = 'fire', edDrag = null;
+let edSel = 'fire', edDrag = null, edBackup = '';
+const NOME = { fire: 'Atirar', fire2: 'Atirar (esquerda)', ads: 'Mira', jump: 'Pular', crouch: 'Agachar', reload: 'Recarregar', gren: 'Explosivo', tac: 'Complementar', heal: 'Curar', swap: 'Trocar arma' };
+const defS = id => (BTN.find(b => b[0] === id) || [0, 0, 0, 0, 60])[4];
 function openEditor() {
-  editing = true; $('editor').classList.add('on'); buildButtons($('ebtns'));
-  selectBtn(edSel); $('eOp').value = L.op; $('eMirror').classList.toggle('on', L.mirror); $('eFire2').classList.toggle('on', L.fire2);
+  editing = true; edBackup = JSON.stringify(L); $('editor').classList.add('on'); buildButtons($('ebtns'));
+  selectBtn(edSel); $('eMirror').classList.toggle('on', L.mirror); $('eFire2').classList.toggle('on', L.fire2);
   document.documentElement.style.setProperty('--op', 1);
 }
 function selectBtn(id) {
   if (!L.b[id] || (id === 'fire2' && !L.fire2)) id = 'fire';
-  edSel = id; $('ebtns').querySelectorAll('.btn').forEach(el => el.classList.toggle('sel', el.dataset.id === id)); $('eSize').value = L.b[id].s;
+  edSel = id; $('ebtns').querySelectorAll('.btn').forEach(el => el.classList.toggle('sel', el.dataset.id === id));
+  const b = L.b[id], sc = Math.round(b.s / defS(id) * 100), op = Math.round((b.op !== undefined ? b.op : L.op) * 100);
+  $('eName').textContent = NOME[id] || id; $('eSize').value = sc; $('eSizeV').textContent = sc + '%'; $('eOp').value = op; $('eOpV').textContent = op + '%'; $('eHide').checked = !!b.hide;
 }
 function edStart(e) {
-  if (e.target.closest && e.target.closest('#ebar')) return;
+  if (e.target.closest && e.target.closest('#epanel')) return;
   e.preventDefault();
   const ch = e.changedTouches[0]; let best = null, bd = 1e9;
   $('ebtns').querySelectorAll('.btn').forEach(el => { const id = el.dataset.id, b = L.b[id], d = Math.hypot(ch.clientX - ex(id) * innerWidth, ch.clientY - b.y * innerHeight); if (d < Math.max(36, b.s * .65) && d < bd) { bd = d; best = id; } });
@@ -323,11 +337,21 @@ function edMove(e) {
   }
 }
 function edEnd() { edDrag = null; }
-$('eSize').oninput = e => { L.b[edSel].s = +e.target.value; placeBtn($('ebtns').querySelector(`[data-id="${edSel}"]`)); };
-$('eOp').oninput = e => { L.op = +e.target.value; };
+const edEl = () => $('ebtns').querySelector(`[data-id="${edSel}"]`);
+$('eSize').oninput = e => { const v = +e.target.value; $('eSizeV').textContent = v + '%'; L.b[edSel].s = Math.round(defS(edSel) * v / 100); placeBtn(edEl()); };
+$('eOp').oninput = e => { const v = +e.target.value; $('eOpV').textContent = v + '%'; L.b[edSel].op = v / 100; placeBtn(edEl()); };
+$('eHide').onchange = e => { L.b[edSel].hide = e.target.checked; placeBtn(edEl()); };
+let nudgeT = 0;
+function nudge(dx, dy) { const b = L.b[edSel]; b.x = Math.max(0, Math.min(1, b.x + (L.mirror ? -dx : dx) * 2 / innerWidth)); b.y = Math.max(0, Math.min(1, b.y + dy * 2 / innerHeight)); placeBtn(edEl()); }
+document.querySelectorAll('#epad button').forEach(bt => { const [dx, dy] = bt.dataset.d.split(',').map(Number);
+  bt.addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); nudge(dx, dy); clearInterval(nudgeT); nudgeT = setInterval(() => nudge(dx, dy), 70); }, { passive: false });
+  ['touchend', 'touchcancel'].forEach(ev => bt.addEventListener(ev, () => clearInterval(nudgeT))); });
 $('eMirror').onclick = () => { L.mirror = !L.mirror; $('eMirror').classList.toggle('on', L.mirror); applyLayout(); buildButtons($('ebtns')); selectBtn(edSel); };
 $('eFire2').onclick = () => { L.fire2 = !L.fire2; $('eFire2').classList.toggle('on', L.fire2); buildButtons($('ebtns')); selectBtn(L.fire2 ? 'fire2' : edSel); };
-$('eReset').onclick = () => { L = defLayout(); $('eMirror').classList.remove('on'); $('eFire2').classList.remove('on'); $('eOp').value = L.op; applyLayout(); buildButtons($('ebtns')); selectBtn('fire'); };
+$('eReset').onclick = () => { const d = BTN.find(b => b[0] === edSel); L.b[edSel] = { x: d[2], y: d[3], s: d[4] }; buildButtons($('ebtns')); selectBtn(edSel); };
+$('eResetAll').onclick = () => { L = defLayout(); $('eMirror').classList.remove('on'); $('eFire2').classList.remove('on'); applyLayout(); buildButtons($('ebtns')); selectBtn('fire'); };
+$('eFold').onclick = () => $('epanel').classList.toggle('fold');
+$('eCancel').onclick = () => { L = JSON.parse(edBackup); editing = false; $('editor').classList.remove('on'); applyLayout(); };
 $('eSave').onclick = () => { store('as-hud', L); editing = false; $('editor').classList.remove('on'); applyLayout(); vib(20); };
 
 /* ---------- ajustes ---------- */

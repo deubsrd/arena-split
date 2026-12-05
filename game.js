@@ -1954,12 +1954,12 @@ function buildTouch() {
   const host = $('touch'); if (!TOUCH) { host.style.display = 'none'; return; }
   host.innerHTML = '<div id="stick"><div id="knob"></div></div>' + TBTN.filter(([id]) => id !== 'fire2' || TL.fire2).map(([id, lab]) => `<div class="tb" data-id="${id}">${lab}</div>`).join('');
   host.style.setProperty('--op', TL.op);
-  host.querySelectorAll('.tb').forEach(el => { const b = TL.b[el.dataset.id]; el.style.left = (TL.mirror ? 1 - b.x : b.x) * innerWidth + 'px'; el.style.top = b.y * innerHeight + 'px'; el.style.width = el.style.height = b.s + 'px'; });
+  host.querySelectorAll('.tb').forEach(el => { const b = TL.b[el.dataset.id]; el.style.left = (TL.mirror ? 1 - b.x : b.x) * innerWidth + 'px'; el.style.top = b.y * innerHeight + 'px'; el.style.width = el.style.height = b.s + 'px'; if (b.op !== undefined) el.style.opacity = b.op; el.classList.toggle('hid', !!b.hide); });
 }
 addEventListener('resize', buildTouch);
 function tbAt(x, y) {
   let best = null, bd = 1e9;
-  $('touch').querySelectorAll('.tb').forEach(el => { const b = TL.b[el.dataset.id], cx = (TL.mirror ? 1 - b.x : b.x) * innerWidth, cy = b.y * innerHeight, d = Math.hypot(x - cx, y - cy); if (d < b.s * .62 && d < bd) { bd = d; best = el; } });
+  $('touch').querySelectorAll('.tb:not(.hid)').forEach(el => { const b = TL.b[el.dataset.id], cx = (TL.mirror ? 1 - b.x : b.x) * innerWidth, cy = b.y * innerHeight, d = Math.hypot(x - cx, y - cy); if (d < b.s * .62 && d < bd) { bd = d; best = el; } });
   return best;
 }
 const ROLEOF = Object.fromEntries(TBTN.map(b => [b[0], b[5]]));
@@ -2158,11 +2158,11 @@ function frame(now) { FRAMES++;
   if (me && me.char) { const want = inMatch && me.alive ? 1 : 0; if (me.char._l !== want) { me.char.setLayer(want); me.char._l = want; if (me.gun3) me.gun3.traverse(o => o.layers.set(want)); } }
   if (inMatch && me && me.active) { syncLocalCam(me, t, dt); cam = me.cam; }
   else { camT += dt * .05; menuCam.position.set(Math.sin(camT) * 34, 14, Math.cos(camT) * 34); menuCam.lookAt(0, 2, 0); }
-  if (inMatch && me && me.active) {
+  if ((inMatch && me && me.active) || editing) {
     drawHUD(me, dt);
     miniT -= dt; if (miniT <= 0) { miniT = .05; drawMini(me); }
     drawScore(); boardT -= dt; if (boardT <= 0) { boardT = .5; drawBoard(); }
-    $('vp0').classList.remove('hide'); $('score').classList.remove('hide');
+    $('vp0').classList.remove('hide'); $('score').classList.toggle('hide', !inMatch);
   } else { $('vp0').classList.add('hide'); $('score').classList.add('hide'); }
   $('touch').classList.toggle('on', editing || (inMatch && TOUCH && !$('pause').classList.contains('on')));
   renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.setScissor(0, 0, innerWidth, innerHeight);
@@ -2242,7 +2242,7 @@ function onRoster(list) {
 function onStateChange(prev, st) {
   if (ROLE === 'tv') { $('lobby').classList.toggle('hide', st !== 'lobby'); $('endS').classList.toggle('hide', st !== 'end'); if (st === 'end') endScreen(); if (st === 'lobby') { tvLayout.key = ''; for (let i = 0; i < MAXH; i++) $('vp' + i).classList.add('hide'); } tvRender(); return; }
   if (st === 'lobby') { scr('room'); myReady = false; $('rready').classList.remove('on'); $('rready').textContent = 'ESTOU PRONTO'; if (document.pointerLockElement) document.exitPointerLock(); }
-  else if (st === 'countdown' || st === 'play') { scr(''); closePause(); if (!TOUCH && prev !== 'play') { try { const r = renderer.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (_) { } } buildTouch(); }
+  else if (st === 'countdown' || st === 'play') { scr(''); closePause(); applyHudLayout(); if (!TOUCH && prev !== 'play') { try { const r = renderer.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (_) { } } buildTouch(); }
   else if (st === 'end') { scr('endS'); endScreen(); if (document.pointerLockElement) document.exitPointerLock(); }
 }
 $('again').onclick = () => { if (ROLE === 'host') matchStart(); };
@@ -2550,44 +2550,111 @@ if (TVMODE) {
 }
 
 
-/* ================= editor de botões (celular, online) ================= */
-let editing = false, edSel = 'fire', edDrag = null;
+
+/* ================= personalização do HUD (celular) ================= */
+// itens editáveis: botões de toque + elementos do HUD (minimapa, vida, munição)
+const NOMES = { fire: 'Atirar', fire2: 'Atirar (esquerda)', ads: 'Mira', jump: 'Pular', crouch: 'Agachar', reload: 'Recarregar', exp: 'Explosivo', tac: 'Complementar', heal: 'Curar', swap: 'Trocar arma', w_mini: 'Minimapa', w_hp: 'Vida', w_am: 'Munição e itens', w_kd: 'Nome e placar' };
+const WIDG = { w_mini: '.mini', w_hp: '.hpw', w_am: '.amw', w_kd: '.tag' };
+if (!TL.h) TL.h = {};
+let editing = false, edSel = 'fire', edDrag = null, edBackup = null;
+const isW = id => id.startsWith('w_');
+function wEl(id) { const h = hudFor(H[ME] || H[0]); return h.h.querySelector(WIDG[id]); }
+function applyHudLayout() {
+  if (!TOUCH) return;
+  Object.keys(WIDG).forEach(id => {
+    const el = wEl(id), c = TL.h[id]; if (!el) return;
+    if (!c) { el.style.cssText = ''; el.classList.remove('ehide'); return; }
+    Object.assign(el.style, { left: (c.x * 100) + '%', top: (c.y * 100) + '%', right: 'auto', bottom: 'auto', transform: `translate(-50%,-50%) scale(${c.s || 1})`, transformOrigin: 'center', opacity: c.op ?? 1 });
+    el.classList.toggle('ehide', !!c.hide);
+  });
+}
+function editItems() { return [...TBTN.filter(([id]) => id !== 'fire2' || TL.fire2).map(b => b[0]), ...Object.keys(WIDG)]; }
+function itemCenter(id) {
+  if (!isW(id)) { const b = TL.b[id]; return { x: (TL.mirror ? 1 - b.x : b.x) * innerWidth, y: b.y * innerHeight, r: Math.max(34, b.s * .6) }; }
+  const r = wEl(id).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: Math.max(40, Math.max(r.width, r.height) / 2), box: r };
+}
 function openEditor() {
-  editing = true; $('pause').classList.remove('on'); $('editor').classList.add('on'); $('touch').classList.add('on', 'ed');
-  buildTouch(); edSelect(edSel); $('eOp').value = TL.op; $('eMirror').classList.toggle('on', TL.mirror); $('eFire2').classList.toggle('on', TL.fire2); $('touch').style.setProperty('--op', 1);
+  editing = true; edBackup = JSON.stringify(TL);
+  $('pause').classList.remove('on'); $('editor').classList.add('on'); $('touch').classList.add('on', 'ed');
+  if (state === 'lobby' || state === 'menu') scr('');
+  $('vp0').classList.remove('hide'); hudFor(H[ME]); applyHudLayout();
+  buildTouch(); edSelect(edSel);
 }
 function closeEditor(save) {
-  if (save) store('as-tlay', JSON.stringify(TL)); else { try { TL = JSON.parse(store('as-tlay')) || TL; } catch (e) { } }
-  editing = false; $('editor').classList.remove('on'); $('touch').classList.remove('ed'); buildTouch();
+  if (save) store('as-tlay', JSON.stringify(TL)); else TL = JSON.parse(edBackup);
+  editing = false; $('editor').classList.remove('on'); $('touch').classList.remove('ed'); buildTouch(); applyHudLayout();
+  if (state === 'lobby' || state === 'menu') { $('vp0').classList.add('hide'); scr('room'); }
 }
+function cur() { return isW(edSel) ? (TL.h[edSel] || {}) : TL.b[edSel]; }
 function edSelect(id) {
-  if (!TL.b[id] || (id === 'fire2' && !TL.fire2)) id = 'fire';
-  edSel = id; $('touch').querySelectorAll('.tb').forEach(el => el.classList.toggle('sel', el.dataset.id === id)); $('eSize').value = TL.b[id].s;
+  if (!editItems().includes(id)) id = 'fire';
+  edSel = id; const c = cur();
+  $('touch').querySelectorAll('.tb').forEach(el => el.classList.toggle('sel', el.dataset.id === id));
+  Object.keys(WIDG).forEach(w => { const el = wEl(w); if (el) el.classList.toggle('esel', w === id); });
+  $('eName').textContent = NOMES[id] || id;
+  const sc = isW(id) ? Math.round((c.s || 1) * 100) : Math.round(c.s / (TBTN.find(b => b[0] === id) || [0, 0, 0, 0, 60])[4] * 100);
+  $('eSize').value = sc; $('eSizeV').textContent = sc + '%';
+  const op = Math.round((c.op ?? (isW(id) ? 1 : TL.op)) * 100); $('eOp').value = op; $('eOpV').textContent = op + '%';
+  $('eHide').checked = !!c.hide;
 }
-function edPlace(id) { const el = $('touch').querySelector(`.tb[data-id="${id}"]`), b = TL.b[id]; if (!el) return; el.style.left = (TL.mirror ? 1 - b.x : b.x) * innerWidth + 'px'; el.style.top = b.y * innerHeight + 'px'; el.style.width = el.style.height = b.s + 'px'; }
+function edApply() {
+  if (isW(edSel)) applyHudLayout();
+  const el = $('touch').querySelector(`.tb[data-id="${edSel}"]`), b = TL.b[edSel];
+  if (el && b) { el.style.left = (TL.mirror ? 1 - b.x : b.x) * innerWidth + 'px'; el.style.top = b.y * innerHeight + 'px'; el.style.width = el.style.height = b.s + 'px'; el.style.opacity = b.op ?? ''; el.classList.toggle('hid', !!b.hide); }
+}
+// garante que um elemento do HUD tenha posição própria antes de mexer nele
+function wGrab(id) { if (TL.h[id]) return TL.h[id]; const c = itemCenter(id); TL.h[id] = { x: c.x / innerWidth, y: c.y / innerHeight, s: 1, op: 1 }; applyHudLayout(); return TL.h[id]; }
 document.addEventListener('touchstart', e => {
-  if (!editing || (e.target.closest && e.target.closest('#ebar'))) return;
+  if (!editing || (e.target.closest && e.target.closest('#epanel'))) return;
   e.preventDefault(); const ch = e.changedTouches[0]; let best = null, bd = 1e9;
-  $('touch').querySelectorAll('.tb').forEach(el => { const id = el.dataset.id, b = TL.b[id], d = Math.hypot(ch.clientX - (TL.mirror ? 1 - b.x : b.x) * innerWidth, ch.clientY - b.y * innerHeight); if (d < Math.max(36, b.s * .65) && d < bd) { bd = d; best = id; } });
-  if (best) { edSelect(best); edDrag = { id: best, tid: ch.identifier }; }
+  editItems().forEach(id => { const c = itemCenter(id); const inside = c.box ? (ch.clientX >= c.box.left - 10 && ch.clientX <= c.box.right + 10 && ch.clientY >= c.box.top - 10 && ch.clientY <= c.box.bottom + 10) : false; const d = Math.hypot(ch.clientX - c.x, ch.clientY - c.y); if ((inside || d < c.r) && d < bd) { bd = d; best = id; } });
+  if (best) { edSelect(best); const c = itemCenter(best); edDrag = { id: best, tid: ch.identifier, ox: ch.clientX - c.x, oy: ch.clientY - c.y }; }
 }, { passive: false, capture: true });
 document.addEventListener('touchmove', e => {
   if (!editing || !edDrag) return; e.preventDefault();
   for (const ch of e.changedTouches) {
     if (ch.identifier !== edDrag.tid) continue;
-    const b = TL.b[edDrag.id], h = b.s / 2, x = clamp(ch.clientX, h, innerWidth - h), y = clamp(ch.clientY, h, innerHeight - h);
-    b.x = TL.mirror ? 1 - x / innerWidth : x / innerWidth; b.y = y / innerHeight; edPlace(edDrag.id);
+    const x = clamp(ch.clientX - edDrag.ox, 10, innerWidth - 10), y = clamp(ch.clientY - edDrag.oy, 10, innerHeight - 10);
+    if (isW(edDrag.id)) { const c = wGrab(edDrag.id); c.x = x / innerWidth; c.y = y / innerHeight; }
+    else { const b = TL.b[edDrag.id]; b.x = TL.mirror ? 1 - x / innerWidth : x / innerWidth; b.y = y / innerHeight; }
+    edApply();
   }
 }, { passive: false, capture: true });
 document.addEventListener('touchend', () => { edDrag = null; }, { capture: true });
-$('eSize').oninput = e => { TL.b[edSel].s = +e.target.value; edPlace(edSel); };
-$('eOp').oninput = e => { TL.op = +e.target.value; };
+$('eSize').oninput = e => {
+  const v = +e.target.value; $('eSizeV').textContent = v + '%';
+  if (isW(edSel)) wGrab(edSel).s = v / 100; else TL.b[edSel].s = Math.round((TBTN.find(b => b[0] === edSel) || [0, 0, 0, 0, 60])[4] * v / 100);
+  edApply();
+};
+$('eOp').oninput = e => { const v = +e.target.value; $('eOpV').textContent = v + '%'; if (isW(edSel)) wGrab(edSel).op = v / 100; else TL.b[edSel].op = v / 100; edApply(); };
+$('eHide').onchange = e => { if (isW(edSel)) wGrab(edSel).hide = e.target.checked; else TL.b[edSel].hide = e.target.checked; edApply(); };
+// setas: ajuste fino (segurar repete)
+let nudgeT = 0;
+function nudge(dx, dy) {
+  const k = 2;
+  if (isW(edSel)) { const c = wGrab(edSel); c.x = clamp(c.x + dx * k / innerWidth, 0, 1); c.y = clamp(c.y + dy * k / innerHeight, 0, 1); }
+  else { const b = TL.b[edSel]; b.x = clamp(b.x + (TL.mirror ? -dx : dx) * k / innerWidth, 0, 1); b.y = clamp(b.y + dy * k / innerHeight, 0, 1); }
+  edApply();
+}
+document.querySelectorAll('#epad button').forEach(b => {
+  const [dx, dy] = b.dataset.d.split(',').map(Number);
+  const start = e => { e.preventDefault(); nudge(dx, dy); clearInterval(nudgeT); let n = 0; nudgeT = setInterval(() => { nudge(dx, dy); if (++n > 8) nudge(dx, dy); }, 70); };
+  const stop = () => clearInterval(nudgeT);
+  b.addEventListener('touchstart', start, { passive: false }); b.addEventListener('mousedown', start);
+  ['touchend', 'touchcancel', 'mouseup', 'mouseleave'].forEach(ev => b.addEventListener(ev, stop));
+});
+$('eReset').onclick = () => {
+  if (isW(edSel)) delete TL.h[edSel];
+  else { const d = TBTN.find(b => b[0] === edSel); TL.b[edSel] = { x: d[2], y: d[3], s: d[4] }; }
+  applyHudLayout(); buildTouch(); edSelect(edSel);
+};
+$('eResetAll').onclick = () => { TL = { mirror: false, op: .8, fire2: false, b: {}, h: {} }; TBTN.forEach(([id, , x, y, s]) => TL.b[id] = { x, y, s }); applyHudLayout(); buildTouch(); edSelect('fire'); $('eMirror').classList.remove('on'); $('eFire2').classList.remove('on'); };
 $('eMirror').onclick = () => { TL.mirror = !TL.mirror; $('eMirror').classList.toggle('on', TL.mirror); buildTouch(); edSelect(edSel); };
 $('eFire2').onclick = () => { TL.fire2 = !TL.fire2; $('eFire2').classList.toggle('on', TL.fire2); buildTouch(); edSelect(TL.fire2 ? 'fire2' : edSel); };
-$('eReset').onclick = () => { TL = { mirror: false, op: .8, fire2: false, b: {} }; TBTN.forEach(([id, , x, y, s]) => TL.b[id] = { x, y, s }); $('eMirror').classList.remove('on'); $('eFire2').classList.remove('on'); $('eOp').value = TL.op; buildTouch(); edSelect('fire'); };
 $('eSave').onclick = () => closeEditor(true);
 $('eCancel').onclick = () => closeEditor(false);
-$('hudBtn').onclick = openEditor;
+$('eFold').onclick = () => $('epanel').classList.toggle('fold');
+$('hudBtn').onclick = openEditor; $('hudBtn2').onclick = openEditor;
 
 /* ================= mira assistida local (toque) ================= */
 // reduz a velocidade da mira sobre um alvo e puxa a mira ao apertar MIRA
