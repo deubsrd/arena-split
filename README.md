@@ -1,6 +1,6 @@
 # Arena Split
 
-Jogo de tiro 3D em primeira pessoa com **tela dividida** (P1 em cima, P2 embaixo), feito para rodar no navegador da TV ou de um PC ligado na TV. Cada jogador usa o **celular como controle**, entrando pelo QR code que aparece na tela.
+Jogo de tiro 3D em primeira pessoa com **tela dividida para até 6 jogadores**, feito para rodar no navegador da TV ou de um PC ligado na TV. Cada jogador usa o **celular como controle**, entrando pelo QR code que aparece na tela.
 
 Ao vivo: https://arena-split.pages.dev
 
@@ -17,7 +17,9 @@ Personagens 3D em `assets/chars/` (feitos no Blender, scripts em `tools/blender/
 | Arquivo | O que é |
 |---|---|
 | `index.html` | Tela principal (TV/PC): lobby, QR codes, HUD e estilos |
-| `host.js` | Motor do jogo: mapa, física, armas, zumbis, rede (Three.js + PeerJS) |
+| `game.js` | Motor do jogo (TV e online): mapa, física, armas, bots, zumbis, rede |
+| `online.html` | Online: cada jogador no seu aparelho |
+| `data.js`, `chars.js` | Catálogo de armas/peças/kits e personagens 3D |
 | `c.html` | Controle do celular: joystick, botões, editor de HUD, ajustes, conexão |
 | `manifest.webmanifest`, `icon-*.png` | Para instalar o controle na tela inicial (tela cheia) |
 | `lib/` | Three.js r147, PeerJS 1.5.4 e qrcode-generator (cópias locais) |

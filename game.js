@@ -11,7 +11,8 @@ const ICE = { iceServers: [
   { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' },
   { urls: ['turn:openrelay.metered.ca:80', 'turn:openrelay.metered.ca:443', 'turn:openrelay.metered.ca:443?transport=tcp'], username: 'openrelayproject', credential: 'openrelayproject' }
 ], sdpSemantics: 'unified-plan' };
-const $ = id => document.getElementById(id);
+const TVM = !!window.AS_TV, STUB = {};
+const $ = id => document.getElementById(id) || (STUB[id] || (STUB[id] = document.createElement('div')));
 const UA = navigator.userAgent;
 const isTV = /SMART-TV|SmartTV|Tizen|Web0S|webOS|NetCast|BRAVIA|HbbTV|AFT|CrKey|Android TV/i.test(UA);
 const LIMIT = isTV ? 4 : 6;                       // telas simultâneas suportadas pelo aparelho
@@ -1001,8 +1002,8 @@ function updWaves(dt) {
 }
 
 /* ================= HUD (um por tela) ================= */
-const HUD0 = (() => {
-  const p = { i: 0 }; const h = $('vp0');
+function mkHUD(i) {
+  const p = { i }; const h = $('vp' + i);
   h.innerHTML = `<div class="vign"></div><div class="flashw"></div><div class="scope"></div><div class="tag"><span class="tn">P1</span><small class="net"></small><small class="kd"></small></div><canvas class="mini" width="170" height="170"></canvas><div class="cross"></div><div class="hit"></div><div class="dmg"></div><div class="nums"></div><div class="note"></div><div class="hint"></div>
   <div class="heal"><b></b><span>CURANDO…</span></div>
   <div class="stat hpw"><div><div class="pose"></div><div class="arbar"><b></b></div><div class="hpbar"><b></b></div><span class="hpn">100</span></div></div>
@@ -1011,20 +1012,22 @@ const HUD0 = (() => {
   const q = s => h.querySelector(s);
   const mini = q('.mini');
   return { h, hp: q('.hpbar'), hpb: q('.hpbar b'), ar: q('.arbar'), arb: q('.arbar b'), hpn: q('.hpn'), wn: q('.wname'), am: q('.ammo'), med: q('.ic-med'), exp: q('.ic-exp'), tac: q('.ic-tac'), pose: q('.pose'), hit: q('.hit'), dmg: q('.dmg'), nums: q('.nums'), vign: q('.vign'), fw: q('.flashw'), msg: q('.msg'), note: q('.note'), hint: q('.hint'), net: q('.net'), kd: q('.kd'), tn: q('.tn'), tag: q('.tag'), disc: q('.disc'), dq: q('.disc .qr'), cross: q('.cross'), scope: q('.scope'), heal: q('.heal'), healb: q('.heal b'), mini, mg: mini.getContext('2d'), cache: {} };
-})();
+}
+const HUDS = [];
+const hudFor = p => { const k = ROLE === 'tv' ? p.i : 0; return HUDS[k] || (HUDS[k] = mkHUD(k)); };
 const EXPI = { grenade: '💣', molotov: '🔥', mine: '⊗' }, TACI = { smoke: '☁', flare: '✦', flash: '✺' };
 function setTxt(Hd, k, el, v, html) { if (Hd.cache[k] === v) return; Hd.cache[k] = v; if (html) el.innerHTML = v; else el.textContent = v; }
 function note(p, txt, big) { if (p.i !== ME) PEV(p, ['nt', txt, big ? 1 : 0]); p.note = txt; p.noteT = big ? 2.6 : 1.6; p.noteBig = !!big; }
 function feed(html) { EV(['fd', html]); const d = document.createElement('div'); d.innerHTML = html; $('feed').prepend(d); setTimeout(() => d.remove(), 4100); while ($('feed').children.length > 5) $('feed').lastChild.remove(); }
 function dmgNum(p, d, head) {
   if (p.bot) return;
-  if (p.i !== ME) { PEV(p, ['dn', Math.round(d), head ? 1 : 0]); return; }
-  const Hd = HUD0; if (Hd.nums.childElementCount > 5) Hd.nums.firstChild.remove();
+  if (p.i !== ME && ROLE !== 'tv') { PEV(p, ['dn', Math.round(d), head ? 1 : 0]); return; }
+  const Hd = hudFor(p); if (Hd.nums.childElementCount > 5) Hd.nums.firstChild.remove();
   const e = document.createElement('b'); e.textContent = Math.round(d); if (head) e.className = 'hd';
   e.style.left = (Math.random() * 40 - 20) + 'px'; Hd.nums.appendChild(e); setTimeout(() => e.remove(), 650);
 }
 function drawMini(p) {
-  const Hd = HUD0, g = Hd.mg, S = 170, c = S / 2, sc = 2.2, o = CFG.half + 1;
+  const Hd = hudFor(p), g = Hd.mg, S = 170, c = S / 2, sc = 2.2, o = CFG.half + 1;
   g.save(); g.clearRect(0, 0, S, S);
   g.beginPath(); g.arc(c, c, c - 2, 0, 7); g.clip();
   g.fillStyle = '#1c2018'; g.fillRect(0, 0, S, S);
@@ -1046,7 +1049,7 @@ function drawMini(p) {
 }
 function rankOf(p) { const L = AG.filter(a => a.active).sort((a, b) => b.kills - a.kills); return L.indexOf(p) + 1; }
 function drawHUD(p, dt) {
-  const Hd = HUD0, W = p.st[p.cur] || WEAP.rifle, st = p.w[p.cur] || { mag: 0, res: 0 };
+  const Hd = hudFor(p), W = p.st[p.cur] || WEAP.rifle, st = p.w[p.cur] || { mag: 0, res: 0 };
   const hp = Math.max(0, Math.round(p.hp)), ar = Math.round(p.ar);
   setTxt(Hd, 'hpn', Hd.hpn, ar > 0 ? `${hp} <small>+${ar}</small>` : String(hp), true);
   if (Hd.cache.hpw !== hp) { Hd.cache.hpw = hp; Hd.hpb.style.width = hp + '%'; Hd.hp.classList.toggle('low', hp <= 30); }
@@ -1113,7 +1116,7 @@ function renderSet() {
 }
 $('set').addEventListener('click', e => { const b = e.target.closest('button'), row = e.target.closest('.srow'); if (b && row) stepSet(row.dataset.k, +b.dataset.d); });
 function setMode(m) { mode = m; store('as-mode', m); H.forEach(p => p.ready = false); if (m === 'solo' && !SET.bots) { SET.bots = 3; saveSet(); } autoTeams(); sendRoster(); }
-const humansOn = () => H.filter(p => p.connected);
+const humansOn = () => H.filter(p => p.connected || (ROLE === 'tv' && testMode && p.i === 0));
 function canPlay() { const n = humansOn().length; if (n === 0) return false; if (mode === 'coop' || mode === 'solo') return true; return n + (SET.bots | 0) >= 2; }
 function autoTeams() {
   if (mode !== 'teams' || SET.split === 'manual') return;
@@ -1133,7 +1136,7 @@ function onConnChange(p, joined) {
   if (!joined) { p.active = false; p.alive = false; p.body.visible = false; }
 }
 function resetMatch() {
-  H.forEach(p => { p.active = p.connected; if (!p.prof) p.prof = AS.defProfile(); });
+  H.forEach(p => { p.active = p.connected || (ROLE === 'tv' && testMode && p.i === 0); if (!p.prof) p.prof = AS.defProfile(); });
   const nb = SET.bots | 0;
   ensureBots(nb);
   BOTS.forEach((b, k) => {
@@ -1158,11 +1161,11 @@ function resetMatch() {
   DEB.forEach(d => { d.t = 0; d.m.visible = false; });
   matchT = SET.time; wave = 0; toSpawn = 0; interT = 0; teamK = [0, 0];
   LOCAL.yaw = H[ME].yaw; LOCAL.pitch = 0;
-  sendRoster();
+  sendRoster(); if (ROLE === 'tv') { tvLayout.key = ''; tvRender(); }
 }
-function matchStart() { if (ROLE !== 'host') return; resetMatch(); startCountdown(); }
+function matchStart() { if (ROLE !== 'host' && ROLE !== 'tv') return; resetMatch(); startCountdown(); }
 function startCountdown() { state = 'countdown'; countT = 3.99; onStateChange('', state); }
-function toLobby() { if (ROLE !== 'host') return; const prev = state; state = 'lobby'; H.forEach(p => p.ready = false); AG.forEach(a => { if (a.bot) { a.active = false; a.body.visible = false; } }); onStateChange(prev, state); sendRoster(); }
+function toLobby() { if (ROLE !== 'host' && ROLE !== 'tv') return; if (ROLE === 'tv') testMode = false; const prev = state; state = 'lobby'; H.forEach(p => p.ready = false); AG.forEach(a => { if (a.bot) { a.active = false; a.body.visible = false; } }); onStateChange(prev, state); sendRoster(); }
 function standings() { return AG.filter(a => a.active).sort((a, b) => (mode === 'coop' ? b.zk - a.zk : b.kills - a.kills) || a.deaths - b.deaths); }
 function endMatch() {
   if (state === 'end') return;
@@ -1174,7 +1177,7 @@ function endMatch() {
     p.won = mode === 'coop' ? false : mode === 'teams' ? teamK[p.team] > teamK[1 - p.team] : p === top && !(L[1] && L[1].kills === top.kills);
     vib(p, p.won ? [80, 60, 80, 60, 200] : 400);
     const r = { abates: mode === 'coop' ? p.zk : p.kills, mortes: p.deaths, tiros: p.shots, acertos: p.hits, cabeca: p.heads, vitoria: p.won ? 1 : 0 };
-    if (p.i === ME) addStats(r); else PEV(p, ['fim', r]);
+    if (ROLE === 'tv') send(p, Object.assign({ t: 'fim' }, r)); else if (p.i === ME) addStats(r); else PEV(p, ['fim', r]);
   });
   onStateChange(prev, state);
 }
@@ -1616,12 +1619,13 @@ function EV(e) { if (ROLE === 'host' && AG.some(a => a.remote && a.connected)) {
 function PEV(a, e) { if (ROLE === 'host' && a && a.remote && a.connected) { (a.pev || (a.pev = [])).push(e); if (a.pev.length > 60) a.pev.splice(0, 20); } }
 function sfxAt(kind, pos, vol = 1, src) {
   EV(['sf', kind, +pos.x.toFixed(1), +pos.y.toFixed(1), +pos.z.toFixed(1), +vol.toFixed(2), src ? src.i : -1]);
-  const me = H[ME]; const d = me && me.active ? me.pos.distanceTo(pos) : 20;
+  let d = 20; if (ROLE === 'tv') H.forEach(q => { if (q.active) d = Math.min(d, q.pos.distanceTo(pos)); }); else { const me = H[ME]; if (me && me.active) d = me.pos.distanceTo(pos); }
   sfx(kind, vol * clamp(1.15 - d / 45, .08, 1));
 }
 function onceAnim(p, name, fade = .08, speed = 1) { if (p.char) p.char.once(name, fade, speed); EV(['an', p.i, name, speed]); }
 function vib(p, pattern) {
   if (p.bot) return;
+  if (ROLE === 'tv') { send(p, { t: 'v', p: pattern }); return; }
   if (p.i === ME) { try { if (LOCAL.vibOn && TOUCH && navigator.vibrate) navigator.vibrate(pattern); } catch (e) { } }
   else if (p.remote) PEV(p, ['vb', pattern]);
 }
@@ -1853,7 +1857,7 @@ LOCAL.ctr = { j: 0, r: 0, s: 0, c: 0, a: 0, g: 0, h: 0, t: 0 }; LOCAL.f = false;
 function saveCtl() { const { sens, msens, adsS, inv, vibOn, adsHold } = LOCAL; store('as-ctl', JSON.stringify({ sens, msens, adsS, inv, vibOn, adsHold })); }
 const TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 let looking = false;
-const inGame = () => (ROLE === 'host' || ROLE === 'client') && (state === 'play' || state === 'countdown') && !$('pause').classList.contains('on');
+const inGame = () => (ROLE === 'host' || ROLE === 'client' || (ROLE === 'tv' && testMode)) && (state === 'play' || state === 'countdown') && !$('pause').classList.contains('on');
 function look(dx, dy) { const me = H[ME]; const z = me && me.ads > .5 ? LOCAL.adsS * ((me.st[me.cur] || {}).zoom < 25 ? .5 : 1) : 1; LOCAL.yaw -= dx * z; LOCAL.pitch = clamp(LOCAL.pitch - dy * z * (LOCAL.inv ? -1 : 1), -1.45, 1.45); }
 
 /* --- teclado e mouse --- */
@@ -1877,6 +1881,7 @@ function keyMove() {
   if (TOUCH && !KEYS.KeyW && !KEYS.KeyA && !KEYS.KeyS && !KEYS.KeyD) return;
   LOCAL.mx = (KEYS.KeyD ? 1 : 0) - (KEYS.KeyA ? 1 : 0); LOCAL.my = (KEYS.KeyW ? 1 : 0) - (KEYS.KeyS ? 1 : 0);
   LOCAL.sp = !!KEYS.ShiftLeft;
+  if (ROLE === 'tv') LOCAL.f = !!KEYS.KeyJ;
   // setas também miram (sem mouse)
   const k = .035 * LOCAL.msens; look(((KEYS.ArrowRight ? 1 : 0) - (KEYS.ArrowLeft ? 1 : 0)) * k, ((KEYS.ArrowDown ? 1 : 0) - (KEYS.ArrowUp ? 1 : 0)) * k * .8);
 }
@@ -1973,7 +1978,7 @@ function localInput(dt) {
   const me = H[ME]; if (!me) return;
   LOCAL.rec *= Math.exp(-dt * (LOCAL.f ? 3 : 9));
   if (!inGame()) { LOCAL.f = false; }
-  if (ROLE === 'host') {
+  if (ROLE === 'host' || (ROLE === 'tv' && testMode)) {
     me.inp.mx = LOCAL.mx; me.inp.my = LOCAL.my; me.inp.f = LOCAL.f; me.inp.sp = LOCAL.sp; me.inp.ah = LOCAL.ah;
     me.ctr = Object.assign({}, LOCAL.ctr);
     if (me.alive && state === 'play') { me.yaw = LOCAL.yaw; me.pitch = LOCAL.pitch; } else { LOCAL.yaw = me.yaw; LOCAL.pitch = me.pitch; }
@@ -2026,7 +2031,7 @@ function placeBody(p, t) {
   p.body.position.copy(p.pos);
   if (p.alive) p.body.rotation.y = p.yaw;
   p.mk.position.y = 2.35 * (p.char ? AS.charById(p.charId).h / 1.8 : 1) + Math.sin(t * 4) * .06;
-  p.mk.visible = mode === 'teams' || mode === 'coop' ? !enemies(H[ME], p) : false;
+  p.mk.visible = ROLE === 'tv' ? (mode === 'teams' || mode === 'coop' || !p.bot) : mode === 'teams' || mode === 'coop' ? !enemies(H[ME], p) : false;
 }
 
 /* ================= loop ================= */
@@ -2046,7 +2051,7 @@ function frame(now) { FRAMES++;
   if (fpsT > 2.5) { const fps = fpsN / fpsAcc; if (fps < 40 && pixelRatio > .55) { pixelRatio = Math.max(.55, pixelRatio - .15); resize(); } fpsAcc = fpsN = fpsT = 0; }
   localInput(dt);
   const me = H[ME];
-  if (ROLE === 'host') {
+  if (ROLE === 'host' || ROLE === 'tv') {
     if (state === 'countdown') {
       const before = Math.floor(countT); countT -= dt; const after = Math.floor(countT);
       if (after !== before && after >= 1) sfx('beep');
@@ -2065,7 +2070,7 @@ function frame(now) { FRAMES++;
     }
     updFires(dt, t); updSmokes(dt, t);
     flareT -= dt; if (flareT <= 0) { flareB.visible = false; flareL.intensity = 0; } else { flareL.intensity = 2 + Math.sin(t * 17) * .6; flareB.position.y -= dt * .3; }
-    hostNet(dt, now);
+    if (ROLE === 'host') hostNet(dt, now); else tvNet(dt, now);
   } else if (ROLE === 'client') {
     // suaviza posições recebidas
     const k = Math.min(1, dt * 14);
@@ -2095,9 +2100,15 @@ function frame(now) { FRAMES++;
   booms.forEach(B => { if (B.t > 0) { B.t -= dt; const k = 1 - B.t / .9; B.f.scale.setScalar(B.R * .6 * Math.min(1, k * 4)); B.f.material.opacity = Math.max(0, 1 - k * 2.2); B.s.scale.setScalar(B.R * (.4 + k * .7)); B.s.position.y += dt * 1.2; B.s.material.opacity = .45 * (1 - k) * (1 - k); if (B.t <= 0) B.f.visible = B.s.visible = false; } });
   boomLight.intensity = Math.max(0, boomLight.intensity - dt * 9); flashLight.intensity = Math.max(0, flashLight.intensity - dt * 12);
   MINES.forEach(M => { if (M.on && M.g.userData.led) M.g.userData.led.visible = M.arm > 0 || Math.sin(t * 6) > 0; });
-  const inMatch = (ROLE === 'host' || ROLE === 'client') && state !== 'lobby' && state !== 'menu';
-  AG.forEach(a => { if (!a.active) return; placeBody(a, t); if (a !== me || !inMatch) syncChar(a, dt, me && me.active ? me : null); else if (a.char) { a.char.update(dt); syncGun3(a); } });
+  const inMatch = (ROLE === 'host' || ROLE === 'client' || ROLE === 'tv') && state !== 'lobby' && state !== 'menu';
+  const nearV = ROLE === 'tv' ? null : (me && me.active ? me : null);
+  AG.forEach(a => { if (!a.active) return; placeBody(a, t); if (ROLE === 'tv') { let v = null, bd = 1e9; VIEWS.forEach(w => { const d = w.p.pos.distanceTo(a.pos); if (d < bd) { bd = d; v = w.p; } }); syncChar(a, dt, v); return; } if (a !== me || !inMatch) syncChar(a, dt, me && me.active ? me : null); else if (a.char) { a.char.update(dt); syncGun3(a); } });
   let cam = menuCam;
+  if (ROLE === 'tv') {
+    if (inMatch) { tvRenderViews(t, dt); miniT -= dt; if (miniT <= 0) { miniT = .06; VIEWS.forEach(v => drawMini(v.p)); } drawScore(); $('score').classList.remove('hide'); }
+    else { $('score').classList.add('hide'); renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.setScissor(0, 0, innerWidth, innerHeight); renderer.render(scene, menuCam); camT += dt * .05; menuCam.position.set(Math.sin(camT) * 34, 14, Math.cos(camT) * 34); menuCam.lookAt(0, 2, 0); }
+    return;
+  }
   if (me && me.char) { const want = inMatch && me.alive ? 1 : 0; if (me.char._l !== want) { me.char.setLayer(want); me.char._l = want; if (me.gun3) me.gun3.traverse(o => o.layers.set(want)); } }
   if (inMatch && me && me.active) { syncLocalCam(me, t, dt); cam = me.cam; }
   else { camT += dt * .05; menuCam.position.set(Math.sin(camT) * 34, 14, Math.cos(camT) * 34); menuCam.lookAt(0, 2, 0); }
@@ -2182,6 +2193,7 @@ function onRoster(list) {
   renderSet();
 }
 function onStateChange(prev, st) {
+  if (ROLE === 'tv') { $('lobby').classList.toggle('hide', st !== 'lobby'); $('endS').classList.toggle('hide', st !== 'end'); if (st === 'end') endScreen(); if (st === 'lobby') { tvLayout.key = ''; for (let i = 0; i < MAXH; i++) $('vp' + i).classList.add('hide'); } tvRender(); return; }
   if (st === 'lobby') { scr('room'); myReady = false; $('rready').classList.remove('on'); $('rready').textContent = 'ESTOU PRONTO'; if (document.pointerLockElement) document.exitPointerLock(); }
   else if (st === 'countdown' || st === 'play') { scr(''); closePause(); if (!TOUCH && prev !== 'play') { try { const r = renderer.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (_) { } } buildTouch(); }
   else if (st === 'end') { scr('endS'); endScreen(); if (document.pointerLockElement) document.exitPointerLock(); }
@@ -2326,7 +2338,173 @@ $('msBody').addEventListener('click', e => {
   msRender();
 });
 
+
+/* ================= MODO TV: até 6 na mesma tela, celulares como controle ================= */
+const TVMODE = TVM;
+let testMode = false, tvPeer = null, tvBroker = false, tvRecon = 0;
+const TVPREFIX = 'arena-split-v1-';
+const ctrlURL = slot => `${location.href.replace(/[#?].*$/, '').replace(/index\.html$/, '').replace(/tv\.html$/, '')}c.html?s=${room}&p=${slot}`;
+function qrSVG(text) { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }
+function tvStart() {
+  ROLE = 'tv'; ME = 0; state = 'lobby';
+  H.forEach(p => { p.remote = false; p.prof = null; });
+  const saved = store('as-host-room'); if (!room) room = (saved && /^[A-Z0-9]{5}$/.test(saved)) ? saved : randCode();
+  tvRender();
+  if (typeof Peer === 'undefined') { showWarn('Sem internet: use Shift+T para testar no teclado.'); return; }
+  tvPeer = new Peer(TVPREFIX + room, { debug: 1, config: ICE, pingInterval: 4000 });
+  tvPeer.on('open', () => { tvBroker = true; store('as-host-room', room); H.forEach(p => { const q = $('q' + (p.i + 1)); if (q) q.innerHTML = qrSVG(ctrlURL(p.i + 1)); }); $('code').textContent = 'CÓDIGO DA SALA: ' + room; showWarn(''); tvRender(); });
+  tvPeer.on('error', e => {
+    if (e.type === 'unavailable-id') { tvPeer.destroy(); room = randCode(); setTimeout(tvStart, 2500); return; }
+    if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { tvBroker = false; showWarn('Servidor de pareamento instável — reconectando… (quem já está conectado continua jogando)'); clearTimeout(tvRecon); tvRecon = setTimeout(() => { try { if (tvPeer.disconnected) tvPeer.reconnect(); } catch (_) { } }, 2000); }
+  });
+  tvPeer.on('disconnected', () => { tvBroker = false; setTimeout(() => { try { if (tvPeer && tvPeer.disconnected && !tvPeer.destroyed) tvPeer.reconnect(); } catch (_) { } }, 1500); });
+  tvPeer.on('connection', c => {
+    const slot = +(c.metadata && c.metadata.p);
+    if (!(slot >= 1 && slot <= MAXH)) { c.close(); return; }
+    const p = H[slot - 1];
+    c.on('open', () => {
+      if (!p.connected && H.filter(q => q.connected).length >= LIMIT) { try { c.send({ t: 'full', limit: LIMIT }); setTimeout(() => c.close(), 300); } catch (_) { } return; }
+      if (p.conn && p.conn !== c) try { p.conn.close(); } catch (_) { }
+      p.conn = c; p.connected = true; p.remote = false; p.last = performance.now(); p.seen = null; p.lastQ = 0; p.rtt = 0;
+      if (!p.prof) { p.prof = AS.defProfile(); p.prof.char = AS.CHARS[p.i % 6].id; p.name = 'P' + slot; setChar(p, p.prof.char); }
+      c.send({ t: 'hi', p: slot, room, limit: LIMIT });
+      sfx('pick'); tvConn(p, true);
+    });
+    c.on('data', d => tvData(p, c, d));
+    c.on('close', () => { if (p.conn === c) { p.connected = false; p.conn = null; tvConn(p, false); } });
+    c.on('error', () => { });
+  });
+}
+function tvData(p, c, d) {
+  if (p.conn !== c || !d) return;
+  p.last = performance.now();
+  if (Array.isArray(d)) {
+    p.pdx += +d[4] || 0; p.pdy += +d[5] || 0;
+    const q = d[0] | 0; if (q && q <= p.lastQ) return; p.lastQ = q;
+    const fl = d[3] | 0;
+    p.inp.mx = clamp(+d[1] || 0, -1, 1); p.inp.my = clamp(+d[2] || 0, -1, 1); p.inp.f = !!(fl & 1); p.inp.sp = !!(fl & 2); p.inp.ah = !!(fl & 4);
+    const C = { j: d[6] | 0, r: d[7] | 0, s: d[8] | 0, c: d[9] | 0, a: d[10] | 0, g: d[11] | 0, h: d[12] | 0, t: d[13] | 0 };
+    if (!p.seen) p.seen = Object.assign({}, C);
+    p.ctr = C; return;
+  }
+  if (d.t === 'P') { p.rtt = Math.round(performance.now() - d.ts); return; }
+  if (d.t === 'cfg') { p.opt.af = !!d.af; p.opt.aa = clamp(+d.aa || 0, 0, 1); return; }
+  if (d.t === 'prof') { p.prof = AS.fixProfile(d.prof); p.name = p.prof.nome || ('P' + (p.i + 1)); if (state === 'lobby' || !p.alive) p.kitI = p.prof.kit; setChar(p, p.prof.char); tvRender(); return; }
+  if (d.t === 'kit') { const k = clamp(d.i | 0, 0, 2); if (p.alive && state === 'play') p.nextKit = k; else { p.kitI = k; p.nextKit = -1; } return; }
+  if (d.t === 'team') { if (state === 'lobby' && mode === 'teams') { p.team = d.v ? 1 : 0; SET.split = 'manual'; saveSet(); tvRender(); } return; }
+  if (d.t === 'set') { if (state === 'lobby' && H.find(q => q.connected) === p) { if (d.k === 'mode' && AS.MODES[d.v]) setMode(d.v); else { const R = SETROWS.find(r => r.k === d.k); if (R && d.k !== 'mode' && R.ops().includes(d.v)) { SET[d.k] = d.v; saveSet(); } } tvRender(); } return; }
+  if (d.t === 'again') { if (state === 'end') matchStart(); }
+  else if (d.t === 'lobby') { if (state === 'end') toLobby(); }
+  else if (d.t === 'mode') { if (state === 'lobby' && AS.MODES[d.m]) { setMode(d.m); tvRender(); } }
+  else if (d.t === 'ready') { if (state === 'lobby') { p.ready = !!d.v; tvRender(); const on = H.filter(q => q.connected); if (canPlay() && on.length && on.every(q => q.ready)) matchStart(); } }
+}
+function tvConn(p, joined) {
+  if (!joined) p.ready = false;
+  if (joined && mode === 'teams' && SET.split === 'auto' && state === 'lobby') autoTeams();
+  tvRender();
+  if (state === 'lobby') return;
+  if (joined && !p.active && viewers().length < LIMIT) {
+    p.active = true; p.kills = p.deaths = p.shots = p.hits = p.heads = p.zk = 0;
+    if (mode === 'teams') { const n0 = AG.filter(a => a.active && a.team === 0).length, n1 = AG.filter(a => a.active && a.team === 1).length; p.team = n0 <= n1 ? 0 : 1; }
+    if (p.char) p.char.setColor(agColor(p));
+    spawn(p, false); note(p, 'VOCÊ ENTROU NA PARTIDA', true);
+  }
+  if (state === 'play' && !testMode && !H.some(q => q.active && q.connected)) state = 'paused';
+  else if (state === 'paused' && H.some(q => q.active && q.connected)) { state = 'countdown'; countT = 3.99; }
+}
+const viewers = () => H.filter(p => p.active && (p.connected || (testMode && p.i === 0) || p.alive !== undefined && p.view));
+function tvRender() {
+  if (!TVMODE) return;
+  H.forEach(p => {
+    const s = p.i + 1, card = $('c' + s); if (!card) return;
+    card.classList.toggle('ok', p.connected); card.classList.toggle('rd', p.connected && p.ready);
+    card.style.setProperty('--c', mode === 'teams' && p.connected ? AS.TEAMCOL[p.team] : AS.PCOL[p.i]);
+    $('st' + s).textContent = p.connected ? (p.ready ? 'PRONTO ✓' : 'AJUSTANDO…') + (p.rtt ? ` · ${p.rtt} ms` : '') : (tvPeer && tvPeer.open ? 'LEIA O QR' : 'CONECTANDO…');
+    card.querySelector('h2').textContent = p.connected ? p.name : 'JOGADOR ' + s;
+    const im = card.querySelector('img'), want = p.connected && p.prof ? `assets/chars/${AS.charById(p.prof.char).id}.webp` : '';
+    if (im.dataset.src !== want) { im.dataset.src = want; if (want) im.src = want; im.style.display = want ? 'block' : 'none'; }
+  });
+  const n = H.filter(p => p.connected).length;
+  $('limit').textContent = n >= LIMIT ? `Limite deste aparelho: ${LIMIT} jogadores na tela${isTV ? ' (Smart TV). Use um PC ligado na TV para até 6.' : '.'}` : '';
+  renderSet();
+}
+// mensagem de estado para cada celular
+let tvSeq = 0;
+function tvMsg(p) {
+  const w = p.w[p.cur] || { mag: 0, res: 0 }, W = p.st[p.cur] || WEAP.rifle;
+  const L = standings(), lead = L.find(a => a !== p);
+  const others = H.filter(q => q !== p && q.connected), own = H.find(q => q.connected);
+  return {
+    t: 's', n: ++tvSeq, st: state === 'menu' ? 'lobby' : state, mode, hp: Math.max(0, Math.round(p.hp)), ar: Math.round(p.ar), w: W.name, mag: W.melee ? '' : w.mag, res: W.melee ? '' : w.res, rl: p.rl > 0,
+    g: p.expN, gx: AS.EXP[p.expT] ? AS.EXP[p.expT].nome : '', tc: p.tacN, tx: AS.TAC[p.tacT] ? AS.TAC[p.tacT].nome : '', med: p.med, heal: p.healT > 0,
+    k: mode === 'teams' ? teamK[p.team] : mode === 'coop' ? p.zk : p.kills, ek: mode === 'teams' ? teamK[1 - p.team] : lead ? lead.kills : 0, d: p.deaths, al: p.alive, rt: Math.ceil(p.rt), tm: Math.ceil(matchT),
+    win: state === 'end' ? (p.won ? 1 : mode === 'coop' ? 0 : -1) : null, oc: others.length > 0, rd: p.ready, ord: others.length > 0 && others.every(q => q.ready), wave, ads: p.ads > .5, cr: p.crouch, rtt: p.rtt, zip: !!p.zip,
+    team: p.team, kit: p.nextKit >= 0 ? p.nextKit : p.kitI, own: own === p, nh: H.filter(q => q.connected).length, lim: LIMIT,
+    set: { time: SET.time, kills: SET.kills, bots: SET.bots, diff: SET.diff, split: SET.split }
+  };
+}
+let tvSendT = 0, tvPingT = 0;
+function tvNet(dt, now) {
+  H.forEach(p => { if (p.connected && p.conn && now - p.last > 4000) { p.connected = false; try { p.conn.close(); } catch (_) { } p.conn = null; tvConn(p, false); } });
+  tvPingT -= dt; if (tvPingT <= 0) { tvPingT = 1; H.forEach(p => { if (p.conn) send(p, { t: 'p', ts: now }); }); if (state === 'lobby') tvRender(); }
+  tvSendT -= dt; if (tvSendT <= 0) { tvSendT = .1; H.forEach(p => { if (p.conn) send(p, tvMsg(p)); }); }
+}
+// grade de telas conforme o número de jogadores
+let VIEWS = [];
+function tvLayout() {
+  const V = H.filter(p => p.active && (p.connected || (testMode && p.i === 0) || p.alive)).slice(0, LIMIT);
+  const key = V.map(p => p.i).join(',');
+  if (tvLayout.key === key && tvLayout.w === innerWidth && tvLayout.h === innerHeight) return;
+  tvLayout.key = key; tvLayout.w = innerWidth; tvLayout.h = innerHeight;
+  const n = V.length, cols = n <= 2 ? 1 : n <= 4 ? 2 : 3, rows = n <= 1 ? 1 : 2;
+  const W = innerWidth / cols, Hh = innerHeight / rows;
+  VIEWS = V.map((p, k) => { const c = n === 2 ? 0 : k % cols, r = n === 2 ? k : Math.floor(k / cols); return { p, x: c * W, y: r * Hh, w: W, h: Hh }; });
+  for (let i = 0; i < MAXH; i++) { const el = $('vp' + i); if (el) el.classList.add('hide'); }
+  VIEWS.forEach(v => {
+    const el = $('vp' + v.p.i); hudFor(v.p); el.classList.remove('hide');
+    Object.assign(el.style, { left: v.x + 'px', top: v.y + 'px', width: v.w + 'px', height: v.h + 'px' });
+    el.classList.toggle('sm', n >= 3); el.classList.toggle('xs', n >= 5);
+    const asp = v.w / v.h; v.p.cam.aspect = asp; v.p.cam.userData.base = asp > 2.6 ? 46 : asp > 1.9 ? 56 : asp > 1.4 ? 66 : 74; v.p.cam.fov = v.p.cam.userData.base; v.p.cam.far = n >= 5 ? 95 : n >= 3 ? 120 : 200; v.p.cam.updateProjectionMatrix();
+  });
+  const sc = $('score'); sc.style.top = n <= 1 ? '10px' : (n <= 2 ? '50%' : (100 / rows) + '%'); sc.style.transform = n <= 1 ? 'translateX(-50%)' : 'translate(-50%,-50%)';
+  const k = n >= 5 ? .7 : n >= 3 ? .85 : 1; renderer.setPixelRatio(Math.max(.5, pixelRatio * k)); renderer.setSize(innerWidth, innerHeight);
+  scene.fog.far = n >= 5 ? 85 : n >= 3 ? 100 : 110;
+}
+function tvRenderViews(t, dt) {
+  tvLayout();
+  if (!VIEWS.length) { renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.setScissor(0, 0, innerWidth, innerHeight); renderer.render(scene, menuCam); return; }
+  for (const v of VIEWS) {
+    const p = v.p;
+    syncLocalCam(p, t, dt); drawHUD(p, dt);
+    // esconde o próprio corpo só na própria tela
+    if (p.char && p.alive) { p.char.setLayer(1); if (p.gun3) p.gun3.traverse(o => o.layers.set(1)); }
+    const y = innerHeight - v.y - v.h;
+    renderer.setViewport(v.x, y, v.w, v.h); renderer.setScissor(v.x, y, v.w, v.h); renderer.render(scene, p.cam);
+    if (p.char) { p.char.setLayer(0); if (p.gun3) p.gun3.traverse(o => o.layers.set(0)); }
+  }
+}
+// teclado (Shift+T no lobby): jogador 1 sem celular
+addEventListener('keydown', e => {
+  if (!TVMODE) return;
+  if (e.code === 'KeyF' && state !== 'play') toggleFS();
+  const enter = e.code === 'Enter' || e.code === 'NumpadEnter' || e.keyCode === 13;
+  if (state === 'lobby') {
+    if (e.code === 'KeyT' && e.shiftKey) { testMode = true; H[0].remote = true; if (!H[0].prof) { H[0].prof = AS.loadProfile(); H[0].name = H[0].prof.nome; setChar(H[0], H[0].prof.char); } matchStart(); }
+    else if (enter && canPlay()) matchStart();
+  } else if (state === 'end') {
+    if (enter) matchStart();
+    if (e.code === 'Escape' || e.code === 'Backspace' || e.keyCode === 10009 || e.keyCode === 461) toLobby();
+  }
+});
+function toggleFS() { const d = document.documentElement; try { const r = document.fullscreenElement ? document.exitFullscreen() : (d.requestFullscreen || d.webkitRequestFullscreen).call(d); if (r && r.catch) r.catch(() => { }); } catch (_) { } }
+if (TVMODE) {
+  $('fsBtn').onclick = toggleFS;
+  $('goBtn').onclick = () => { if (state === 'lobby' && canPlay()) matchStart(); };
+}
+
 BASEPICK = PICK.length;
 window.__AS = { AG, H, ZOMB, get state() { return state; }, get countT() { return countT; }, get frames() { return FRAMES; }, get ROLE() { return ROLE; }, get ME() { return ME; }, SET, setMode: m => setMode(m), matchStart: () => matchStart(), hostStart, LOCAL };
+renderer.setScissorTest(true);
+if (TVM) tvStart();
 requestAnimationFrame(frame);
 })();

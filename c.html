@@ -42,7 +42,11 @@ body{background:radial-gradient(ellipse at 70% 60%,#252d1d,#0e110b 70%)}
 .btn.lit{border-color:#ffd36b;background:rgba(255,211,107,.3)}
 .btn[data-id=fire],.btn[data-id=fire2]{background:rgba(255,75,62,.55);border-color:#ff8a7f;font-size:17px}
 .btn[data-id=fire].on,.btn[data-id=fire2].on{background:rgba(255,75,62,.92)}
-.btn[data-id=gren]{background:rgba(110,140,60,.5);border-color:#a9c46a}
+.btn[data-id=gren]{background:rgba(110,140,60,.5);border-color:#a9c46a}.btn[data-id=heal]{background:rgba(70,160,70,.45);border-color:#8fe08a}
+.chs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.chs button{width:64px;padding:3px;border-radius:10px;border:2px solid transparent;background:rgba(255,255,255,.08);color:#fff;font:700 11px Oswald}.chs button img{width:100%;border-radius:7px;display:block}.chs button.sel{border-color:#d9c48f}
+.kts{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}.kts button{padding:8px 12px;border-radius:10px;border:2px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;font:700 14px Oswald;display:flex;flex-direction:column;align-items:center}.kts button small{font:500 10px Inter;opacity:.7}.kts button.sel{border-color:#d9c48f;background:rgba(217,196,143,.18)}
+.sets{display:grid;grid-template-columns:auto auto auto auto;gap:4px 8px;align-items:center;font-size:13px}.sets button{width:36px;height:32px;border-radius:8px;border:0;background:rgba(255,255,255,.14);color:#fff}.sets b{font:700 15px Oswald;text-align:center;min-width:90px}
+#dead{pointer-events:auto!important}
 .icon{position:fixed;top:calc(6px + env(safe-area-inset-top));width:44px;height:44px;border-radius:10px;font-size:20px;border:0;color:#fff;background:rgba(255,255,255,.1);z-index:3;display:flex;align-items:center;justify-content:center}
 #gear{left:calc(10px + env(safe-area-inset-left))}#fs{left:calc(60px + env(safe-area-inset-left))}
 .ov{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;background:rgba(10,13,8,.94);padding:18px;z-index:6;overflow:auto;touch-action:auto}
@@ -107,13 +111,17 @@ input.code{font:700 26px Oswald;letter-spacing:6px;text-transform:uppercase;widt
 <div class="ov" id="lobby">
   <h1 id="lbT">CONECTADO</h1>
   <p id="lbP">Escolha o modo e toque em PRONTO.</p>
-  <div class="seg" id="modes"><button data-m="vs">⚔ 1 CONTRA 1</button><button data-m="coop">🧟 NÓS × ZUMBIS</button></div>
+  <div class="seg" id="modes"><button data-m="ffa">TODOS × TODOS</button><button data-m="teams">EQUIPES</button><button data-m="coop">ZUMBIS</button><button data-m="solo">SÓ BOTS</button></div>
+  <div class="sets" id="sets"></div>
+  <div class="chs" id="chs"></div>
+  <div class="kts" id="kts"></div>
+  <button class="big ghost" id="teamB" style="display:none">TROCAR EQUIPE</button>
   <button class="big" id="readyB">ESTOU PRONTO</button>
   <div class="row"><button class="big ghost" id="hudB">AJUSTAR HUD</button><button class="big ghost" id="cfgB">SENSIBILIDADE</button><button class="big ghost" id="fsB">TELA CHEIA</button></div>
 </div>
 <div class="ov" id="endOv"><h1 id="endT">VITÓRIA</h1><p id="endP"></p>
   <div class="row"><button class="big" id="againB">REVANCHE</button><button class="big ghost" id="lobbyB">TROCAR MODO</button></div></div>
-<div class="ov" id="dead"><h1>ABATIDO</h1><p id="deadP">renascendo…</p></div>
+<div class="ov" id="dead"><h1>ABATIDO</h1><p id="deadP">renascendo…</p><p>Kit para renascer:</p><div class="kts" id="dkts"></div></div>
 <div class="ov" id="cfg"><h1>AJUSTES</h1>
   <div class="cfg">
     <label>Sensibilidade da mira <small class="v" id="v_sens"></small><input type="range" id="sens" min="0.3" max="3" step="0.05"></label>
@@ -145,14 +153,15 @@ input.code{font:700 26px Oswald;letter-spacing:6px;text-transform:uppercase;widt
 <div class="ov" id="rot"><div class="ph"></div><h1>GIRE O CELULAR</h1><p>O controle funciona na horizontal.</p></div>
 
 <script src="lib/peerjs.min.js"></script>
+<script src="data.js"></script>
 <script>
 {
 const PREFIX = 'arena-split-v1-';
 const Q = new URLSearchParams(location.search);
 let room = (Q.get('s') || '').toUpperCase();
-const slot = Q.get('p') === '2' ? 2 : 1;
+const slot = Math.max(1, Math.min(6, parseInt(Q.get('p')) || 1));
 const $ = id => document.getElementById(id);
-const color = slot === 1 ? '#3d8bff' : '#ff4b3e';
+const color = ['#3d8bff', '#ff4b3e', '#4fc94a', '#ffcc33', '#b46bff', '#ff8a2a'][slot - 1];
 document.documentElement.style.setProperty('--c', color);
 $('tag').textContent = 'P' + slot; $('stTitle').textContent = 'JOGADOR ' + slot;
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -164,13 +173,13 @@ const DEF_CFG = { sens: 1.1, adsS: 0.7, acc: 0.8, gyroS: 1.2, gyro: false, inv: 
 const cfg = Object.assign({}, DEF_CFG, store('as-cfg') || {});
 const BTN = [ // id, rótulo, x, y (fração da tela), tamanho px
   ['fire', 'ATIRAR', .885, .72, 112], ['ads', 'MIRA', .885, .38, 64], ['jump', 'PULAR', .735, .88, 66],
-  ['crouch', 'AGACHAR', .625, .9, 60], ['reload', 'RECAR.', .735, .6, 56], ['gren', 'GRANADA', .755, .33, 58],
-  ['swap', 'TROCA', .955, .16, 50], ['fire2', 'ATIRAR', .1, .4, 84]
+  ['crouch', 'AGACHAR', .625, .9, 60], ['reload', 'RECAR.', .735, .6, 56], ['gren', 'EXPLOS.', .755, .33, 58],
+  ['tac', 'COMPL.', .64, .5, 52], ['heal', 'CURAR', .58, .72, 52], ['swap', 'TROCA', .955, .16, 50], ['fire2', 'ATIRAR', .1, .4, 84]
 ];
 function defLayout() { const b = {}; BTN.forEach(([id, , x, y, s]) => b[id] = { x, y, s }); return { mirror: false, op: .85, fire2: false, b }; }
 let L = store('as-hud') || defLayout();
 BTN.forEach(([id, , x, y, s]) => { if (!L.b[id]) L.b[id] = { x, y, s }; });
-const ROLE = { fire: 'f', fire2: 'f', ads: 'a', jump: 'j', crouch: 'c', reload: 'r', gren: 'g', swap: 's' };
+const ROLE = { fire: 'f', fire2: 'f', ads: 'a', jump: 'j', crouch: 'c', reload: 'r', gren: 'g', swap: 's', tac: 't', heal: 'h' };
 
 function buildButtons(host, editing) {
   host.innerHTML = BTN.filter(([id]) => id !== 'fire2' || L.fire2).map(([id, lab]) => `<div class="btn" data-id="${id}">${lab}</div>`).join('');
@@ -195,7 +204,7 @@ applyLayout();
 function inMoveZone(x) { return L.mirror ? x > innerWidth * .56 : x < innerWidth * .44; }
 
 /* ---------- entrada por toque (multitoque real) ---------- */
-const inp = { mx: 0, my: 0, sp: false, f: false, a: 0, ah: false, dx: 0, dy: 0, j: 0, r: 0, s: 0, c: 0, g: 0 };
+const inp = { mx: 0, my: 0, sp: false, f: false, a: 0, ah: false, dx: 0, dy: 0, j: 0, r: 0, s: 0, c: 0, g: 0, t: 0, h: 0 };
 const touches = new Map();
 const stick = $('stick'), knob = $('knob'), R = 60;
 let editing = false, adsOn = false;
@@ -396,7 +405,7 @@ function open() {
     if (conn !== c) return;
     connecting = false; connected = true; fails = 0; lastHost = performance.now(); clearTimeout(connT);
     store('as-room', room); vib([30, 40, 30]); info('', ''); $('weak').classList.remove('on');
-    history.replaceState(null, '', `?s=${room}&p=${slot}`); sendCfg();
+    history.replaceState(null, '', `?s=${room}&p=${slot}`); sendCfg(); sendProf();
     const pc = c.peerConnection;
     if (pc && pc.addEventListener) pc.addEventListener('iceconnectionstatechange', () => { if (conn === c && (pc.iceConnectionState === 'failed' || pc.iceConnectionState === 'closed')) lost(); });
   });
@@ -412,16 +421,32 @@ function onMsg(m) {
   if (!m) return;
   if (m.t === 'p') { sendMsg({ t: 'P', ts: m.ts }); return; }
   if (m.t === 'v') vib(m.p);
+  else if (m.t === 'fim') { const S = PROF.stats; S.partidas++; S.vitorias += m.vitoria; S.abates += m.abates; S.mortes += m.mortes; S.tiros += m.tiros; S.acertos += m.acertos; S.cabeca += m.cabeca; AS.saveProfile(PROF); }
+  else if (m.t === 'full') { info('TELA CHEIA', `Esta TV aceita até ${m.limit} jogadores.`); }
   else if (m.t === 's') { if (st && m.n && st.n && m.n < st.n && st.n - m.n < 1000) return; st = m; render(); }
 }
-const MODE_N = { vs: '1 CONTRA 1', coop: 'NÓS × ZUMBIS' };
+let PROF = AS.loadProfile();
+function sendProf() { sendMsg({ t: 'prof', prof: PROF }); }
+function buildPick() {
+  $('chs').innerHTML = AS.CHARS.map(c => `<button data-c="${c.id}" class="${c.id === PROF.char ? 'sel' : ''}"><img src="assets/chars/${c.id}.webp" alt="">${c.nome}</button>`).join('');
+  const kts = k => PROF.kits.map((K, i) => `<button data-k="${i}" class="${i === k ? 'sel' : ''}">${K.nome}<small>${AS.WEAP[K.pri.id].name} · ${AS.WEAP[K.sec.id].name}</small></button>`).join('');
+  $('kts').innerHTML = kts(PROF.kit); $('dkts').innerHTML = kts(st ? st.kit : PROF.kit);
+}
+$('chs').onclick = e => { const b = e.target.closest('button'); if (!b) return; PROF.char = b.dataset.c; AS.saveProfile(PROF); buildPick(); sendProf(); vib(10); };
+$('kts').onclick = e => { const b = e.target.closest('button'); if (!b) return; PROF.kit = +b.dataset.k; AS.saveProfile(PROF); buildPick(); sendProf(); sendMsg({ t: 'kit', i: PROF.kit }); vib(10); };
+$('dkts').onclick = e => { const b = e.target.closest('button'); if (!b) return; sendMsg({ t: 'kit', i: +b.dataset.k }); $('dkts').querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b)); vib(10); };
+$('teamB').onclick = () => { sendMsg({ t: 'team', v: st && st.team ? 0 : 1 }); vib(10); };
+const SETS = [['time', 'Tempo', [180, 300, 360, 480, 600, 900], v => v / 60 + ' min'], ['kills', 'Abates', [10, 20, 30, 50], v => v], ['bots', 'Bots', [0, 1, 2, 3, 4, 5], v => v || 'nenhum'], ['diff', 'Bots', ['facil', 'medio', 'dificil'], v => ({ facil: 'FÁCIL', medio: 'MÉDIO', dificil: 'DIFÍCIL' })[v]]];
+$('sets').onclick = e => { const b = e.target.closest('button'); if (!b || !st || !st.set) return; const [k, , ops] = SETS.find(x => x[0] === b.dataset.k); const i = ops.indexOf(st.set[k]); sendMsg({ t: 'set', k, v: ops[(i + +b.dataset.d + ops.length) % ops.length] }); vib(10); };
+buildPick();
+const MODE_N = AS.MODES;
 function render() {
   const m = st; if (!m || !connected) return;
   adsOn = !!m.ads;
   $('hp').querySelector('b').style.width = m.hp + '%'; $('hp').classList.toggle('low', m.hp <= 30);
   $('score').textContent = m.mode === 'coop' ? `ONDA ${m.wave} · ${m.k} abates` : `${m.k} × ${m.ek}`;
   $('ammo').textContent = m.rl ? 'RECARREGANDO…' : `${m.w} ${m.mag}/${m.res}`;
-  $('gren').textContent = '💣 ' + m.g;
+  $('gren').textContent = '💣 ' + m.g + ' · ✚ ' + (m.med || 0);
   $('arb').style.width = (m.ar || 0) + '%';
   const q = !m.rtt ? 4 : m.rtt < 60 ? 4 : m.rtt < 110 ? 3 : m.rtt < 200 ? 2 : 1; $('sig').className = 'sig q' + q;
   document.querySelectorAll('#btns .btn[data-id=ads]').forEach(el => el.classList.toggle('lit', !!m.ads));
@@ -432,10 +457,13 @@ function render() {
     ready = !!m.rd;
     $('modes').querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.m === m.mode));
     $('readyB').textContent = ready ? 'PRONTO ✓ (toque p/ cancelar)' : 'ESTOU PRONTO'; $('readyB').classList.toggle('ready', ready);
-    $('lbT').textContent = 'JOGADOR ' + slot + ' CONECTADO';
-    $('lbP').textContent = m.mode === 'coop'
-      ? (m.oc ? `Outro jogador ${m.ord ? 'pronto ✓' : 'ainda não está pronto'}. No modo zumbi dá para jogar sozinho também.` : 'Modo zumbi: dá para começar sozinho. O outro jogador pode entrar no meio da partida.')
-      : (m.oc ? `Outro jogador ${m.ord ? 'pronto ✓' : 'ainda não está pronto'}.` : 'Aguardando o outro jogador ler o QR code.');
+    $('lbT').textContent = PROF.nome + ' · JOGADOR ' + slot;
+    $('sets').innerHTML = m.own && m.set ? SETS.filter(([k]) => !(k === 'diff' && !m.set.bots) && !((k === 'time' || k === 'kills') && m.mode === 'coop')).map(([k, n, , lab]) => `<span>${n}</span><button data-k="${k}" data-d="-1">◀</button><b>${lab(m.set[k])}</b><button data-k="${k}" data-d="1">▶</button>`).join('') : '';
+    $('modes').style.display = m.own ? '' : 'none';
+    $('teamB').style.display = m.mode === 'teams' ? '' : 'none'; $('teamB').textContent = 'EQUIPE ' + (m.team ? 'VERMELHA' : 'AZUL') + ' · TROCAR';
+    $('lbP').textContent = (m.own ? 'Você escolhe o modo. ' : 'Modo: ' + (MODE_N[m.mode] ? MODE_N[m.mode].nome : '') + '. ') + (m.mode === 'coop'
+      ? 'Zumbis: dá para começar sozinho; os outros entram no meio.'
+      : (m.oc ? (m.ord ? 'Todos os outros estão prontos.' : 'Esperando os outros ficarem prontos.') : 'Aguardando outros jogadores (ou bots).')) + ` ${m.nh || 1} conectado(s).`;
   }
   if (m.st === 'paused') info('PAUSADO', 'O outro jogador caiu. Aguardando ele reconectar.');
   else if ($('infoT').textContent === 'PAUSADO') info('', '');
@@ -443,8 +471,9 @@ function render() {
   if (m.st === 'end') {
     if (m.mode === 'coop') { $('endT').textContent = 'FIM DE JOGO'; $('endP').textContent = `Vocês chegaram até a onda ${m.wave}. Seus abates: ${m.k}.`; }
     else { $('endT').textContent = m.win > 0 ? 'VITÓRIA!' : m.win < 0 ? 'DERROTA' : 'EMPATE'; $('endP').textContent = `Placar final ${m.k} × ${m.ek} · ${m.d} mortes`; }
+    if (!st.endSaved) { st.endSaved = 1; }
   }
-  $('dead').classList.toggle('on', m.st === 'play' && !m.al);
+  const wasDead = $('dead').classList.contains('on'); $('dead').classList.toggle('on', m.st === 'play' && !m.al); if (!wasDead && $('dead').classList.contains('on')) buildPick();
   $('deadP').textContent = 'renascendo em ' + Math.max(1, m.rt) + '…';
 }
 $('modes').onclick = e => { const b = e.target.closest('button'); if (b) { sendMsg({ t: 'mode', m: b.dataset.m }); vib(10); } };
@@ -466,12 +495,12 @@ function loop(now) {
   const quiet = now - lastHost;
   $('weak').classList.toggle('on', quiet > 2500);
   if (quiet > 5500) { lost('Sem resposta da TV. Reconectando…'); return; }
-  const key = `${inp.mx.toFixed(2)},${inp.my.toFixed(2)},${inp.sp},${inp.f},${inp.a},${inp.ah},${inp.j},${inp.r},${inp.s},${inp.c},${inp.g}`;
+  const key = `${inp.mx.toFixed(2)},${inp.my.toFixed(2)},${inp.sp},${inp.f},${inp.a},${inp.ah},${inp.j},${inp.r},${inp.s},${inp.c},${inp.g},${inp.t},${inp.h}`;
   const moved = inp.dx !== 0 || inp.dy !== 0;
   if (!moved && key === prevKey && now - lastSend < 150) return;
   if (now - lastSend < 12) return;
   const fl = (inp.f ? 1 : 0) | (inp.sp ? 2 : 0) | (inp.ah ? 4 : 0);
-  sendMsg([++seq, +inp.mx.toFixed(3), +inp.my.toFixed(3), fl, +inp.dx.toFixed(5), +inp.dy.toFixed(5), inp.j, inp.r, inp.s, inp.c, inp.a, inp.g]);
+  sendMsg([++seq, +inp.mx.toFixed(3), +inp.my.toFixed(3), fl, +inp.dx.toFixed(5), +inp.dy.toFixed(5), inp.j, inp.r, inp.s, inp.c, inp.a, inp.g, inp.h, inp.t]);
   inp.dx = inp.dy = 0; prevKey = key; lastSend = now;
 }
 requestAnimationFrame(loop);
