@@ -918,7 +918,7 @@ function newAgent(i, bot) {
     w: {}, slots: ['rifle', 'pistol'], cur: 'rifle', st: {}, med: 1, expT: 'grenade', expN: 2, tacT: 'smoke', tacN: 2,
     cd: 0, rl: 0, swapT: 0, throwT: 0, prevF: false, flashT: 0, bob: 0, deadT: 0, kickBack: 0, shake: 0, healT: 0, blind: 0, markT: 0, markBy: -1,
     crouch: false, adsT: false, ads: 0, sprint: false, onLadder: false, slideT: 0, stun: 0, zip: null, firedT: 0, loudT: 0, snap: null, afT: 0, afOn: false,
-    inp: { mx: 0, my: 0, f: false, sp: false, ah: false }, ctr: { j: 0, r: 0, s: 0, c: 0, a: 0, g: 0, h: 0, t: 0 }, seen: null, lastQ: 0, pdx: 0, pdy: 0,
+    inp: { mx: 0, my: 0, f: false, sp: false, ah: false }, ctr: { j: 0, r: 0, s: 0, c: 0, a: 0, g: 0, h: 0, t: 0, m: 0 }, seen: null, lastQ: 0, pdx: 0, pdy: 0,
     opt: { af: false, aa: .6 }, rtt: 0, conn: null, connected: false, ready: false, last: 0, active: false, view: -1,
     hurtT: 0, dmgA: 0, hitT: 0, headHit: false, noteT: 0, note: '', noteBig: false, hint: '', meleeT: 0, mines: [],
     hit: [], hb: null, hh: null, gun3: null, gun3k: '', ai: null
@@ -1405,6 +1405,7 @@ function drawMini(p) {
   g.setTransform(1, 0, 0, 1, 0, 0);
   const dot = (x, z, col, r) => { const dx = (x - p.pos.x) * sc, dz = (z - p.pos.z) * sc, cs = Math.cos(p.yaw), sn = Math.sin(p.yaw); const rx = dx * cs - dz * sn, rz = dx * sn + dz * cs; g.fillStyle = col; g.beginPath(); g.arc(c + rx, c + rz, r, 0, 7); g.fill(); };
   PICK.forEach(k => { if (k.active && k.type !== 'hp' && k.type !== 'ammo') dot(k.x, k.z, '#' + PCOL[k.type].toString(16).padStart(6, '0'), 2.2); });
+  HORSES.forEach(h => { if (!h.rider) dot(h.pos.x, h.pos.z, '#c08a4a', 3); });
   if (mode === 'coop') ZOMB.forEach(z => { if (z.alive) dot(z.pos.x, z.pos.z, z.type === 'b' ? '#ff9f1a' : '#ff3b30', z.type === 'b' ? 4.5 : 3); });
   const myMark = mode === 'teams' ? 'T' + p.team : p.i;
   AG.forEach(o2 => {
@@ -1506,6 +1507,7 @@ function onConnChange(p, joined) {
   if (!joined) { p.active = false; p.alive = false; p.body.visible = false; }
 }
 function resetMatch() {
+  resetHorses(); AG.forEach(a => { a.mount = null; });
   H.forEach(p => { p.active = p.connected || (ROLE === 'tv' && testMode && p.i === 0); if (!p.prof) p.prof = AS.defProfile(); });
   const nb = SET.bots | 0;
   ensureBots(nb);
@@ -1908,6 +1910,7 @@ function updatePlayer(p, dt) {
   if (!p.seen) p.seen = Object.assign({}, p.ctr);
   p.blind = Math.max(0, p.blind - dt); p.markT -= dt; p.loudT -= dt; p.meleeT -= dt;
   if (!p.alive) {
+    if (p.mount) dismount(p);
     p.rt -= dt; p.deadT += dt;
     if (p.deadT > 2.4) p.body.visible = false;
     p.pdx = p.pdy = 0; Object.assign(p.seen, p.ctr);
@@ -1955,6 +1958,8 @@ function updatePlayer(p, dt) {
     firing(p, W, dt); animate(p, 0, dt);
     return;
   }
+  if (edge(p, 'm')) { if (p.mount) dismount(p); else if (!p.zip && !p.onLadder && !p.vault) { const h = horseNear(p); if (h) mount(p, h); } }
+  if (p.mount) { ride(p, dt, mx, my, jumpPressed, W); p.hint = ''; doPickups(p); return; }
   if (p.vault) {
     if (stepVault(p, p.vault, dt)) { p.ground = false; p.vy = 0; p.eyeH += (1.15 - p.eyeH) * Math.min(1, dt * 14); p.anim = 'pular'; p.bob = 0; firing(p, W, dt); return; }
     const V = p.vault; p.vault = null; p.ground = true; p.vy = 0; p.vel.set(V.dx * CFG.speed * .8, V.dz * CFG.speed * .8);
@@ -1984,7 +1989,8 @@ function updatePlayer(p, dt) {
   p.pos.x += p.vel.x * dt; p.pos.z += p.vel.y * dt;
   if (p.onLadder && p.pos.y < lad.top - .05) { p.pos.x = clamp(p.pos.x, lad.x0 - .1, lad.x1 + .1); p.pos.z = clamp(p.pos.z, lad.z0 - .1, lad.z1 + .1); }
   if (!p.onLadder) {
-    if (jumpPressed && p.ground) { p.vy = CFG.jump; p.ground = false; if (p.crouch && p.slideT <= 0) p.crouch = false; if (p.slideT > 0) { p.slideT = 0; p.vel.multiplyScalar(1.1); } }
+    p.coy = p.ground ? .12 : (p.coy || 0) - dt; p.jbuf = jumpPressed ? .14 : (p.jbuf || 0) - dt; // pulo perdoa um instante depois da beirada e antes de tocar o chão
+    if (p.jbuf > 0 && (p.ground || p.coy > 0) && p.vy <= .1) { p.jbuf = 0; p.coy = 0; p.vy = CFG.jump; p.ground = false; if (p.crouch && p.slideT <= 0) p.crouch = false; if (p.slideT > 0) { p.slideT = 0; p.vel.multiplyScalar(1.1); } }
     p.vy -= CFG.gravity * dt;
   }
   const wasGround = p.ground;
@@ -1995,10 +2001,13 @@ function updatePlayer(p, dt) {
   else if (p.pos.y > gh + .05) p.ground = false;
   if (p.ground) for (const pd of PADS) if (Math.hypot(p.pos.x - pd.x, p.pos.z - pd.z) < 1.05 && p.pos.y < .3) { p.vy = pd.v; p.ground = false; p.vel.x += pd.dx; p.vel.y += pd.dz; pd.t = .3; sfxAt('boing', p.pos, 1, p); vib(p, 40); p.crouch = false; }
   p.eyeH += ((p.crouch ? CFG.eyeC : CFG.eye) - p.eyeH) * Math.min(1, dt * 12);
-  p.hint = !p.zip && zipNear(p) ? 'PULAR = TIROLESA' : (!p.bot && p.ground && !p.crouch && (() => { const D = vaultDir(p, p.yaw, mx, my); return D && planVault(p, D[0], D[1]); })()) ? 'PULAR = PASSAR POR CIMA' : '';
+  p.hint = !p.zip && zipNear(p) ? 'PULAR = TIROLESA' : !p.bot && horseNear(p) ? 'MONTAR NO CAVALO: V / MONTAR' : (!p.bot && p.ground && !p.crouch && (() => { const D = vaultDir(p, p.yaw, mx, my); return D && planVault(p, D[0], D[1]); })()) ? 'PULAR = PASSAR POR CIMA' : '';
   autoFire(p, dt);
   firing(p, W, dt);
-  // itens
+  doPickups(p);
+  animate(p, Math.hypot(p.vel.x, p.vel.y), dt);
+}
+function doPickups(p) { // itens
   for (const k of PICK) {
     if (!k.active || Math.hypot(k.x - p.pos.x, k.z - p.pos.z) > 1.1 || Math.abs(p.pos.y - k.y) > 1.3) continue;
     if (k.type === 'hp') { if (p.med >= 3) continue; p.med++; note(p, `KIT DE SAÚDE (${p.med}/3)`); }
@@ -2009,7 +2018,6 @@ function updatePlayer(p, dt) {
     k.active = false; k.t = ['hp', 'ammo', 'gren'].includes(k.type) ? 15 : 22; k.mesh.visible = k.ring.visible = false; sfxAt('pick', p.pos, .7, p); vib(p, 25);
     if (k.drop !== undefined) k.dead = true;
   }
-  animate(p, Math.hypot(p.vel.x, p.vel.y), dt);
 }
 function firing(p, W, dt) {
   p.cd -= dt; p.swapT -= dt; p.throwT -= dt;
@@ -2143,7 +2151,7 @@ function onData(p, c, d) {
     const fl = d[3] | 0;
     p.inp.mx = clamp(+d[1] || 0, -1, 1); p.inp.my = clamp(+d[2] || 0, -1, 1); p.inp.f = !!(fl & 1); p.inp.sp = !!(fl & 2); p.inp.ah = !!(fl & 4);
     if (p.alive && state === 'play') { p.yaw = +d[4] || 0; p.pitch = clamp(+d[5] || 0, -1.45, 1.45); }
-    const C = { j: d[6] | 0, r: d[7] | 0, s: d[8] | 0, c: d[9] | 0, a: d[10] | 0, g: d[11] | 0, h: d[12] | 0, t: d[13] | 0 };
+    const C = { j: d[6] | 0, r: d[7] | 0, s: d[8] | 0, c: d[9] | 0, a: d[10] | 0, g: d[11] | 0, h: d[12] | 0, t: d[13] | 0, m: d[14] | 0 };
     if (!p.seen) p.seen = Object.assign({}, C);
     p.ctr = C; return;
   }
@@ -2182,7 +2190,8 @@ function snapFor(p) {
     bl: r2(p.blind), tm: p.team, kit: p.nextKit >= 0 ? p.nextKit : p.kitI, hi: p.hint || '', eh: r2(p.eyeH), inv: r2(p.inv),
     sl2: p.slots.map(s => s ? [s, (p.w[s] && p.w[s].parts) || {}] : null), won: p.won ? 1 : 0, rec: 0 };
   const ev = EVQ.slice(), pev = p.pev || []; p.pev = [];
-  return { t: 'w', n: ++snapN, mp: MAPID, st: state, mode, tm: Math.ceil(matchT), cd: r2(countT), wave, zl: toSpawn + zAlive(), it: r2(interT), tk: teamK, me, a, z, pk, dr, bc, th, fi, sm, mi, fl: flareT > 0 ? [r2(flareB.position.x), r2(flareB.position.y), r2(flareB.position.z)] : 0, ev, pev };
+  const ho = HORSES.map(h => [r2(h.pos.x), r2(h.pos.y), r2(h.pos.z), +h.yaw.toFixed(2), h.rider ? h.rider.i : -1, +h.sp.toFixed(1)]);
+  return { t: 'w', n: ++snapN, mp: MAPID, ho, st: state, mode, tm: Math.ceil(matchT), cd: r2(countT), wave, zl: toSpawn + zAlive(), it: r2(interT), tk: teamK, me, a, z, pk, dr, bc, th, fi, sm, mi, fl: flareT > 0 ? [r2(flareB.position.x), r2(flareB.position.y), r2(flareB.position.z)] : 0, ev, pev };
 }
 let snapT = 0, rosterT = 0, pingT = 0;
 function hostNet(dt, now) {
@@ -2266,6 +2275,7 @@ function applyRoster() {
 const target = new Map();
 function applySnap(S) {
   if (S.mp && S.mp !== MAPID) loadMap(S.mp);
+  if (S.ho) { AG.forEach(a => a.mount = null); S.ho.forEach((r, k) => { const h = HORSES[k]; if (!h) return; h.tx = r[0]; h.ty = r[1]; h.tz = r[2]; h.tyaw = r[3]; h.sp = r[5]; h.rider = r[4] >= 0 ? AG[r[4]] || null : null; if (h.rider) h.rider.mount = h; }); }
   const prevState = state;
   state = S.st; mode = S.mode; matchT = S.tm; countT = S.cd; wave = S.wave; teamK = S.tk; interT = S.it; zLeft = S.zl;
   if (prevState !== state) onStateChange(prevState, state);
@@ -2347,9 +2357,9 @@ function runEvent(e, mine) {
 
 
 /* ================= controles locais: teclado e mouse (PC) ou toque (celular) ================= */
-const LOCAL = Object.assign({ mx: 0, my: 0, f: false, sp: false, ah: false, yaw: 0, pitch: 0, rec: 0, ctr: { j: 0, r: 0, s: 0, c: 0, a: 0, g: 0, h: 0, t: 0 },
+const LOCAL = Object.assign({ mx: 0, my: 0, f: false, sp: false, ah: false, yaw: 0, pitch: 0, rec: 0, ctr: { j: 0, r: 0, s: 0, c: 0, a: 0, g: 0, h: 0, t: 0, m: 0 },
   sens: 1, msens: 1, adsS: .7, aa: .6, inv: false, vibOn: true, adsHold: false, seq: 0 }, (() => { try { return JSON.parse(store('as-ctl')) || {}; } catch (e) { return {}; } })());
-LOCAL.ctr = { j: 0, r: 0, s: 0, c: 0, a: 0, g: 0, h: 0, t: 0 }; LOCAL.f = false; LOCAL.mx = LOCAL.my = 0;
+LOCAL.ctr = { j: 0, r: 0, s: 0, c: 0, a: 0, g: 0, h: 0, t: 0, m: 0 }; LOCAL.f = false; LOCAL.mx = LOCAL.my = 0;
 function saveCtl() { const { sens, msens, adsS, aa, inv, vibOn, adsHold } = LOCAL; store('as-ctl', JSON.stringify({ sens, msens, adsS, aa, inv, vibOn, adsHold })); }
 const TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 let looking = false;
@@ -2358,7 +2368,7 @@ function look(dx, dy) { const me = H[ME]; const z = (me && me.ads > .5 ? LOCAL.a
 
 /* --- teclado e mouse --- */
 const KEYS = {};
-const KMAP = { Space: 'j', KeyR: 'r', KeyQ: 's', Digit1: 's1', Digit2: 's2', KeyC: 'c', ControlLeft: 'c', KeyG: 'g', KeyF: 't', KeyH: 'h', Digit4: 'h', KeyE: 'a' };
+const KMAP = { KeyV: 'm', Space: 'j', KeyR: 'r', KeyQ: 's', Digit1: 's1', Digit2: 's2', KeyC: 'c', ControlLeft: 'c', KeyG: 'g', KeyF: 't', KeyH: 'h', Digit4: 'h', KeyE: 'a' };
 addEventListener('keydown', e => {
   if (e.target && /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
   if (KEYS[e.code]) return; KEYS[e.code] = true;
@@ -2403,7 +2413,7 @@ document.addEventListener('pointerlockchange', () => { if (document.pointerLockE
 const TBTN = [ // id, rótulo, x, y (fração), tamanho px, papel
   ['fire', 'ATIRAR', .885, .72, 100, 'f'], ['ads', 'MIRA', .885, .4, 60, 'a'], ['jump', 'PULAR', .74, .88, 62, 'j'],
   ['crouch', 'AGACHAR', .63, .9, 56, 'c'], ['reload', 'RECAR.', .74, .62, 52, 'r'], ['exp', 'EXPLOS.', .76, .36, 54, 'g'],
-  ['tac', 'COMPL.', .66, .52, 50, 't'], ['heal', 'CURAR', .6, .72, 50, 'h'], ['swap', 'TROCA', .955, .2, 48, 's'], ['fire2', 'ATIRAR', .1, .4, 80, 'f']
+  ['tac', 'COMPL.', .66, .52, 50, 't'], ['heal', 'CURAR', .6, .72, 50, 'h'], ['swap', 'TROCA', .955, .2, 48, 's'], ['mount', 'MONTAR', .955, .42, 50, 'm'], ['fire2', 'ATIRAR', .1, .4, 80, 'f']
 ];
 let TL = (() => { try { return JSON.parse(store('as-tlay')) || null; } catch (e) { return null; } })() || { mirror: false, op: .8, fire2: false, b: {} };
 TBTN.forEach(([id, , x, y, s]) => { if (!TL.b[id]) TL.b[id] = { x, y, s }; });
@@ -2417,7 +2427,7 @@ function buildTouch() {
 addEventListener('resize', buildTouch);
 function tbAt(x, y) {
   let best = null, bd = 1e9;
-  $('touch').querySelectorAll('.tb:not(.hid)').forEach(el => { const b = TL.b[el.dataset.id], cx = (TL.mirror ? 1 - b.x : b.x) * innerWidth, cy = b.y * innerHeight, d = Math.hypot(x - cx, y - cy); if (d < b.s * .62 && d < bd) { bd = d; best = el; } });
+  $('touch').querySelectorAll('.tb:not(.hid):not(.off)').forEach(el => { const b = TL.b[el.dataset.id], cx = (TL.mirror ? 1 - b.x : b.x) * innerWidth, cy = b.y * innerHeight, d = Math.hypot(x - cx, y - cy); if (d < b.s * .62 && d < bd) { bd = d; best = el; } });
   return best;
 }
 const ROLEOF = Object.fromEntries(TBTN.map(b => [b[0], b[5]]));
@@ -2489,7 +2499,7 @@ function localInput(dt) {
     if (me.alive) { me.yaw = LOCAL.yaw; me.pitch = LOCAL.pitch; }
     sendT -= dt; if (sendT > 0) return; sendT = relayMode ? 1 / 20 : 1 / 40;
     const fl = (LOCAL.f ? 1 : 0) | (LOCAL.sp ? 2 : 0) | (LOCAL.ah ? 4 : 0), C = LOCAL.ctr;
-    send(hostConn, [++LOCAL.seq, +LOCAL.mx.toFixed(3), +LOCAL.my.toFixed(3), fl, +LOCAL.yaw.toFixed(4), +LOCAL.pitch.toFixed(4), C.j, C.r, C.s, C.c, C.a, C.g, C.h, C.t]);
+    send(hostConn, [++LOCAL.seq, +LOCAL.mx.toFixed(3), +LOCAL.my.toFixed(3), fl, +LOCAL.yaw.toFixed(4), +LOCAL.pitch.toFixed(4), C.j, C.r, C.s, C.c, C.a, C.g, C.h, C.t, C.m]);
   }
 }
 
@@ -2531,10 +2541,85 @@ function syncLocalCam(p, t, dt) {
   vm.userData.flash.visible = p.flashT > 0 && vm.visible;
 }
 function placeBody(p, t) {
-  p.body.position.copy(p.pos);
+  p.body.position.copy(p.pos); if (p.mount && p.alive) p.body.position.y += SADDLE - .25;
   if (p.alive) p.body.rotation.y = p.yaw;
   p.mk.position.y = 2.35 * (p.char ? AS.charById(p.charId).h / 1.8 : 1) + Math.sin(t * 4) * .06;
   p.mk.visible = ROLE === 'tv' ? (mode === 'teams' || mode === 'coop' || !p.bot) : mode === 'teams' || mode === 'coop' ? !enemies(H[ME], p) : false;
+}
+
+
+/* ================= cavalos (montar: V no PC, botão MONTAR no celular) ================= */
+const HORSES = [], HCOL = [0x6b4423, 0x2a2420, 0xd8d2c4, 0x8a4b2a], HSPD = { walk: 7.5, run: 13.5 }, SADDLE = 1.05;
+function horseModel(ci) {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const C = lam({ color: HCOL[ci % HCOL.length] }), D = lam({ color: 0x1d1712 }), S = lam({ color: 0x4a2c16 }), B = lam({ color: 0xb8b2a2 });
+  const bx = (w, h, d, x, y, z, m, par = body, rx = 0) => { const b = new THREE.Mesh(BOXG, m); b.scale.set(w, h, d); b.position.set(x, y, z); b.rotation.x = rx; par.add(b); return b; };
+  bx(.62, .66, 1.7, 0, 1.28, 0, C); bx(.56, .5, .4, 0, 1.36, .78, C); // tronco e anca
+  bx(.34, .62, .36, 0, 1.78, -.88, C, body, -.62); bx(.28, .28, .62, 0, 2.02, -1.22, C, body, .35); // pescoço e cabeça
+  bx(.08, .5, .4, 0, 1.95, -.82, D, body, -.62); bx(.06, .14, .06, -.08, 2.2, -1.06, C); bx(.06, .14, .06, .08, 2.2, -1.06, C); // crina e orelhas
+  bx(.1, .62, .1, 0, 1.25, 1.02, D, body, .5); // rabo
+  bx(.66, .12, .62, 0, 1.64, -.05, S); bx(.08, .4, .05, -.34, 1.42, -.05, S); bx(.08, .4, .05, .34, 1.42, -.05, S); // sela e estribos
+  bx(.29, .08, .2, 0, 1.9, -1.5, B, body, .35); // focinho
+  mergeModel(body);
+  const legs = [[-.2, -.62], [.2, -.62], [-.2, .62], [.2, .62]].map(([x, z]) => { const L = new THREE.Group(); L.position.set(x, 1.02, z); bx(.15, 1.0, .17, 0, -.5, 0, C, L); bx(.17, .12, .19, 0, -.98, 0, D, L); g.add(L); return L; });
+  return { g, body, legs };
+}
+function findFree(x, z, r) { for (let k = 0; k < 40; k++) { const a = k * 2.4, d = k * .45, X = x + Math.cos(a) * d, Z = z + Math.sin(a) * d; if (freeSpot(X, Z, r)) return [X, Z]; } return [x, z]; }
+function buildHorses(list) {
+  HORSES.length = 0;
+  (list || []).forEach(([x, z, yaw], i) => {
+    const [X, Z] = findFree(x, z, 1.1), M = horseModel(i);
+    MAPG.add(M.g);
+    HORSES.push({ i, g: M.g, body: M.body, legs: M.legs, pos: new THREE.Vector3(X, 0, Z), vel: new THREE.Vector2(), vy: 0, yaw: yaw || 0, rider: null, home: [X, Z, yaw || 0], ph: 0, sp: 0, ground: true, tx: X, ty: 0, tz: Z, tyaw: yaw || 0, idle: 0 });
+  });
+}
+function resetHorses() { HORSES.forEach(h => { if (h.rider) { h.rider.mount = null; h.rider = null; } h.pos.set(h.home[0], 0, h.home[1]); h.yaw = h.home[2]; h.vel.set(0, 0); h.vy = 0; h.sp = 0; }); }
+function horseNear(p) { let best = null, bd = 2.6; HORSES.forEach(h => { if (h.rider) return; const d = Math.hypot(h.pos.x - p.pos.x, h.pos.z - p.pos.z); if (d < bd && Math.abs(h.pos.y - p.pos.y) < 1.2) { bd = d; best = h; } }); return best; }
+function mount(p, h) { p.mount = h; h.rider = p; p.crouch = false; p.slideT = 0; p.healT = 0; p.vault = null; p.pos.copy(h.pos); p.vel.copy(h.vel); p.vy = 0; vib(p, 30); }
+function dismount(p) {
+  const h = p.mount; if (!h) return; p.mount = null; h.rider = null;
+  const sx = Math.cos(h.yaw), sz = -Math.sin(h.yaw); // lado esquerdo do cavalo
+  const [X, Z] = findFree(h.pos.x - sx * 1.3, h.pos.z - sz * 1.3, CFG.r + .05);
+  p.pos.set(X, h.pos.y, Z); p.vel.set(0, 0); p.vy = 0; p.eyeH = CFG.eye;
+}
+// movimento do cavalo (com ou sem cavaleiro). mx, my: direção pedida pela câmera do cavaleiro
+const _hc = { pos: null, vel: null };
+function horseMove(h, dt, wx, wz, jump) {
+  const acc = h.ground ? (Math.hypot(wx, wz) > .1 ? 12 : 9) : 3, ddx = wx - h.vel.x, ddz = wz - h.vel.y, dl = Math.hypot(ddx, ddz), stp = acc * dt;
+  if (dl <= stp) h.vel.set(wx, wz); else { h.vel.x += ddx / dl * stp; h.vel.y += ddz / dl * stp; }
+  const v = Math.hypot(h.vel.x, h.vel.y);
+  if (v > .6) { const want = Math.atan2(-h.vel.x, -h.vel.y); let d = want - h.yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; h.yaw += d * Math.min(1, dt * 6); }
+  if (jump && h.ground) { h.vy = CFG.jump * 1.05; h.ground = false; }
+  h.vy -= CFG.gravity * dt;
+  h.pos.x += h.vel.x * dt; h.pos.z += h.vel.y * dt; h.pos.y += h.vy * dt;
+  _hc.pos = h.pos; _hc.vel = h.vel;
+  const wasG = h.ground, gh = collide(_hc, .72, 2.5);
+  if (h.pos.y <= gh) { h.pos.y = gh; if (h.vy < 0) h.vy = 0; h.ground = true; }
+  else if (wasG && h.vy <= 0 && h.pos.y - gh < .6) { h.pos.y = gh; h.vy = 0; h.ground = true; }
+  else if (h.pos.y > gh + .05) h.ground = false;
+  h.sp = Math.hypot(h.vel.x, h.vel.y);
+}
+function updHorses(dt) { HORSES.forEach(h => { if (!h.rider) horseMove(h, dt, 0, 0, false); }); }
+function ride(p, dt, mx, my, jumpPressed, W) {
+  const h = p.mount, s = Math.sin(p.yaw), c = Math.cos(p.yaw), run = p.inp.sp || my > .85;
+  const spd = (run ? HSPD.run : HSPD.walk) * (p.ads > .5 ? .55 : 1);
+  horseMove(h, dt, (c * mx - s * my) * spd, (-s * mx - c * my) * spd, jumpPressed);
+  p.pos.copy(h.pos); p.vel.copy(h.vel); p.vy = h.vy; p.ground = h.ground; p.onLadder = false; p.sprint = false; p.crouch = false;
+  p.eyeH += (CFG.eye + SADDLE - p.eyeH) * Math.min(1, dt * 10);
+  firing(p, W, dt); p.anim = 'agachar'; p.bob += dt * h.sp * 1.2;
+}
+// aparência: pernas, balanço e posição (todos os papéis)
+function updHorseVis(dt, t) {
+  HORSES.forEach(h => {
+    h.g.position.copy(h.pos); h.g.rotation.y = h.yaw;
+    const sp = h.sp, gal = sp > 9;
+    h.ph += dt * (sp > .3 ? 4 + sp * .9 : 0);
+    const A = Math.min(.75, sp * .09), off = gal ? [0, .35, .5, .85] : [0, .5, .5, 0];
+    h.legs.forEach((L, k) => { L.rotation.x = sp > .3 ? Math.sin((h.ph + off[k] * Math.PI * 2)) * A : L.rotation.x * .85; });
+    h.body.position.y = sp > .3 ? Math.abs(Math.sin(h.ph)) * (gal ? .12 : .05) : Math.sin(t * 1.3 + h.i) * .012;
+    h.body.rotation.x = gal ? Math.sin(h.ph) * .05 : 0;
+    if (!h.ground) { h.legs[0].rotation.x = h.legs[1].rotation.x = -.7; h.legs[2].rotation.x = h.legs[3].rotation.x = .6; }
+  });
 }
 
 /* ================= loop ================= */
@@ -2565,7 +2650,7 @@ function frame(now) { FRAMES++;
       separateAgents();
       if (mode !== 'coop') { matchT -= dt; if (matchT <= 0) { matchT = 0; endMatch(); } }
       else { updZombies(dt); updWaves(dt); AG.forEach(p => { if (p.active && !p.alive && interT > 0 && interT < 7.5) spawn(p, false); }); }
-      updThrown(dt); updMines(dt, t);
+      updThrown(dt); updMines(dt, t); updHorses(dt);
       PICK.forEach(k => { if (!k.active && !k.dead) { k.t -= dt; if (k.t <= 0) { k.active = true; k.mesh.visible = k.ring.visible = true; } } if (k.drop !== undefined && k.active) { k.drop -= dt; if (k.drop <= 0) { k.active = false; k.dead = true; k.mesh.visible = k.ring.visible = false; } } });
       const far = (x, z) => AG.every(p => !p.active || Math.hypot(p.pos.x - x, p.pos.z - z) > 1.6);
       BARRELS.forEach(b => { if (!b.alive) { b.t -= dt; if (b.t <= 0 && far(b.x, b.z)) { b.alive = true; b.m.visible = true; b.o.off = false; b.hp = 30; } } });
@@ -2595,6 +2680,8 @@ function frame(now) { FRAMES++;
     if (hostConn && performance.now() - lastSnapT > 4000 && state !== 'menu') showWarn('Sem resposta do anfitrião…'); else if ($('warn').textContent.startsWith('Sem resposta')) showWarn('');
   }
   // visual comum
+  if (ROLE === 'client') HORSES.forEach(h => { if (h.rider === H[ME] && PRED.on) return; const k = Math.min(1, dt * 12); h.pos.x += (h.tx - h.pos.x) * k; h.pos.y += (h.ty - h.pos.y) * k; h.pos.z += (h.tz - h.pos.z) * k; let d = h.tyaw - h.yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; h.yaw += d * k; });
+  updHorseVis(dt, t);
   updDebris(dt);
   const pv = ROLE !== 'tv' && me && me.active && LOWGFX ? me.pos : null;
   PICK.forEach(k => { if (!k.active) return; if (pv) { const v = Math.abs(k.x - pv.x) + Math.abs(k.z - pv.z) < 45; k.mesh.visible = v; if (!v) return; } k.mesh.rotation.y = t * 1.6; k.mesh.position.y = k.y + .7 + Math.sin(t * 2 + k.x) * .1; });
@@ -2623,6 +2710,7 @@ function frame(now) { FRAMES++;
     drawScore(); boardT -= dt; if (boardT <= 0) { boardT = .5; drawBoard(); }
     $('vp0').classList.remove('hide'); $('score').classList.toggle('hide', !inMatch);
   } else { $('vp0').classList.add('hide'); $('score').classList.add('hide'); }
+  if (TOUCH && me) { const mb = $('touch').querySelector('[data-id=mount]'); if (mb) mb.classList.toggle('off', !editing && !(me.mount || (me.alive && horseNear(me)))); }
   $('touch').classList.toggle('on', editing || (inMatch && TOUCH && !$('pause').classList.contains('on')));
   renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.setScissor(0, 0, innerWidth, innerHeight);
   renderer.render(scene, cam);
@@ -2890,7 +2978,7 @@ function tvData(p, c, d) {
     const q = d[0] | 0; if (q && q <= p.lastQ) return; p.lastQ = q;
     const fl = d[3] | 0;
     p.inp.mx = clamp(+d[1] || 0, -1, 1); p.inp.my = clamp(+d[2] || 0, -1, 1); p.inp.f = !!(fl & 1); p.inp.sp = !!(fl & 2); p.inp.ah = !!(fl & 4);
-    const C = { j: d[6] | 0, r: d[7] | 0, s: d[8] | 0, c: d[9] | 0, a: d[10] | 0, g: d[11] | 0, h: d[12] | 0, t: d[13] | 0 };
+    const C = { j: d[6] | 0, r: d[7] | 0, s: d[8] | 0, c: d[9] | 0, a: d[10] | 0, g: d[11] | 0, h: d[12] | 0, t: d[13] | 0, m: d[14] | 0 };
     if (!p.seen) p.seen = Object.assign({}, C);
     p.ctr = C; return;
   }
@@ -3151,6 +3239,18 @@ function predictMe(dt) {
   const me = H[ME], T = target.get(me);
   if (!me || !T || !me.alive || state !== 'play' || me.zip || me.onLadder) { PRED.on = false; if (T) me.pos.lerp(tmpV.set(T.x, T.y, T.z), Math.min(1, dt * 18)); PRED.jumpSeen = LOCAL.ctr.j; return; }
   if (!PRED.on) { PRED.on = true; PRED.vel.copy(me.vel); PRED.vy = 0; PRED.ground = true; PRED.jumpSeen = LOCAL.ctr.j; }
+  if (me.mount) { // a cavalo: prevê o cavalo e corrige devagar para o anfitrião
+    const h = me.mount; let mx = LOCAL.mx, my = LOCAL.my; const ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml; }
+    const spd = (LOCAL.sp || my > .85 ? HSPD.run : HSPD.walk) * (me.ads > .5 ? .55 : 1), s = Math.sin(LOCAL.yaw), c = Math.cos(LOCAL.yaw);
+    let jmp = false; if (LOCAL.ctr.j !== PRED.jumpSeen) { PRED.jumpSeen = LOCAL.ctr.j; jmp = true; }
+    if (!PRED.horse || PRED.horse !== h) { PRED.horse = h; h.pos.set(T.x, T.y, T.z); }
+    horseMove(h, dt, (c * mx - s * my) * spd, (-s * mx - c * my) * spd, jmp);
+    const err = Math.hypot(T.x - h.pos.x, T.z - h.pos.z);
+    if (err > 4) h.pos.set(T.x, T.y, T.z); else { const k = Math.min(1, dt * (err > 1.5 ? 4 : 1.5)); h.pos.x += (T.x - h.pos.x) * k; h.pos.z += (T.z - h.pos.z) * k; if (!h.ground) h.pos.y += (T.y - h.pos.y) * Math.min(1, dt * 4); }
+    me.pos.copy(h.pos); me.vel.copy(h.vel); me.ground = h.ground; PRED.vel.copy(h.vel);
+    return;
+  }
+  PRED.horse = null;
   const W = me.st[me.cur] || WEAP.rifle;
   let mx = LOCAL.mx, my = LOCAL.my; const ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml; }
   const sprint = LOCAL.sp && my > .4 && me.ads < .3 && !LOCAL.f && me.healT <= 0;
@@ -3162,7 +3262,9 @@ function predictMe(dt) {
     if (stepVault(me, PRED.vault, dt)) { me.ground = false; PRED.vel.set(0, 0); PRED.vy = 0; return; }
     const V = PRED.vault; PRED.vault = null; PRED.ground = true; PRED.vy = 0; PRED.vel.set(V.dx * CFG.speed * .8, V.dz * CFG.speed * .8); PRED.after = .35;
   }
-  if (LOCAL.ctr.j !== PRED.jumpSeen) { PRED.jumpSeen = LOCAL.ctr.j; if (PRED.ground && !me.crouch) { const D = vaultDir(me, LOCAL.yaw, mx, my), V = D && planVault(me, D[0], D[1]); if (V) { PRED.vault = V; stepVault(me, V, dt); return; } } if (PRED.ground) { PRED.vy = CFG.jump; PRED.ground = false; } }
+  if (LOCAL.ctr.j !== PRED.jumpSeen) { PRED.jumpSeen = LOCAL.ctr.j; if (PRED.ground && !me.crouch) { const D = vaultDir(me, LOCAL.yaw, mx, my), V = D && planVault(me, D[0], D[1]); if (V) { PRED.vault = V; stepVault(me, V, dt); return; } } PRED.jbuf = .14; }
+  PRED.coy = PRED.ground ? .12 : (PRED.coy || 0) - dt; PRED.jbuf = (PRED.jbuf || 0) - dt;
+  if (PRED.jbuf > 0 && (PRED.ground || PRED.coy > 0) && PRED.vy <= .1) { PRED.jbuf = 0; PRED.coy = 0; PRED.vy = CFG.jump; PRED.ground = false; }
   PRED.after = Math.max(0, (PRED.after || 0) - dt);
   PRED.vy -= CFG.gravity * dt;
   const P = { pos: me.pos, vel: PRED.vel };
@@ -3298,6 +3400,7 @@ const MAPS = {
     env: { bg: 0xa9b8b0, near: 38, far: 110, hemi: [0xe8efe4, 0x4b4334, .85], sun: [0xfff1d6, .75, 18, 30, 10] },
     ground: 'ground', build: buildCampo,
     spawns: [[-36, -40], [36, 40], [-39, 38], [39, -32], [-6, -40], [6, 40], [-40, 0], [40, 10], [-20, -20], [22, -21], [-14, 18], [20, 18], [-38, -12], [10, -8]],
+    horses: [[-6, -12, 0], [10, 16, 1.6], [-30, 0, 3], [26, -10, -1.5]],
     coop: [[-2, -9], [2, -9], [-4, -7], [4, -7], [-2, 9], [2, 9], [-9, 2], [9, -2], [-6, 6], [6, -6], [0, -12], [0, 12]],
     picks() {
       [[-9, .5], [9, -.5], [-30, 30], [30, -30], [-36, 0], [36, 24], [0, 34]].forEach(([x, z]) => addPick('hp', x, z));
@@ -3313,6 +3416,7 @@ const MAPS = {
     env: { bg: 0xd0a888, near: 36, far: 115, hemi: [0xd8c4d8, 0x4a3a2c, .8], sun: [0xffb070, .85, -34, 9, 18] },
     ground: 'concrete', miniC: '#3b3d3a', build: buildPorto,
     spawns: [[-42, -42], [42, -42], [-30, -18], [30, -18], [-20, -6], [18, -6], [2, 9], [-40, 3], [39, 5], [-24, 20], [26, 42], [-42, 42], [0, -28], [-8, -36]],
+    horses: [[-6, 10, 0], [8, -7, 1.6], [-30, 12, 3]],
     coop: [[-3, 12], [3, 12]],
     picks() {
       [[-20, -30], [20, -30], [-40, -4], [38, 8], [-6, 24], [24, 42]].forEach(([x, z]) => addPick('hp', x, z));
@@ -3328,6 +3432,7 @@ const MAPS = {
     env: { bg: 0x0d121c, near: 18, far: 80, hemi: [0x5a6c9a, 0x1c1c24, .55], sun: [0xa8bcff, .3, 12, 22, -14] },
     ground: 'concrete', miniC: '#2e302e', build: buildGalpao,
     spawns: [[-30, -31], [30, 30], [-28, 31], [30, -17], [-27, -12], [27, 4], [-12, -2], [12, 2], [0, -25], [0, 17], [-10, 31], [16, 26], [-31, 6], [8, -30]],
+    horses: [[-26, -2, 0], [26, 10, 1.6], [0, -24, 3]],
     coop: [[-4, 1], [4, 1]],
     picks() {
       [[-12, -2], [12, -1], [-26, -20], [26, 16], [0, 31], [-32, 22]].forEach(([x, z]) => addPick('hp', x, z));
@@ -3342,7 +3447,7 @@ const MAPS = {
     name: 'SELVA', desc: 'Base avançada na mata, igarapé com pontes e palafitas', half: 40,
     env: { bg: 0x93a294, near: 22, far: 85, hemi: [0xc4d6c0, 0x3a3820, .9], sun: [0xfff2d6, .65, 10, 36, 12] },
     ground: 'mud', miniC: '#26301e', build: buildSelva,
-    spawns: SELVA_SP, coop: [[1, -2], [3.4, -2]],
+    spawns: SELVA_SP, coop: [[1, -2], [3.4, -2]], horses: [[-4, -20, 0], [20, -4, 1.6], [-20, 16, 3]],
     picks() {
       [[-26, -12], [26, -4], [30, -30], [-30, -36], [20, 34], [-36, 18]].forEach(([x, z]) => addPick('hp', x, z));
       [[8, -8], [-20, 10], [20, 20], [-12, -30], [36, 22], [-2, -14]].forEach(([x, z]) => addPick('ammo', x, z));
@@ -3362,7 +3467,8 @@ function clearMap() {
   const geos = new Set(); MAPG.traverse(o => { if (o.geometry && o.geometry !== BOXG && !Object.values(PGEO).includes(o.geometry)) geos.add(o.geometry); });
   geos.forEach(g => g.dispose());
   MAPG.clear();
-  [OBS, STATIC, STATICRAY, LADDERS, RAMPS, PADS, ZIPS, CRATES, BARRELS, PICK, DROPS, CLDROPS, LAMPS, ROADS, WATERS, SPAWNS, COOP_SPAWN].forEach(a => { a.length = 0; });
+  AG.forEach(a => { a.mount = null; a.vault = null; });
+  [HORSES, OBS, STATIC, STATICRAY, LADDERS, RAMPS, PADS, ZIPS, CRATES, BARRELS, PICK, DROPS, CLDROPS, LAMPS, ROADS, WATERS, SPAWNS, COOP_SPAWN].forEach(a => { a.length = 0; });
 }
 function loadMap(id) {
   const first = !MAPID;
@@ -3377,6 +3483,7 @@ function loadMap(id) {
   D.coop.forEach(s => COOP_SPAWN.push(s));
   for (const [cx, cz] of D.coop.slice()) for (const [dx, dz] of [[-2, 0], [2, 0], [0, 2], [0, -2], [-2, 2], [2, -2], [2, 2], [-2, -2]]) if (COOP_SPAWN.length < 12 && freeSpot(cx + dx, cz + dz, .5)) COOP_SPAWN.push([cx + dx, cz + dz]);
   D.picks(); BASEPICK = PICK.length;
+  buildHorses(D.horses);
   drawMiniBase(D);
   if (ROLE !== 'client' && state === 'lobby') AG.forEach(a => { if (a.active && a.alive) spawn(a, true); });
   if (typeof tvLayout === 'function' && ROLE === 'tv') { tvLayout.key = ''; }
@@ -3389,7 +3496,7 @@ function warmShaders() {
   hid.forEach(o => o.visible = false);
 }
 loadMap(SET.map); setTimeout(warmShaders, 300);
-window.__AS = { planVault, vaultDir, renderer, RAYOBJ, MAPG, MAPS, loadMap, get map() { return MAPID; }, OBS, PICK, balanceSim, AG, H, ZOMB, get state() { return state; }, get countT() { return countT; }, get frames() { return FRAMES; }, get ROLE() { return ROLE; }, get ME() { return ME; }, SET, setMode: m => setMode(m), matchStart: () => matchStart(), hostStart, LOCAL };
+window.__AS = { HORSES, planVault, renderer, RAYOBJ, MAPG, MAPS, loadMap, get map() { return MAPID; }, OBS, PICK, balanceSim, AG, H, ZOMB, get state() { return state; }, get countT() { return countT; }, get frames() { return FRAMES; }, get ROLE() { return ROLE; }, get ME() { return ME; }, SET, setMode: m => setMode(m), matchStart: () => matchStart(), hostStart, LOCAL };
 renderer.setScissorTest(true);
 if (TVM) tvStart();
 requestAnimationFrame(frame);

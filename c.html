@@ -184,12 +184,12 @@ const cfg = Object.assign({}, DEF_CFG, store('as-cfg') || {});
 const BTN = [ // id, rótulo, x, y (fração da tela), tamanho px
   ['fire', 'ATIRAR', .885, .72, 112], ['ads', 'MIRA', .885, .38, 64], ['jump', 'PULAR', .735, .88, 66],
   ['crouch', 'AGACHAR', .625, .9, 60], ['reload', 'RECAR.', .735, .6, 56], ['gren', 'EXPLOS.', .755, .33, 58],
-  ['tac', 'COMPL.', .64, .5, 52], ['heal', 'CURAR', .58, .72, 52], ['swap', 'TROCA', .955, .16, 50], ['fire2', 'ATIRAR', .1, .4, 84]
+  ['tac', 'COMPL.', .64, .5, 52], ['heal', 'CURAR', .58, .72, 52], ['swap', 'TROCA', .955, .16, 50], ['mount', 'MONTAR', .955, .4, 50], ['fire2', 'ATIRAR', .1, .4, 84]
 ];
 function defLayout() { const b = {}; BTN.forEach(([id, , x, y, s]) => b[id] = { x, y, s }); return { mirror: false, op: .85, fire2: false, b }; }
 let L = store('as-hud') || defLayout();
 BTN.forEach(([id, , x, y, s]) => { if (!L.b[id]) L.b[id] = { x, y, s }; });
-const ROLE = { fire: 'f', fire2: 'f', ads: 'a', jump: 'j', crouch: 'c', reload: 'r', gren: 'g', swap: 's', tac: 't', heal: 'h' };
+const ROLE = { fire: 'f', fire2: 'f', ads: 'a', jump: 'j', crouch: 'c', reload: 'r', gren: 'g', swap: 's', tac: 't', heal: 'h', mount: 'm' };
 
 function buildButtons(host, editing) {
   host.innerHTML = BTN.filter(([id]) => id !== 'fire2' || L.fire2).map(([id, lab]) => `<div class="btn" data-id="${id}">${lab}</div>`).join('');
@@ -215,7 +215,7 @@ applyLayout();
 function inMoveZone(x) { return L.mirror ? x > innerWidth * .56 : x < innerWidth * .44; }
 
 /* ---------- entrada por toque (multitoque real) ---------- */
-const inp = { mx: 0, my: 0, sp: false, f: false, a: 0, ah: false, dx: 0, dy: 0, j: 0, r: 0, s: 0, c: 0, g: 0, t: 0, h: 0 };
+const inp = { mx: 0, my: 0, sp: false, f: false, a: 0, ah: false, dx: 0, dy: 0, j: 0, r: 0, s: 0, c: 0, g: 0, t: 0, h: 0, m: 0 };
 const touches = new Map();
 const stick = $('stick'), knob = $('knob'), R = 60;
 let editing = false, adsOn = false;
@@ -520,12 +520,12 @@ function loop(now) {
   const quiet = now - lastHost;
   $('weak').classList.toggle('on', quiet > 2500);
   if (quiet > 5500) { lost('Sem resposta da TV. Reconectando…'); return; }
-  const key = `${inp.mx.toFixed(2)},${inp.my.toFixed(2)},${inp.sp},${inp.f},${inp.a},${inp.ah},${inp.j},${inp.r},${inp.s},${inp.c},${inp.g},${inp.t},${inp.h}`;
+  const key = `${inp.mx.toFixed(2)},${inp.my.toFixed(2)},${inp.sp},${inp.f},${inp.a},${inp.ah},${inp.j},${inp.r},${inp.s},${inp.c},${inp.g},${inp.t},${inp.h},${inp.m}`;
   const moved = inp.dx !== 0 || inp.dy !== 0;
   if (!moved && key === prevKey && now - lastSend < 150) return;
   if (now - lastSend < 12) return;
   const fl = (inp.f ? 1 : 0) | (inp.sp ? 2 : 0) | (inp.ah ? 4 : 0);
-  sendMsg([++seq, +inp.mx.toFixed(3), +inp.my.toFixed(3), fl, +inp.dx.toFixed(5), +inp.dy.toFixed(5), inp.j, inp.r, inp.s, inp.c, inp.a, inp.g, inp.h, inp.t]);
+  sendMsg([++seq, +inp.mx.toFixed(3), +inp.my.toFixed(3), fl, +inp.dx.toFixed(5), +inp.dy.toFixed(5), inp.j, inp.r, inp.s, inp.c, inp.a, inp.g, inp.h, inp.t, inp.m | 0]);
   inp.dx = inp.dy = 0; prevKey = key; lastSend = now;
 }
 requestAnimationFrame(loop);
