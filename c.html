@@ -461,7 +461,7 @@ $('chs').onclick = e => { const b = e.target.closest('button'); if (!b) return; 
 $('kts').onclick = e => { const b = e.target.closest('button'); if (!b) return; PROF.kit = +b.dataset.k; AS.saveProfile(PROF); buildPick(); sendProf(); sendMsg({ t: 'kit', i: PROF.kit }); vib(10); };
 $('dkts').onclick = e => { const b = e.target.closest('button'); if (!b) return; sendMsg({ t: 'kit', i: +b.dataset.k }); $('dkts').querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b)); vib(10); };
 $('teamB').onclick = () => { sendMsg({ t: 'team', v: st && st.team ? 0 : 1 }); vib(10); };
-const SETS = [['time', 'Tempo', [180, 300, 360, 480, 600, 900], v => v / 60 + ' min'], ['kills', 'Abates', [10, 20, 30, 50], v => v], ['bots', 'Bots', [0, 1, 2, 3, 4, 5], v => v || 'nenhum'], ['diff', 'Bots', ['facil', 'medio', 'dificil'], v => ({ facil: 'FÁCIL', medio: 'MÉDIO', dificil: 'DIFÍCIL' })[v]]];
+const SETS = [['map', 'Mapa', ['campo', 'porto', 'galpao', 'selva'], v => ({ campo: 'CAMPO DE TREINO', porto: 'PORTO', galpao: 'GALPÃO (noite)', selva: 'SELVA' })[v] || v], ['time', 'Tempo', [180, 300, 360, 480, 600, 900], v => v / 60 + ' min'], ['kills', 'Abates', [10, 20, 30, 50], v => v], ['bots', 'Bots', [0, 1, 2, 3, 4, 5], v => v || 'nenhum'], ['diff', 'Bots', ['facil', 'medio', 'dificil'], v => ({ facil: 'FÁCIL', medio: 'MÉDIO', dificil: 'DIFÍCIL' })[v]]];
 $('sets').onclick = e => { const b = e.target.closest('button'); if (!b || !st || !st.set) return; const [k, , ops] = SETS.find(x => x[0] === b.dataset.k); const i = ops.indexOf(st.set[k]); sendMsg({ t: 'set', k, v: ops[(i + +b.dataset.d + ops.length) % ops.length] }); vib(10); };
 buildPick();
 const MODE_N = AS.MODES;
