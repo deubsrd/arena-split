@@ -730,6 +730,30 @@ function gunModel(kind, col = 0x1e1f1c, parts = {}) {
     if (parts.grip === 'vert') add(.035, .12, .04, 0, -.1, -.4, m2); else if (parts.grip === 'angle') add(.04, .06, .1, 0, -.07, -.4, m2);
   }
   const muzzle = new THREE.Object3D(); muzzle.position.set(0, .01, mz); g.add(muzzle); g.userData.muzzle = muzzle;
+  return mergeModel(g);
+}
+// junta as peças de cor lisa de um modelo numa malha só (menos chamadas de desenho = menos travadas)
+const VCMAT = lam({ vertexColors: true }), _mi = new THREE.Matrix4(), _mr = new THREE.Matrix4(), _n3 = new THREE.Matrix3(), _v3 = new THREE.Vector3();
+function mergeModel(g) {
+  g.updateMatrixWorld(true); _mi.copy(g.matrixWorld).invert();
+  const list = []; g.traverse(o => { if (o.isMesh && o.material && o.material.isMeshLambertMaterial && !o.material.map && !o.material.vertexColors && o !== g.userData.led) list.push(o); });
+  if (list.length < 2) return g;
+  let vc = 0, ic = 0; list.forEach(m => { const G = m.geometry; vc += G.attributes.position.count; ic += G.index ? G.index.count : G.attributes.position.count; });
+  const pos = new Float32Array(vc * 3), nor = new Float32Array(vc * 3), col = new Float32Array(vc * 3), idx = new Uint16Array(ic);
+  let vo = 0, io = 0;
+  list.forEach(m => {
+    const G = m.geometry, P = G.attributes.position, N = G.attributes.normal, c = m.material.color, e = m.material.emissive;
+    _mr.multiplyMatrices(_mi, m.matrixWorld); _n3.getNormalMatrix(_mr);
+    for (let i = 0; i < P.count; i++) {
+      _v3.fromBufferAttribute(P, i).applyMatrix4(_mr); pos.set([_v3.x, _v3.y, _v3.z], (vo + i) * 3);
+      _v3.fromBufferAttribute(N, i).applyMatrix3(_n3).normalize(); nor.set([_v3.x, _v3.y, _v3.z], (vo + i) * 3);
+      col.set([Math.min(1, c.r + e.r), Math.min(1, c.g + e.g), Math.min(1, c.b + e.b)], (vo + i) * 3);
+    }
+    if (G.index) for (let i = 0; i < G.index.count; i++) idx[io++] = G.index.getX(i) + vo; else for (let i = 0; i < P.count; i++) idx[io++] = vo + i;
+    vo += P.count; m.parent.remove(m);
+  });
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
+  geo.computeBoundingSphere(); g.add(new THREE.Mesh(geo, VCMAT));
   return g;
 }
 const flashMat = new THREE.MeshBasicMaterial({ color: 0xffd36b, transparent: true, opacity: .95, depthWrite: false });
@@ -756,8 +780,8 @@ function pickMesh(type) {
   const m = gunModel(type, 0x2a2a2a); m.scale.setScalar(1.5); return m;
 }
 function addPick(type, x, z, y = 0) {
-  const mesh = pickMesh(type); mesh.position.set(x, y + .7, z); MAPG.add(mesh);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(.5, .62, 24), new THREE.MeshBasicMaterial({ color: PCOL[type], transparent: true, opacity: .7, side: THREE.DoubleSide }));
+  const mesh = pickMesh(type); if (mesh.isGroup) mergeModel(mesh); mesh.position.set(x, y + .7, z); MAPG.add(mesh);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(.5, .62, 24), new THREE.MeshBasicMaterial({ color: PCOL[type], transparent: true, opacity: .7 }));
   ring.rotation.x = -Math.PI / 2; ring.position.set(x, y + .03, z); MAPG.add(ring);
   PICK.push({ type, x, z, y, mesh, ring, active: true, t: 0 });
 }
@@ -766,7 +790,8 @@ function addPick(type, x, z, y = 0) {
 /* ================= colisão ================= */
 function collide(e, r, h) {
   let gh = 0;
-  for (const o of OBS) {
+  for (let oi = 0, on = OBS.length; oi < on; oi++) {
+    const o = OBS[oi];
     if (o.off) continue;
     const cx = clamp(e.pos.x, o.x0, o.x1), cz = clamp(e.pos.z, o.z0, o.z1);
     const dx = e.pos.x - cx, dz = e.pos.z - cz, d2 = dx * dx + dz * dz;
@@ -776,28 +801,32 @@ function collide(e, r, h) {
     if (e.pos.y + h <= o.b || e.pos.y >= o.t) continue;
     if (d2 > 1e-8) { const d = Math.sqrt(d2), push = r - d; e.pos.x += dx / d * push; e.pos.z += dz / d * push; if (e.vel) { const vn = (e.vel.x * dx + e.vel.y * dz) / d; if (vn < 0) { e.vel.x -= vn * dx / d; e.vel.y -= vn * dz / d; } } }
     else {
-      const op = [[e.pos.x - o.x0 + r, -1, 0], [o.x1 - e.pos.x + r, 1, 0], [e.pos.z - o.z0 + r, 0, -1], [o.z1 - e.pos.z + r, 0, 1]].sort((a, b) => a[0] - b[0])[0];
-      e.pos.x += op[1] * op[0]; e.pos.z += op[2] * op[0];
+      pushOut(e, o.x0 - r, o.x1 + r, o.z0 - r, o.z1 + r);
     }
   }
-  for (const R of RAMPS) {
+  for (let ri = 0; ri < RAMPS.length; ri++) {
+    const R = RAMPS[ri];
     const inside = e.pos.x > R.x0 - r * .5 && e.pos.x < R.x1 + r * .5 && e.pos.z > R.z0 - r * .5 && e.pos.z < R.z1 + r * .5;
     if (!inside) continue;
     const hr = rampH(R, e.pos.x, e.pos.z);
     if (e.pos.y >= hr - .55) gh = Math.max(gh, hr);
     else if (e.pos.y + h > 0) { // por baixo/lateral da rampa: empurra para fora pelo lado mais perto
-      const op = [[e.pos.x - (R.x0 - r * .5), -1, 0], [(R.x1 + r * .5) - e.pos.x, 1, 0], [e.pos.z - (R.z0 - r * .5), 0, -1], [(R.z1 + r * .5) - e.pos.z, 0, 1]].sort((a, b) => a[0] - b[0])[0];
-      e.pos.x += op[1] * op[0]; e.pos.z += op[2] * op[0];
+      pushOut(e, R.x0 - r * .5, R.x1 + r * .5, R.z0 - r * .5, R.z1 + r * .5);
     }
   }
   const L = CFG.half - r;
   e.pos.x = clamp(e.pos.x, -L, L); e.pos.z = clamp(e.pos.z, -L, L);
   return gh;
 }
+// empurra para fora da caixa pelo lado mais perto
+function pushOut(e, x0, x1, z0, z1) {
+  const a = e.pos.x - x0, b = x1 - e.pos.x, c = e.pos.z - z0, d = z1 - e.pos.z, m = Math.min(a, b, c, d);
+  if (m === a) e.pos.x -= a; else if (m === b) e.pos.x += b; else if (m === c) e.pos.z -= c; else e.pos.z += d;
+}
 // altura do chão sob um ponto (para granadas e destroços)
 function groundAt(x, y, z) {
   let gh = 0;
-  for (const o of OBS) if (!o.off && x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1 && o.t <= y + .25) gh = Math.max(gh, o.t);
+  for (let i = 0; i < OBS.length; i++) { const o = OBS[i]; if (!o.off && x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1 && o.t <= y + .25) gh = Math.max(gh, o.t); }
   for (const R of RAMPS) if (x > R.x0 && x < R.x1 && z > R.z0 && z < R.z1) { const h = rampH(R, x, z); if (h <= y + .4) gh = Math.max(gh, h); }
   return gh;
 }
@@ -1079,7 +1108,7 @@ function updThrown(dt) {
 }
 /* --- fogo (molotov) --- */
 const FIRES = [];
-const fireMat = new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: .55, depthWrite: false, side: THREE.DoubleSide });
+const fireMat = new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: .55, depthWrite: false });
 const flameMat = new THREE.MeshBasicMaterial({ color: 0xffc040, transparent: true, opacity: .8, depthWrite: false });
 for (let i = 0; i < 4; i++) {
   const g = new THREE.Group(); const d = new THREE.Mesh(new THREE.CircleGeometry(3.2, 18), fireMat); d.rotation.x = -Math.PI / 2; d.position.y = .05; g.add(d);
@@ -1553,10 +1582,20 @@ function firstHit(p, origin, dir, range) {
   return null;
 }
 // linha de visão bloqueada por cenário (para bots e granada de luz)
-function losBlocked(a, b) {
-  tmpV.subVectors(b, a); const d = tmpV.length(); if (d < .01) return false;
-  ray.set(a, tmpV.normalize()); ray.far = d - .2;
-  return ray.intersectObjects(STATICRAY, false).length > 0;
+function losBlocked(a, b) { // teste contra as caixas de colisão (rápido e sem lixo de memória)
+  const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz); if (d < .01) return false;
+  const tEnd = (d - .2) / d, ix = 1 / (dx || 1e-9), iy = 1 / (dy || 1e-9), iz = 1 / (dz || 1e-9);
+  const minX = Math.min(a.x, b.x), maxX = Math.max(a.x, b.x), minZ = Math.min(a.z, b.z), maxZ = Math.max(a.z, b.z);
+  for (let i = 0, n = OBS.length; i < n; i++) {
+    const o = OBS[i]; if (o.off || o.x1 < minX || o.x0 > maxX || o.z1 < minZ || o.z0 > maxZ) continue;
+    let t0 = (o.x0 - a.x) * ix, t1 = (o.x1 - a.x) * ix; if (t0 > t1) { const q = t0; t0 = t1; t1 = q; }
+    let u0 = (o.b - a.y) * iy, u1 = (o.t - a.y) * iy; if (u0 > u1) { const q = u0; u0 = u1; u1 = q; }
+    if (u0 > t0) t0 = u0; if (u1 < t1) t1 = u1; if (t0 > t1) continue;
+    let w0 = (o.z0 - a.z) * iz, w1 = (o.z1 - a.z) * iz; if (w0 > w1) { const q = w0; w0 = w1; w1 = q; }
+    if (w0 > t0) t0 = w0; if (w1 < t1) t1 = w1;
+    if (t0 <= t1 && t1 > 0 && t0 < tEnd) return true;
+  }
+  return false;
 }
 function fire(p) {
   const W = p.st[p.cur], st = p.w[p.cur];
@@ -2443,7 +2482,7 @@ function placeBody(p, t) {
 }
 
 /* ================= loop ================= */
-let last = performance.now(), fpsAcc = 0, fpsN = 0, fpsT = 0, pixelRatio = Math.min(devicePixelRatio || 1, TOUCH ? 1 : 1.5), prMax = pixelRatio, miniT = 0, boardT = 0;
+let last = performance.now(), fpsAcc = 0, fpsN = 0, fpsT = 0, pixelRatio = Math.min(devicePixelRatio || 1, TOUCH ? 1 : 1.5), prMax = pixelRatio, lowN = 0, miniT = 0, boardT = 0;
 function resize() {
   renderer.setPixelRatio(pixelRatio); renderer.setSize(innerWidth, innerHeight);
   const asp = innerWidth / innerHeight;
@@ -2456,7 +2495,7 @@ function frame(now) { FRAMES++;
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now; const t = now / 1000;
   fpsAcc += dt; fpsN++; fpsT += dt;
-  if (fpsT > 2) { const fps = fpsN / fpsAcc; if (fps < (TOUCH ? 48 : 40) && pixelRatio > .5) { pixelRatio = Math.max(.5, pixelRatio - .1); resize(); } else if (fps > 58 && pixelRatio < prMax) { pixelRatio = Math.min(prMax, pixelRatio + .05); resize(); } fpsAcc = fpsN = fpsT = 0; }
+  if (fpsT > 3) { const fps = fpsN / fpsAcc; if (fps < (TOUCH ? 45 : 38) && pixelRatio > .6 && state === 'play') { if (++lowN >= 2) { lowN = 0; pixelRatio = Math.max(.6, pixelRatio - .1); resize(); } } else lowN = 0; fpsAcc = fpsN = fpsT = 0; }
   localInput(dt);
   const me = H[ME];
   if (ROLE === 'host' || ROLE === 'tv') {
