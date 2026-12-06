@@ -1652,7 +1652,7 @@ function hostStart() {
   ROLE = 'host'; ME = 0;
   const me = H[0]; me.connected = true; me.remote = true; me.prof = AS.loadProfile(); me.name = me.prof.nome; me.kitI = me.prof.kit; setChar(me, me.prof.char);
   room = room || randCode();
-  if (typeof Peer === 'undefined') { showWarn('Sem internet: a sala funciona só neste aparelho (com bots).'); showRoom(); return; }
+  if (typeof Peer === 'undefined') { showRoom(); hostRelay(); return; }
   hostPeer();
 }
 // abre (ou reabre) a sala sempre com o MESMO código, para o link continuar valendo
@@ -1661,7 +1661,8 @@ function hostPeer() {
   if (!loadTurn.done) { loadTurn().then(() => { loadTurn.done = 1; hostPeer(); }); return; }
   if (peer && !peer.destroyed) try { peer.destroy(); } catch (_) { }
   const pr = peer = new Peer(OPREFIX + room, { debug: 1, config: ICE, pingInterval: 4000 });
-  pr.on('open', () => { if (pr !== peer) return; idTries = 0; roomOpened = true; showWarn(''); showRoom(); });
+  pr.on('open', () => { if (pr !== peer) return; idTries = 0; roomOpened = true; showWarn(''); showRoom(); hostRelay(); });
+  setTimeout(() => { if (!roomOpened && ROLE === 'host') { roomOpened = true; showRoom(); hostRelay(); } }, 6000);
   pr.on('error', e => {
     if (pr !== peer) return;
     if (e.type === 'unavailable-id') {
@@ -1689,8 +1690,9 @@ document.addEventListener('visibilitychange', () => {
   if (ROLE === 'host') hostWake();
   else if (ROLE === 'client' && !hostConn) { joinFails = 0; clientJoin(room); }
 });
-function hostConnHandlers(pr) {
-  pr.on('connection', c => {
+function hostConnHandlers(pr) { pr.on('connection', onIncoming); }
+function onIncoming(c) {
+  {
     c.on('open', () => {
       const md = c.metadata || {};
       // volta para a mesma vaga se for a mesma pessoa
@@ -1706,7 +1708,7 @@ function hostConnHandlers(pr) {
       c.on('close', () => { if (p.conn === c) { p.connected = false; p.conn = null; feed(`${agLabel(p)} saiu`); onConnChange(p, false); sendRoster(); } });
       c.on('error', () => { });
     });
-  });
+  }
 }
 function onData(p, c, d) {
   if (p.conn !== c || !d) return;
@@ -1765,7 +1767,7 @@ function hostNet(dt, now) {
   // queda: 6 s sem nada
   H.forEach(p => { if (p.remote && p.conn && now - p.last > 6000) { p.connected = false; try { p.conn.close(); } catch (_) { } p.conn = null; onConnChange(p, false); sendRoster(); } });
   if (snapT > 0) return;
-  snapT = state === 'play' || state === 'countdown' ? 1 / 15 : .25;
+  snapT = state === 'play' || state === 'countdown' ? (relayConns.size ? 1 / 12 : 1 / 15) : .25;
   H.forEach(p => { if (p.remote && p.conn && p.conn.open && p.i !== ME) send(p, snapFor(p)); });
   EVQ.length = 0;
 }
@@ -1778,7 +1780,7 @@ function clientJoin(code) {
   ROLE = 'client'; room = code.toUpperCase();
   if (!loadTurn.done) { loadTurn().then(() => { loadTurn.done = 1; clientJoin(code); }); return; }
   clearTimeout(joinT);
-  if (typeof Peer === 'undefined') { showWarn('Sem internet.'); return; }
+  if (typeof Peer === 'undefined') { relayJoin(() => { }); return; }
   const tries = () => joinFails >= 24 ? false : true;
   const again = (ms, msg) => { joinFails++; if (!tries()) { $('joinMsg').textContent = `Sala ${room} não encontrada. Confira o código e se o anfitrião está com o jogo aberto na tela.`; return; } $('joinMsg').textContent = msg + ` (tentativa ${joinFails})`; joinT = setTimeout(() => clientJoin(room), ms); };
   if (!peer || peer.destroyed || peer.disconnected) {
@@ -1787,9 +1789,9 @@ function clientJoin(code) {
     pr.on('open', () => { if (pr === peer) clientConnect(again); });
     pr.on('error', e => {
       if (pr !== peer) return;
-      if (e.type === 'peer-unavailable') { again(2500, `Procurando a sala ${room}… o anfitrião precisa estar com o jogo aberto na tela`); return; }
+      // sala não está no servidor de pareamento: tenta pela retransmissão
       try { pr.destroy(); } catch (_) { }
-      again(2500, 'Rede instável, tentando de novo…');
+      relayJoin(again);
     });
     pr.on('disconnected', () => { try { if (pr === peer && !pr.destroyed) pr.reconnect(); } catch (_) { } });
   } else clientConnect(again);
@@ -1806,10 +1808,10 @@ function clientConnect(again) {
       ice = pc.iceConnectionState;
       if (ice === 'checking') msg(`Sala ${room} encontrada. Ligando os aparelhos…`);
       if (ice === 'failed') { clearInterval(watch); clearTimeout(to); try { c.close(); } catch (_) { } joinFails += 3;
-        again(2000, (window.AS_TURN && window.AS_TURN.key ? 'Ligação falhou, tentando de novo…' : 'A rede bloqueou a ligação direta (comum no 4G). Tentando de novo… Se continuar, use o mesmo Wi-Fi.')); }
+        relayJoin(again); }
     }
   }, 300);
-  const to = setTimeout(() => { clearInterval(watch); if (hostConn !== c) { try { c.close(); } catch (_) { } again(1000, ice === 'checking' || ice === 'new' ? 'A ligação está demorando, tentando de novo…' : 'A sala não respondeu, tentando de novo…'); } }, 22000);
+  const to = setTimeout(() => { clearInterval(watch); if (hostConn !== c) { try { c.close(); } catch (_) { } relayJoin(again); } }, 12000);
   c.on('open', () => { hostConn = c; clearTimeout(to); clearInterval(watch); joinFails = 0; showWarn(''); });
   c.on('data', clientData);
   c.on('close', () => { clearInterval(watch); if (hostConn === c) { hostConn = null; showWarn('Conexão com o anfitrião caiu. Reconectando…'); joinFails = 0; joinT = setTimeout(() => clientJoin(room), 1500); } });
@@ -2054,7 +2056,7 @@ function localInput(dt) {
     if (me.alive && state === 'play') { me.yaw = LOCAL.yaw; me.pitch = LOCAL.pitch; } else { LOCAL.yaw = me.yaw; LOCAL.pitch = me.pitch; }
   } else if (ROLE === 'client' && hostConn && hostConn.open) {
     if (me.alive) { me.yaw = LOCAL.yaw; me.pitch = LOCAL.pitch; }
-    sendT -= dt; if (sendT > 0) return; sendT = 1 / 40;
+    sendT -= dt; if (sendT > 0) return; sendT = relayMode ? 1 / 20 : 1 / 40;
     const fl = (LOCAL.f ? 1 : 0) | (LOCAL.sp ? 2 : 0) | (LOCAL.ah ? 4 : 0), C = LOCAL.ctr;
     send(hostConn, [++LOCAL.seq, +LOCAL.mx.toFixed(3), +LOCAL.my.toFixed(3), fl, +LOCAL.yaw.toFixed(4), +LOCAL.pitch.toFixed(4), C.j, C.r, C.s, C.c, C.a, C.g, C.h, C.t]);
   }
@@ -2753,6 +2755,101 @@ function balanceSim(sec, nb = 6) {
   Object.keys(KST).forEach(n => { if (!out[n]) out[n] = { abates: KST[n] }; });
   return out;
 }
+
+/* ================= retransmissão pela internet (quando a ligação direta falha) =================
+   Cliente MQTT mínimo sobre WebSocket (servidores públicos gratuitos). Cada sala usa tópicos próprios:
+   arenasplit/v4/SALA/h  → mensagens para o anfitrião     arenasplit/v4/SALA/c/ID → mensagens para um convidado */
+const BROKERS = window.AS_BROKERS || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+const TOPIC = r => 'arenasplit/v4/' + r;
+const enc = new TextEncoder(), dec = new TextDecoder();
+function mqttStr(s) { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; }
+function mqttLen(n) { const o = []; do { let d = n % 128; n = Math.floor(n / 128); if (n > 0) d |= 128; o.push(d); } while (n > 0); return o; }
+function mqttPkt(type, body) { return new Uint8Array([type, ...mqttLen(body.length), ...body]); }
+class Emit { constructor() { this.h = {}; } on(e, f) { (this.h[e] = this.h[e] || []).push(f); } emit(e, ...a) { (this.h[e] || []).forEach(f => { try { f(...a); } catch (x) { console.error(x); } }); } }
+class Mqtt extends Emit {
+  constructor() { super(); this.ws = null; this.ok = false; this.subs = new Set(); this.bi = 0; this.buf = new Uint8Array(0); this.pid = 1; this.dead = false; this.connect(); }
+  connect() {
+    if (this.dead) return;
+    const url = BROKERS[this.bi % BROKERS.length];
+    let ws; try { ws = new WebSocket(url, ['mqtt']); } catch (e) { this.bi++; setTimeout(() => this.connect(), 1000); return; }
+    ws.binaryType = 'arraybuffer'; this.ws = ws; this.ok = false;
+    const to = setTimeout(() => { if (!this.ok) { try { ws.close(); } catch (_) { } } }, 6000);
+    ws.onopen = () => {
+      const id = 'as' + Math.random().toString(36).slice(2, 12);
+      ws.send(mqttPkt(0x10, [...mqttStr('MQTT'), 4, 2, 0, 40, ...mqttStr(id)]));
+    };
+    ws.onmessage = e => this.read(new Uint8Array(e.data));
+    ws.onclose = () => { clearTimeout(to); const was = this.ok; this.ok = false; clearInterval(this.ping); if (this.dead) return; if (!was) this.bi++; this.emit('down'); setTimeout(() => this.connect(), was ? 500 : 1200); };
+    ws.onerror = () => { };
+  }
+  read(chunk) {
+    const b = new Uint8Array(this.buf.length + chunk.length); b.set(this.buf); b.set(chunk, this.buf.length);
+    let i = 0;
+    while (i < b.length) {
+      let mul = 1, len = 0, j = i + 1, byte;
+      do { if (j >= b.length) { this.buf = b.slice(i); return; } byte = b[j++]; len += (byte & 127) * mul; mul *= 128; } while (byte & 128);
+      if (j + len > b.length) { this.buf = b.slice(i); return; }
+      const type = b[i] >> 4, body = b.subarray(j, j + len);
+      if (type === 2) { this.ok = true; this.subs.forEach(t => this.subNow(t)); this.ping = setInterval(() => { try { this.ws.send(new Uint8Array([0xC0, 0])); } catch (_) { } }, 20000); this.emit('up'); }
+      else if (type === 3) { const tl = (body[0] << 8) | body[1], topic = dec.decode(body.subarray(2, 2 + tl)); let p = 2 + tl; if ((b[i] >> 1) & 3) p += 2; try { this.emit('msg', topic, JSON.parse(dec.decode(body.subarray(p)))); } catch (_) { } }
+      i = j + len;
+    }
+    this.buf = new Uint8Array(0);
+  }
+  subNow(t) { const id = this.pid++ & 65535 || 1; try { this.ws.send(mqttPkt(0x82, [id >> 8, id & 255, ...mqttStr(t), 0])); } catch (_) { } }
+  sub(t) { this.subs.add(t); if (this.ok) this.subNow(t); }
+  pub(t, obj) { if (!this.ok) return false; try { this.ws.send(mqttPkt(0x30, [...mqttStr(t), ...enc.encode(JSON.stringify(obj))])); return true; } catch (_) { return false; } }
+  end() { this.dead = true; clearInterval(this.ping); try { this.ws.close(); } catch (_) { } }
+}
+// conexão virtual com a mesma cara de uma conexão do PeerJS (open, send, on data/close)
+class RelayConn extends Emit {
+  constructor(mq, outTopic, wrap, metadata) { super(); this.mq = mq; this.out = outTopic; this.wrap = wrap; this.metadata = metadata; this.open = false; this.relay = true; this.peerConnection = null; }
+  send(d) { if (this.open) this.mq.pub(this.out, this.wrap(d)); }
+  close() { if (!this.open) return; this.mq.pub(this.out, this.wrap({ t: '__bye' })); this.open = false; this.emit('close'); }
+}
+/* --- anfitrião: escuta convidados pela retransmissão --- */
+let hostMq = null; const relayConns = new Map();
+function hostRelay() {
+  if (hostMq || typeof WebSocket === 'undefined') return;
+  hostMq = new Mqtt();
+  const room0 = room; hostMq.sub(TOPIC(room0) + '/h');
+  hostMq.on('msg', (topic, m) => {
+    if (!m || !m.f || topic !== TOPIC(room0) + '/h') return;
+    let c = relayConns.get(m.f);
+    if (m.d && m.d.t === '__hello') {
+      if (c && c.open) { c.open = false; c.emit('close'); }
+      c = new RelayConn(hostMq, TOPIC(room0) + '/c/' + m.f, d => ({ d }), m.d.md || {});
+      relayConns.set(m.f, c);
+      onIncoming(c); c.open = true; c.emit('open'); return;
+    }
+    if (!c || !c.open) { if (m.d && m.d.t !== '__bye') hostMq.pub(TOPIC(room0) + '/c/' + m.f, { d: { t: '__reset' } }); return; }
+    if (m.d && m.d.t === '__bye') { c.open = false; c.emit('close'); relayConns.delete(m.f); return; }
+    c.emit('data', m.d);
+  });
+}
+/* --- convidado: entra pela retransmissão --- */
+let cliMq = null;
+function relayJoin(again) {
+  if (cliMq) cliMq.end();
+  const mq = cliMq = new Mqtt(), cid = clientUID + Math.random().toString(36).slice(2, 6);
+  const c = new RelayConn(mq, TOPIC(room) + '/h', d => ({ f: cid, d }), {});
+  mq.sub(TOPIC(room) + '/c/' + cid);
+  $('joinMsg').textContent = 'Entrando pela retransmissão da internet…';
+  let helloT = 0, tries = 0;
+  const hello = () => { if (c.open) return; if (++tries > 8) { again(1500, 'A sala não respondeu pela retransmissão.'); mq.end(); return; } mq.pub(TOPIC(room) + '/h', { f: cid, d: { t: '__hello', md: { v: 4, uid: clientUID, prof: AS.loadProfile() } } }); helloT = setTimeout(hello, 2500); };
+  mq.on('up', () => { clearTimeout(helloT); tries = 0; setTimeout(hello, 300); });
+  mq.on('msg', (topic, m) => {
+    if (!m || !m.d) return;
+    if (m.d.t === '__reset' || m.d.t === '__bye') { if (c.open) { c.open = false; c.emit('close'); } return; }
+    if (!c.open) { c.open = true; clearTimeout(helloT); c.emit('open'); }
+    c.emit('data', m.d);
+  });
+  c.on('open', () => { hostConn = c; joinFails = 0; showWarn(''); relayMode = true; });
+  c.on('data', clientData);
+  c.on('close', () => { if (hostConn === c) { hostConn = null; showWarn('Conexão com o anfitrião caiu. Reconectando…'); joinT = setTimeout(() => relayJoin(again), 1500); } });
+}
+let relayMode = false;
+
 BASEPICK = PICK.length;
 window.__AS = { balanceSim, AG, H, ZOMB, get state() { return state; }, get countT() { return countT; }, get frames() { return FRAMES; }, get ROLE() { return ROLE; }, get ME() { return ME; }, SET, setMode: m => setMode(m), matchStart: () => matchStart(), hostStart, LOCAL };
 renderer.setScissorTest(true);
