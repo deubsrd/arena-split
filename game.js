@@ -1855,6 +1855,54 @@ function zipNear(p) {
   for (const z of ZIPS) if (Math.hypot(p.pos.x - z.a.x, p.pos.z - z.a.z) < 1.8 && Math.abs(p.pos.y - (z.a.y - 1.9)) < 1.3) return z;
   return null;
 }
+
+/* ---------- pular janela / mureta / subir em caixote ---------- */
+// dx, dz: direção (unitária). Devolve o plano do salto ou null
+function colFree(x, z, r, y0, y1, skip) { // coluna livre de obstáculos entre as alturas y0 e y1
+  for (let i = 0; i < OBS.length; i++) { const o = OBS[i]; if (o === skip || o.off || o.b >= y1 || o.t <= y0) continue; if (x > o.x0 - r && x < o.x1 + r && z > o.z0 - r && z < o.z1 + r) return false; }
+  return Math.abs(x) < CFG.half - r && Math.abs(z) < CFG.half - r;
+}
+function planVault(e, dx, dz) {
+  const y = e.pos.y, r = CFG.r, ix = 1 / (dx || 1e-9), iz = 1 / (dz || 1e-9);
+  let best = null, bEn = 0, bEx = 0;
+  for (let i = 0; i < OBS.length; i++) {
+    const o = OBS[i]; if (o.off) continue;
+    const h = o.t - y; if (h < .45 || h > 1.55 || o.b > y + .35) continue;
+    // entrada e saída da linha de movimento na caixa (no chão, visto de cima)
+    let a0 = (o.x0 - e.pos.x) * ix, a1 = (o.x1 - e.pos.x) * ix; if (a0 > a1) { const q = a0; a0 = a1; a1 = q; }
+    let b0 = (o.z0 - e.pos.z) * iz, b1 = (o.z1 - e.pos.z) * iz; if (b0 > b1) { const q = b0; b0 = b1; b1 = q; }
+    const en = Math.max(a0, b0), ex = Math.min(a1, b1);
+    if (en > ex || ex < 0 || en > r + .75) continue;
+    if (!best || o.t < best.t) { best = o; bEn = Math.max(0, en); bEx = ex; }
+  }
+  if (!best) return null;
+  const o = best, top = o.t, thick = bEx - bEn;
+  if (thick < 1.3) { // fino: passa por cima (janela, mureta, sacos de areia)
+    const mx = e.pos.x + dx * (bEn + thick / 2), mz = e.pos.z + dz * (bEn + thick / 2);
+    if (!colFree(mx, mz, .15, top + .05, top + .95, o)) return null; // vão da janela tem 1,1 m
+    const d = bEx + r + .2, lx = e.pos.x + dx * d, lz = e.pos.z + dz * d, ly = groundAt(lx, top, lz);
+    if (top - ly > 3.2) return null;
+    if (!colFree(lx, lz, r * .9, ly + .25, ly + 1.15)) return null;
+    return { sx: e.pos.x, sy: y, sz: e.pos.z, ex: lx, ey: ly, ez: lz, top, dur: .4 + thick * .12, dx, dz };
+  }
+  // largo: sobe e fica em cima (caixote, contêiner baixo)
+  const d = bEn + r + .35, lx = e.pos.x + dx * d, lz = e.pos.z + dz * d;
+  if (!colFree(lx, lz, r * .9, top + .05, top + 1.75)) return null;
+  return { sx: e.pos.x, sy: y, sz: e.pos.z, ex: lx, ey: top, ez: lz, top, dur: .4 + (top - y) * .12, dx, dz };
+}
+function vaultDir(e, yaw, mx, my) {
+  const s = Math.sin(yaw), c = Math.cos(yaw);
+  let wx = c * mx - s * my, wz = -s * mx - c * my; const l = Math.hypot(wx, wz);
+  if (l < .3) return null; // só quando está andando para algum lado
+  return [wx / l, wz / l];
+}
+function stepVault(e, V, dt) { // devolve true enquanto o salto acontece
+  V.t = (V.t || 0) + dt / V.dur; const u = Math.min(1, V.t), k = u * u * (3 - 2 * u);
+  const lift = Math.max(0, V.top + .25 - Math.max(V.sy, V.ey));
+  e.pos.x = V.sx + (V.ex - V.sx) * k; e.pos.z = V.sz + (V.ez - V.sz) * k;
+  e.pos.y = V.sy + (V.ey - V.sy) * Math.min(1, u * 1.6) + lift * Math.sin(Math.PI * Math.min(1, u * 1.25)) * (u < .8 ? 1 : 1 - (u - .8) * 5);
+  return u < 1;
+}
 function updatePlayer(p, dt) {
   if (!p.active) { p.pdx = p.pdy = 0; return; }
   if (!p.seen) p.seen = Object.assign({}, p.ctr);
@@ -1907,6 +1955,14 @@ function updatePlayer(p, dt) {
     firing(p, W, dt); animate(p, 0, dt);
     return;
   }
+  if (p.vault) {
+    if (stepVault(p, p.vault, dt)) { p.ground = false; p.vy = 0; p.eyeH += (1.15 - p.eyeH) * Math.min(1, dt * 14); p.anim = 'pular'; p.bob = 0; firing(p, W, dt); return; }
+    const V = p.vault; p.vault = null; p.ground = true; p.vy = 0; p.vel.set(V.dx * CFG.speed * .8, V.dz * CFG.speed * .8);
+  }
+  if (jumpPressed && (p.ground || p.pos.y - groundAt(p.pos.x, p.pos.y + .1, p.pos.z) < .3) && !p.crouch) {
+    const D = vaultDir(p, p.yaw, mx, my), V = D && planVault(p, D[0], D[1]);
+    if (V) { p.vault = V; p.slideT = 0; p.healT = 0; sfxAt('zip', p.pos, .25, p); vib(p, 20); stepVault(p, V, dt); firing(p, W, dt); animate(p, 0, dt); return; }
+  }
   const lad = ladderAt(p);
   p.onLadder = false;
   if (lad && !(p.ground && p.pos.y >= lad.top - .05)) {
@@ -1939,7 +1995,7 @@ function updatePlayer(p, dt) {
   else if (p.pos.y > gh + .05) p.ground = false;
   if (p.ground) for (const pd of PADS) if (Math.hypot(p.pos.x - pd.x, p.pos.z - pd.z) < 1.05 && p.pos.y < .3) { p.vy = pd.v; p.ground = false; p.vel.x += pd.dx; p.vel.y += pd.dz; pd.t = .3; sfxAt('boing', p.pos, 1, p); vib(p, 40); p.crouch = false; }
   p.eyeH += ((p.crouch ? CFG.eyeC : CFG.eye) - p.eyeH) * Math.min(1, dt * 12);
-  p.hint = !p.zip && zipNear(p) ? 'PULAR = TIROLESA' : '';
+  p.hint = !p.zip && zipNear(p) ? 'PULAR = TIROLESA' : (!p.bot && p.ground && !p.crouch && (() => { const D = vaultDir(p, p.yaw, mx, my); return D && planVault(p, D[0], D[1]); })()) ? 'PULAR = PASSAR POR CIMA' : '';
   autoFire(p, dt);
   firing(p, W, dt);
   // itens
@@ -3090,7 +3146,7 @@ function localSnap(dt) {
 
 /* ================= previsão do meu movimento (convidado) ================= */
 // o convidado anda na hora no próprio aparelho e vai corrigindo aos poucos para a posição do anfitrião
-const PRED = { vel: new THREE.Vector2(), vy: 0, ground: true, jumpSeen: 0, on: false };
+const PRED = { vel: new THREE.Vector2(), vy: 0, ground: true, jumpSeen: 0, on: false, vault: null, after: 0 };
 function predictMe(dt) {
   const me = H[ME], T = target.get(me);
   if (!me || !T || !me.alive || state !== 'play' || me.zip || me.onLadder) { PRED.on = false; if (T) me.pos.lerp(tmpV.set(T.x, T.y, T.z), Math.min(1, dt * 18)); PRED.jumpSeen = LOCAL.ctr.j; return; }
@@ -3102,7 +3158,12 @@ function predictMe(dt) {
   const s = Math.sin(LOCAL.yaw), c = Math.cos(LOCAL.yaw), wx = (c * mx - s * my) * spd, wz = (-s * mx - c * my) * spd;
   const acc = PRED.ground ? 42 : 11, ddx = wx - PRED.vel.x, ddz = wz - PRED.vel.y, dl = Math.hypot(ddx, ddz), stp = acc * dt;
   if (me.slideT > 0) PRED.vel.copy(me.vel); else if (dl <= stp) PRED.vel.set(wx, wz); else { PRED.vel.x += ddx / dl * stp; PRED.vel.y += ddz / dl * stp; }
-  if (LOCAL.ctr.j !== PRED.jumpSeen) { PRED.jumpSeen = LOCAL.ctr.j; if (PRED.ground) { PRED.vy = CFG.jump; PRED.ground = false; } }
+  if (PRED.vault) {
+    if (stepVault(me, PRED.vault, dt)) { me.ground = false; PRED.vel.set(0, 0); PRED.vy = 0; return; }
+    const V = PRED.vault; PRED.vault = null; PRED.ground = true; PRED.vy = 0; PRED.vel.set(V.dx * CFG.speed * .8, V.dz * CFG.speed * .8); PRED.after = .35;
+  }
+  if (LOCAL.ctr.j !== PRED.jumpSeen) { PRED.jumpSeen = LOCAL.ctr.j; if (PRED.ground && !me.crouch) { const D = vaultDir(me, LOCAL.yaw, mx, my), V = D && planVault(me, D[0], D[1]); if (V) { PRED.vault = V; stepVault(me, V, dt); return; } } if (PRED.ground) { PRED.vy = CFG.jump; PRED.ground = false; } }
+  PRED.after = Math.max(0, (PRED.after || 0) - dt);
   PRED.vy -= CFG.gravity * dt;
   const P = { pos: me.pos, vel: PRED.vel };
   me.pos.x += PRED.vel.x * dt; me.pos.z += PRED.vel.y * dt; me.pos.y += PRED.vy * dt;
@@ -3110,7 +3171,8 @@ function predictMe(dt) {
   if (me.pos.y <= gh) { me.pos.y = gh; PRED.vy = 0; PRED.ground = true; } else if (PRED.ground && me.pos.y - gh < .5 && PRED.vy <= 0) { me.pos.y = gh; PRED.vy = 0; } else if (me.pos.y > gh + .05) PRED.ground = false;
   // correção suave para a posição do anfitrião (ele está ~1 RTT atrás)
   const err = Math.hypot(T.x - me.pos.x, T.z - me.pos.z), ey = Math.abs(T.y - me.pos.y);
-  if (err > 3 || ey > 2.5) me.pos.set(T.x, T.y, T.z);
+  if (PRED.after > 0 && err < 3) { /* acabou de pular: espera o anfitrião alcançar */ }
+  else if (err > 3 || ey > 2.5) me.pos.set(T.x, T.y, T.z);
   else { const k = Math.min(1, dt * (err > 1 ? 4 : 1.6)); me.pos.x += (T.x - me.pos.x) * k; me.pos.z += (T.z - me.pos.z) * k; if (!PRED.ground || ey > .6) me.pos.y += (T.y - me.pos.y) * Math.min(1, dt * 6); }
   me.vel.copy(PRED.vel); me.ground = PRED.ground;
 }
@@ -3327,7 +3389,7 @@ function warmShaders() {
   hid.forEach(o => o.visible = false);
 }
 loadMap(SET.map); setTimeout(warmShaders, 300);
-window.__AS = { renderer, RAYOBJ, MAPG, MAPS, loadMap, get map() { return MAPID; }, OBS, PICK, balanceSim, AG, H, ZOMB, get state() { return state; }, get countT() { return countT; }, get frames() { return FRAMES; }, get ROLE() { return ROLE; }, get ME() { return ME; }, SET, setMode: m => setMode(m), matchStart: () => matchStart(), hostStart, LOCAL };
+window.__AS = { planVault, vaultDir, renderer, RAYOBJ, MAPG, MAPS, loadMap, get map() { return MAPID; }, OBS, PICK, balanceSim, AG, H, ZOMB, get state() { return state; }, get countT() { return countT; }, get frames() { return FRAMES; }, get ROLE() { return ROLE; }, get ME() { return ME; }, SET, setMode: m => setMode(m), matchStart: () => matchStart(), hostStart, LOCAL };
 renderer.setScissorTest(true);
 if (TVM) tvStart();
 requestAnimationFrame(frame);
