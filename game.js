@@ -82,6 +82,7 @@ function sfx(kind, vol = 1) {
 }
 // volume pelo ponto de vista mais próximo
 /* ================= renderer e cena ================= */
+const LOWGFX = isTV || matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window; // celular/TV: sem luzes dinâmicas
 const renderer = new THREE.WebGLRenderer({ antialias: !isTV && !(matchMedia('(pointer: coarse)').matches), powerPreference: 'high-performance' });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setScissorTest(true);
@@ -92,7 +93,7 @@ scene.background = new THREE.Color(SKY);
 scene.fog = new THREE.Fog(SKY, 38, 110);
 const hemi = new THREE.HemisphereLight(0xe8efe4, 0x4b4334, 0.85); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1d6, 0.75); sun.position.set(18, 30, 10); scene.add(sun);
-const boomLight = new THREE.PointLight(0xffa040, 0, 24); boomLight.position.set(0, -10, 0); scene.add(boomLight);
+const boomLight = new THREE.PointLight(0xffa040, 0, 24); boomLight.position.set(0, -10, 0); scene.add(boomLight); boomLight.visible = !LOWGFX;
 
 function tex(w, h, draw, rx = 1, ry = 1) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -308,7 +309,7 @@ function prop(kind, x, z, y0 = 0, ry = 0, opt) {
   else if (kind === 'sack') { bx(.6, .2, .36, M.sand); t = .2; }
   if (t > .3) { const r = kind === 'drum' ? .3 : .25; OBS.push({ x0: x - r, x1: x + r, z0: z - r, z1: z + r, b: y0, t: y0 + t }); }
 }
-const lightCap = () => isTV ? 0 : matchMedia('(pointer: coarse)').matches ? 2 : 4;
+const lightCap = () => LOWGFX ? 0 : 4;
 // mancha de luz no chão (barata: soma cor) e, se couber, uma luz de verdade
 function lightPool(x, y, z, size, col, op = .5) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: MM('pool'), color: col, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, opacity: op }));
@@ -556,7 +557,7 @@ function buildSelva() {
     trees.push([x, z]); jtree(x, z, rr(), canopy, rr); k++;
   }
   // copas e moitas (só visual: tiro passa pelas folhas)
-  const leafG = new THREE.IcosahedronGeometry(1, isTV ? 0 : 1), leafM = lam({ color: 0xffffff });
+  const leafG = new THREE.IcosahedronGeometry(1, LOWGFX ? 0 : 1), leafM = lam({ color: 0xffffff });
   const cn = canopy.length * 3, cm = new THREE.InstancedMesh(leafG, leafM, cn), m4 = new THREE.Matrix4(), qn = new THREE.Quaternion(), sc = new THREE.Vector3(), ps = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
   let k = 0;
   canopy.forEach(([x, h, z, w]) => { for (let c = 0; c < 3; c++) { const s = c ? .7 : 1; ps.set(x + (c ? (rr() - .5) * w : 0), h + (c ? -w * .2 : w * .15), z + (c ? (rr() - .5) * w : 0)); qn.setFromAxisAngle(up, rr() * 6); sc.set(w * s, w * .55 * s, w * s); m4.compose(ps, qn, sc); cm.setMatrixAt(k, m4); col.setHSL(.25 + rr() * .08, .3 + rr() * .2, .07 + rr() * .07); cm.setColorAt(k, col); k++; } });
@@ -637,6 +638,7 @@ function buildCampo() {
 }
 // junta geometria estática por material (bem mais leve para TV)
 function mergeStatic() {
+  const cells = new Map();
   const groups = new Map();
   STATIC.forEach(m => { m.updateMatrixWorld(true); const k = m.material.uuid; if (!groups.has(k)) groups.set(k, { mat: m.material, list: [] }); groups.get(k).list.push(m); });
   const v = new THREE.Vector3(), nm = new THREE.Matrix3();
@@ -667,10 +669,21 @@ function mergeStatic() {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeBoundingSphere(); geo.computeBoundingBox();
-    const mm = new THREE.Mesh(geo, mat); MAPG.add(mm); RAYOBJ.push(mm); STATICRAY.push(mm);
+    const mm = new THREE.Mesh(geo, mat); MAPG.add(mm);
+    for (let i = 0; i < ic; i += 3) { // triângulos em blocos de 12 m: tiro e visão testam só os blocos no caminho
+      const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
+      const key = Math.floor((pos[a] + pos[b] + pos[c]) / 36) + ':' + Math.floor((pos[a + 2] + pos[b + 2] + pos[c + 2]) / 36);
+      let L = cells.get(key); if (!L) cells.set(key, L = []);
+      L.push(pos[a], pos[a + 1], pos[a + 2], pos[b], pos[b + 1], pos[b + 2], pos[c], pos[c + 1], pos[c + 2]);
+    }
   }
+  cells.forEach(L => {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(L), 3)); g.computeBoundingSphere(); g.computeBoundingBox();
+    const m = new THREE.Mesh(g, RAYMAT); m.updateMatrixWorld(true); RAYOBJ.push(m); STATICRAY.push(m); RAYCHUNK.push(m);
+  });
   STATIC.length = 0;
 }
+const RAYMAT = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), RAYCHUNK = [];
 // (spawns em agents)
 
 
@@ -1071,7 +1084,7 @@ const flameMat = new THREE.MeshBasicMaterial({ color: 0xffc040, transparent: tru
 for (let i = 0; i < 4; i++) {
   const g = new THREE.Group(); const d = new THREE.Mesh(new THREE.CircleGeometry(3.2, 18), fireMat); d.rotation.x = -Math.PI / 2; d.position.y = .05; g.add(d);
   const fl = []; for (let k = 0; k < 9; k++) { const c = new THREE.Mesh(new THREE.ConeGeometry(.35, 1, 5), flameMat); const r = Math.random() * 2.6, an = Math.random() * 7; c.position.set(Math.cos(an) * r, .5, Math.sin(an) * r); g.add(c); fl.push(c); }
-  const light = new THREE.PointLight(0xff8a2a, 0, 9); light.position.y = 1; g.add(light);
+  const light = new THREE.PointLight(0xff8a2a, 0, 9); light.position.y = 1; light.visible = !LOWGFX; g.add(light);
   g.visible = false; scene.add(g); FIRES.push({ g, fl, light, pos: new THREE.Vector3(), t: 0, owner: null, R: 3.2 });
 }
 function startFire(pos, owner) {
@@ -1125,7 +1138,7 @@ function smokeBlocks(a, b) {
   return false;
 }
 /* --- granada de luz --- */
-const flashLight = new THREE.PointLight(0xffffff, 0, 30); scene.add(flashLight);
+const flashLight = new THREE.PointLight(0xffffff, 0, 30); scene.add(flashLight); flashLight.visible = !LOWGFX;
 function flashBang(pos, owner) {
   flashLight.position.copy(pos).y += .5; flashLight.intensity = 6; EV(['fb', r2(pos.x), r2(pos.y + .5), r2(pos.z)]); sfxAt('boom', pos, .6); sfxAt('flash', pos, 1);
   for (const a of AG) {
@@ -1140,7 +1153,7 @@ function flashBang(pos, owner) {
   for (const z of ZOMB) if (z.alive && z.pos.distanceTo(pos) < 12) z.stunT = 2.5;
 }
 /* --- sinalizador --- */
-const flareL = new THREE.PointLight(0xff3030, 0, 26); scene.add(flareL);
+const flareL = new THREE.PointLight(0xff3030, 0, 26); scene.add(flareL); flareL.visible = !LOWGFX;
 const flareB = new THREE.Mesh(new THREE.SphereGeometry(.25, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff4a3a })); flareB.visible = false; scene.add(flareB);
 let flareT = 0;
 function flareAt(pos, owner) {
@@ -2425,7 +2438,7 @@ function placeBody(p, t) {
 }
 
 /* ================= loop ================= */
-let last = performance.now(), fpsAcc = 0, fpsN = 0, fpsT = 0, pixelRatio = Math.min(devicePixelRatio || 1, TOUCH ? 1.25 : 1.5), miniT = 0, boardT = 0;
+let last = performance.now(), fpsAcc = 0, fpsN = 0, fpsT = 0, pixelRatio = Math.min(devicePixelRatio || 1, TOUCH ? 1 : 1.5), prMax = pixelRatio, miniT = 0, boardT = 0;
 function resize() {
   renderer.setPixelRatio(pixelRatio); renderer.setSize(innerWidth, innerHeight);
   const asp = innerWidth / innerHeight;
@@ -2438,7 +2451,7 @@ function frame(now) { FRAMES++;
   requestAnimationFrame(frame);
   const dt = Math.min(.05, (now - last) / 1000); last = now; const t = now / 1000;
   fpsAcc += dt; fpsN++; fpsT += dt;
-  if (fpsT > 2.5) { const fps = fpsN / fpsAcc; if (fps < 40 && pixelRatio > .55) { pixelRatio = Math.max(.55, pixelRatio - .15); resize(); } fpsAcc = fpsN = fpsT = 0; }
+  if (fpsT > 2) { const fps = fpsN / fpsAcc; if (fps < (TOUCH ? 48 : 40) && pixelRatio > .5) { pixelRatio = Math.max(.5, pixelRatio - .1); resize(); } else if (fps > 58 && pixelRatio < prMax) { pixelRatio = Math.min(prMax, pixelRatio + .05); resize(); } fpsAcc = fpsN = fpsT = 0; }
   localInput(dt);
   const me = H[ME];
   if (ROLE === 'host' || ROLE === 'tv') {
@@ -2483,7 +2496,8 @@ function frame(now) { FRAMES++;
   }
   // visual comum
   updDebris(dt);
-  PICK.forEach(k => { if (k.active) { k.mesh.rotation.y = t * 1.6; k.mesh.position.y = k.y + .7 + Math.sin(t * 2 + k.x) * .1; } });
+  const pv = ROLE !== 'tv' && me && me.active && LOWGFX ? me.pos : null;
+  PICK.forEach(k => { if (!k.active) return; if (pv) { const v = Math.abs(k.x - pv.x) + Math.abs(k.z - pv.z) < 45; k.mesh.visible = v; if (!v) return; } k.mesh.rotation.y = t * 1.6; k.mesh.position.y = k.y + .7 + Math.sin(t * 2 + k.x) * .1; });
   PADS.forEach(pd => { pd.t -= dt; pd.ring.position.y = .2 + Math.max(0, pd.t) * 1.5 + Math.sin(t * 5) * .04; });
   ZIPS.forEach(z => { z.tag.position.y = z.a.y - .9 + Math.sin(t * 4) * .08; z.tag.rotation.y = t * 2; });
   tracers.forEach(T => { if (T.t > 0) { T.t -= dt; if (T.t <= 0) T.l.visible = false; } });
@@ -2505,7 +2519,7 @@ function frame(now) { FRAMES++;
   else { camT += dt * .05; menuCam.position.set(Math.sin(camT) * 34, 14, Math.cos(camT) * 34); menuCam.lookAt(0, 2, 0); }
   if ((inMatch && me && me.active) || editing) {
     drawHUD(me, dt);
-    miniT -= dt; if (miniT <= 0) { miniT = .05; drawMini(me); }
+    miniT -= dt; if (miniT <= 0) { miniT = TOUCH ? .12 : .05; drawMini(me); }
     drawScore(); boardT -= dt; if (boardT <= 0) { boardT = .5; drawBoard(); }
     $('vp0').classList.remove('hide'); $('score').classList.toggle('hide', !inMatch);
   } else { $('vp0').classList.add('hide'); $('score').classList.add('hide'); }
@@ -2585,6 +2599,7 @@ function onRoster(list) {
   renderSet();
 }
 function onStateChange(prev, st) {
+  if (st === 'countdown' && prev !== 'play' && prev !== 'paused') setTimeout(warmShaders, 0);
   if (ROLE === 'tv') { $('lobby').classList.toggle('hide', st !== 'lobby'); $('endS').classList.toggle('hide', st !== 'end'); if (st === 'end') endScreen(); if (st === 'lobby') { tvLayout.key = ''; for (let i = 0; i < MAXH; i++) $('vp' + i).classList.add('hide'); } tvRender(); return; }
   if (st === 'lobby') { scr('room'); myReady = false; $('rready').classList.remove('on'); $('rready').textContent = 'ESTOU PRONTO'; if (document.pointerLockElement) document.exitPointerLock(); }
   else if (st === 'countdown' || st === 'play') { scr(''); closePause(); applyHudLayout(); if (!TOUCH && prev !== 'play') { try { const r = renderer.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (_) { } } buildTouch(); }
@@ -3236,13 +3251,15 @@ const MAPORDER = ['campo', 'porto', 'galpao', 'selva'];
 let MAPID = '';
 function inMapGroup(o) { for (let x = o; x; x = x.parent) if (x === MAPG) return true; return false; }
 function clearMap() {
-  for (let i = RAYOBJ.length - 1; i >= 0; i--) if (inMapGroup(RAYOBJ[i])) RAYOBJ.splice(i, 1);
+  for (let i = RAYOBJ.length - 1; i >= 0; i--) if (inMapGroup(RAYOBJ[i]) || RAYCHUNK.includes(RAYOBJ[i])) RAYOBJ.splice(i, 1);
+  RAYCHUNK.forEach(m => m.geometry.dispose()); RAYCHUNK.length = 0;
   const geos = new Set(); MAPG.traverse(o => { if (o.geometry && o.geometry !== BOXG && !Object.values(PGEO).includes(o.geometry)) geos.add(o.geometry); });
   geos.forEach(g => g.dispose());
   MAPG.clear();
   [OBS, STATIC, STATICRAY, LADDERS, RAMPS, PADS, ZIPS, CRATES, BARRELS, PICK, DROPS, CLDROPS, LAMPS, ROADS, WATERS, SPAWNS, COOP_SPAWN].forEach(a => { a.length = 0; });
 }
 function loadMap(id) {
+  const first = !MAPID;
   if (!MAPS[id]) id = 'campo';
   const D = MAPS[id], E = D.env;
   clearMap(); MAPID = id; CFG.half = D.half;
@@ -3257,9 +3274,16 @@ function loadMap(id) {
   drawMiniBase(D);
   if (ROLE !== 'client' && state === 'lobby') AG.forEach(a => { if (a.active && a.alive) spawn(a, true); });
   if (typeof tvLayout === 'function' && ROLE === 'tv') { tvLayout.key = ''; }
+  if (!first) setTimeout(warmShaders, 50);
 }
-loadMap(SET.map);
-window.__AS = { MAPS, loadMap, get map() { return MAPID; }, OBS, PICK, balanceSim, AG, H, ZOMB, get state() { return state; }, get countT() { return countT; }, get frames() { return FRAMES; }, get ROLE() { return ROLE; }, get ME() { return ME; }, SET, setMode: m => setMode(m), matchStart: () => matchStart(), hostStart, LOCAL };
+// compila de uma vez os materiais de tudo que ainda está escondido (efeitos, itens, destroços): evita engasgo na primeira explosão
+function warmShaders() {
+  const hid = []; scene.traverse(o => { if (!o.visible && !o.isLight) { hid.push(o); o.visible = true; } });
+  try { renderer.compile(scene, menuCam); } catch (_) { }
+  hid.forEach(o => o.visible = false);
+}
+loadMap(SET.map); setTimeout(warmShaders, 300);
+window.__AS = { renderer, RAYOBJ, MAPG, MAPS, loadMap, get map() { return MAPID; }, OBS, PICK, balanceSim, AG, H, ZOMB, get state() { return state; }, get countT() { return countT; }, get frames() { return FRAMES; }, get ROLE() { return ROLE; }, get ME() { return ME; }, SET, setMode: m => setMode(m), matchStart: () => matchStart(), hostStart, LOCAL };
 renderer.setScissorTest(true);
 if (TVM) tvStart();
 requestAnimationFrame(frame);
