@@ -2276,6 +2276,11 @@ addEventListener('keydown', e => {
     if (e.code === 'Space') e.preventDefault();
   }
 });
+function cmds(v) { const el = $('cmds'); if (!el || el.dataset.stub) return; el.classList.toggle('on', v); }
+document.querySelectorAll('.cmdBtn').forEach(b => b.onclick = () => cmds(true));
+if ($('cmdsOk')) $('cmdsOk').onclick = () => cmds(false);
+if (TOUCH) document.body.classList.add('touchdev');
+addEventListener('keydown', e => { if (e.code === 'F1') { e.preventDefault(); const el = $('cmds'); if (el) cmds(!el.classList.contains('on')); } else if (e.code === 'Escape' && $('cmds') && $('cmds').classList.contains('on')) { cmds(false); e.stopImmediatePropagation(); } }, true);
 addEventListener('keyup', e => { KEYS[e.code] = false; if (e.code === 'Tab') $('board').classList.remove('on'); });
 addEventListener('blur', () => { for (const k in KEYS) KEYS[k] = false; LOCAL.f = false; });
 function keyMove() {

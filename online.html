@@ -198,6 +198,9 @@ input[type=color]{width:44px;height:32px;border:0;background:none}
 /* pausa */
 .ov{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(10,13,8,.94);padding:18px;z-index:8;overflow:auto;touch-action:auto}
 .ov.on{display:flex}
+#cmds{z-index:9;justify-content:safe center}#cmds>*{flex-shrink:0}#cmds table{margin:0 auto}#cmds table{border-collapse:collapse;font-size:15px;min-width:min(460px,92vw)}#cmds td{padding:6px 12px;border-bottom:1px solid rgba(255,255,255,.1);text-align:left}#cmds td:first-child{text-align:right;white-space:nowrap}
+#cmds kbd{display:inline-block;min-width:24px;padding:2px 7px;border:1px solid rgba(255,255,255,.45);border-bottom-width:3px;border-radius:5px;background:rgba(255,255,255,.08);font:700 13px Oswald,sans-serif;text-align:center;margin:1px}
+.touchdev .pcOnly{display:none!important}
 .ov h1{margin:0;font:700 34px Oswald;letter-spacing:2px}
 .cfg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 26px;width:min(720px,94vw)}
 .cfg label{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:14px}
@@ -233,6 +236,7 @@ input[type=color]{width:44px;height:32px;border:0;background:none}
     <button class="big" id="criar">CRIAR SALA</button>
     <div class="row"><input class="tx code" id="code" maxlength="5" placeholder="CÓDIGO" autocomplete="off"><button class="big green" id="entrar">ENTRAR</button></div></div>
     <div id="joinMsg"></div></div>
+  <div class="row pcOnly" style="justify-content:center"><button class="big ghost cmdBtn">⌨ COMANDOS</button></div>
   <p class="sub"><a href="index.html" style="color:var(--sand)">Jogar na TV com celulares como controle</a></p>
 </div>
 
@@ -244,7 +248,7 @@ input[type=color]{width:44px;height:32px;border:0;background:none}
   <div class="box"><h3>PARTIDA</h3><div id="set"></div></div>
   <div class="row" style="justify-content:center"><button class="big ghost" id="rready">ESTOU PRONTO</button><button class="big ghost" id="rteam">TROCAR EQUIPE</button><button class="big" id="rstart">▶ COMEÇAR</button><button class="big ghost" id="msBtn2">MEU SOLDADO</button><button class="big ghost touchonly" id="hudBtn2">AJUSTAR HUD</button><button class="big ghost" id="rsair">SAIR</button></div>
   <div id="rwarn"></div>
-  <p class="keys">PC: WASD anda · mouse mira · clique atira · botão direito mira · Shift corre · Espaço pula · C agacha · R recarrega · Q troca arma · G explosivo · F complementar · H cura · Tab placar · Esc pausa</p>
+  <div class="row pcOnly" style="justify-content:center"><button class="big ghost cmdBtn">⌨ COMANDOS</button></div>
 </div>
 
 <div class="scr hide" id="endS">
@@ -278,6 +282,7 @@ input[type=color]{width:44px;height:32px;border:0;background:none}
   </div>
   <button id="eFold" aria-label="Recolher">︽</button>
 </div></div>
+<div class="ov" id="cmds"><h1>COMANDOS</h1><table><tr><td><kbd>W A S D</kbd></td><td>Andar</td></tr><tr><td><kbd>Mouse</kbd></td><td>Mirar / olhar</td></tr><tr><td><kbd>Clique esquerdo</kbd></td><td>Atirar</td></tr><tr><td><kbd>Clique direito</kbd></td><td>Mirar com a arma (zoom)</td></tr><tr><td><kbd>Shift</kbd></td><td>Correr</td></tr><tr><td><kbd>Espaço</kbd></td><td>Pular</td></tr><tr><td><kbd>C</kbd> · <kbd>Ctrl</kbd></td><td>Agachar (correndo: deslizar)</td></tr><tr><td><kbd>R</kbd></td><td>Recarregar</td></tr><tr><td><kbd>Q</kbd> · <kbd>roda do mouse</kbd></td><td>Trocar de arma</td></tr><tr><td><kbd>1</kbd> · <kbd>2</kbd></td><td>Arma principal / secundária</td></tr><tr><td><kbd>E</kbd></td><td>Mirar (alterna)</td></tr><tr><td><kbd>G</kbd></td><td>Explosivo (granada, molotov, mina)</td></tr><tr><td><kbd>F</kbd></td><td>Complementar (fumaça, luz, sinalizador)</td></tr><tr><td><kbd>H</kbd> · <kbd>4</kbd></td><td>Curar</td></tr><tr><td><kbd>Tab (segurar)</kbd></td><td>Placar</td></tr><tr><td><kbd>Setas</kbd></td><td>Mirar sem mouse</td></tr><tr><td><kbd>Esc</kbd></td><td>Pausa e configurações</td></tr><tr><td><kbd>F1</kbd></td><td>Abrir / fechar esta lista</td></tr></table><button class="big" id="cmdsOk">FECHAR</button></div>
 <div class="ov" id="pause"><h1>PAUSA</h1>
   <div class="cfg">
     <label>Sensibilidade no toque<input type="range" id="sens" min="0.3" max="3" step="0.05"></label>
@@ -289,7 +294,7 @@ input[type=color]{width:44px;height:32px;border:0;background:none}
     <label class="ck"><input type="checkbox" id="adsHold"> Mirar só enquanto segura</label>
   </div>
   <p class="keys">O jogo continua para os outros jogadores enquanto você está na pausa.</p>
-  <div class="row"><button class="big ghost" id="hudBtn">AJUSTAR BOTÕES</button><button class="big" id="pok">CONTINUAR</button><button class="big ghost" id="psair">SAIR DA SALA</button></div>
+  <div class="row"><button class="big ghost pcOnly cmdBtn">⌨ COMANDOS</button><button class="big ghost" id="hudBtn">AJUSTAR BOTÕES</button><button class="big" id="pok">CONTINUAR</button><button class="big ghost" id="psair">SAIR DA SALA</button></div>
 </div>
 
 <script src="lib/three.min.js"></script>
