@@ -230,11 +230,12 @@ AS.gearFx = (P) => {
 AS.reward = (r) => {
   if (!r) return 0;
   if (r.modo === 'coop') return 50 + (r.abates | 0) * 25 + (r.onda | 0) * 60 + (r.cabeca | 0) * 10;
-  return 50 + (r.abates | 0) * 100 + (r.cabeca | 0) * 30 + (r.vitoria ? 400 : 0) + Math.min(300, (r.serie | 0) * 50);
+  // oponente R$ 100 · bonde R$ 70 · morador −R$ 50
+  return 50 + (r.abates | 0) * 100 + (r.fac | 0) * 70 - (r.civ | 0) * 50 + (r.cabeca | 0) * 30 + (r.vitoria ? 400 : 0) + Math.min(300, (r.serie | 0) * 50);
 };
 AS.applyResult = (P, r) => {
   const S = P.stats; S.partidas++; S.vitorias += r.vitoria | 0; S.abates += r.abates | 0; S.mortes += r.mortes | 0; S.tiros += r.tiros | 0; S.acertos += r.acertos | 0; S.cabeca += r.cabeca | 0;
-  const g = AS.reward(r); P.dinheiro = (P.dinheiro | 0) + g; P.ultimoGanho = g; return g;
+  const g = AS.reward(r); P.dinheiro = Math.max(0, (P.dinheiro | 0) + g); P.ultimoGanho = g; return g;
 };
 AS.money = v => 'R$ ' + Math.round(v || 0).toLocaleString('pt-BR');
 // tela da loja (usada no Meu Soldado do online e no celular do modo TV)
@@ -256,7 +257,7 @@ AS.shopUI = (el, P, onChange) => {
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const btn = (key, price, owned) => owned ? `<button class="buy ok" disabled>✓ COMPRADO</button>` : `<button class="buy" data-buy="${key}" ${P.dinheiro < price ? 'disabled' : ''}>${AS.money(price)}</button>`;
   const draw = (msg) => {
-    let h = `<div class="shop"><div class="saldo"><span>${AS.money(P.dinheiro)}</span><small>Ganhe dinheiro a cada partida:<br>R$ 100 por abate · R$ 400 pela vitória</small></div><div class="msg">${esc(msg || '')}</div><h4>EQUIPAMENTOS</h4>`;
+    let h = `<div class="shop"><div class="saldo"><span>${AS.money(P.dinheiro)}</span><small>Ganhe dinheiro a cada partida:<br>R$ 100 por abate · R$ 70 por bandido · −R$ 50 por morador</small></div><div class="msg">${esc(msg || '')}</div><h4>EQUIPAMENTOS</h4>`;
     AS.SHOP.gear.forEach(G => {
       const lv = P.gear[G.id] | 0, nx = G.lv[lv];
       h += `<div class="it"><span class="ic">${G.icon}</span><div><b>${G.nome}${lv ? ' · nível ' + lv : ''}</b><small>${esc(nx ? 'Próximo: ' + nx[1] : G.lv[G.lv.length - 1][1])}</small><span class="lv">${G.lv.map((_, k) => `<i class="${k < lv ? 'on' : ''}"></i>`).join('')}</span></div>${nx ? btn('gear:' + G.id, nx[0], false) : '<button class="buy ok" disabled>MÁXIMO</button>'}</div>`;

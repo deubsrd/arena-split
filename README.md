@@ -4,6 +4,12 @@ Jogo de tiro 3D em primeira pessoa com **tela dividida para até 6 jogadores**, 
 
 Ao vivo: https://arena-split.pages.dev
 
+## Novidades v6
+- **TV + online juntos**: o lobby da TV mostra o código da sala e um QR "Jogar de longe". Quem está em outro lugar abre `online.html`, toca em ENTRAR e digita o código: joga na tela do próprio celular, na mesma partida de quem está na TV.
+- **Favela maior**: topo do morro com prédios de 3 andares (rampa por dentro), baixada com prédio em obra, casas quebradas com laje caída e entulho, bandeirinhas do Brasil.
+- **Moradores e bonde** (só na Favela): moradores andam e fogem do tiroteio (matar um custa R$ 50). O bonde, uma facção fictícia de colete e bandana laranja, patrulha e atira em quem aparece (abater vale R$ 70). Oponente continua valendo R$ 100.
+- **Mapa Trincheira**: front de inverno com linhas de trincheira em zigue-zague, degraus de tiro, abrigos cobertos, bunker, terra de ninguém com tanque queimado, ouriços, arame farpado, árvores mortas e neve caindo ao norte.
+
 ## Novidades v5
 - **Mapa Favela**: combate em localidade, vielas, becos, lajes em 3 níveis, escadarias, casas com porta e janela, prédio de 3 andares com laje de sniper, birosca, campinho e rua com motos.
 - **Dinheiro e loja**: cada partida paga R$ 50 + R$ 100 por abate + R$ 30 por tiro na cabeça + R$ 400 pela vitória + bônus de sequência (no coop: por abate e por onda). Com o dinheiro se compra capacete, colete, mochila, bolsa médica, botas, armas e camuflagens (loja no celular e no Meu Soldado).
