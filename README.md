@@ -4,6 +4,16 @@ Jogo de tiro 3D em primeira pessoa com **tela dividida para até 6 jogadores**, 
 
 Ao vivo: https://arena-split.pages.dev
 
+## Novidades v8
+- **Rede mais rápida para quem entra na sala**: o celular do convidado prevê o próprio movimento e corrige só o erro real (antes ele era puxado para trás o tempo todo); os outros jogadores são desenhados à frente pela velocidade; 20 atualizações por segundo; o anfitrião confere o tiro do convidado onde ele viu o alvo; ping e tipo de conexão (direto ou via servidor) no canto da tela; `?lag=200` na URL simula atraso para testes.
+- **TURN da Cloudflare** (opcional, recomendado): `functions/api/turn.js` gera credenciais de retransmissão perto dos jogadores. No Cloudflare: Realtime → TURN Server → criar chave; no projeto Pages, Settings → Variables and Secrets: `TURN_KEY_ID` e `TURN_KEY_API_TOKEN`.
+- **Modos novos**: Rei do morro, Busca e destruição, Resgate de refém, Comboio, Infecção e Battle royale (salto de paraquedas, só faca, gás fechando).
+- **Dia e noite**: noite a cada 5 minutos, com lanterna e feixe de luz dos outros (desligável em Configurações).
+- **Cão de guerra**: 4 abates seguidos soltam um cão que caça o inimigo mais próximo por 40 s.
+- **Missões diárias e patentes**: 3 missões por dia com prêmio em dinheiro; XP por partida sobe de Recruta a General; cores Neon e Ouro exigem patente.
+- **Replay do abate**: ao morrer (jogo online), mostra os últimos segundos pela visão de quem te matou.
+- Sequências: 3 radar · 4 cão · 5 drone · 7 ataque aéreo · 9 RPG.
+
 ## Novidades v7
 - **Loja em todo lugar**: botão 🛒 LOJA com o saldo no menu, na sala, na pausa e no fim da partida (online), e no lobby, fim e tela de renascer (controle da TV).
 - **Captura de bandeira**: pegue a bandeira inimiga e leve até a sua base (a sua precisa estar em casa). Quem carrega anda 10% mais devagar. Bandeira caída volta sozinha em 25 s ou quando um aliado encosta. 3 capturas vencem.

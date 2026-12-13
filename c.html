@@ -117,7 +117,7 @@ input.code{font:700 26px Oswald;letter-spacing:6px;text-transform:uppercase;widt
 <div class="ov" id="lobby">
   <h1 id="lbT">CONECTADO</h1>
   <p id="lbP">Escolha o modo e toque em PRONTO.</p>
-  <div class="seg" id="modes"><button data-m="ffa">TODOS × TODOS</button><button data-m="teams">EQUIPES</button><button data-m="ctf">BANDEIRA</button><button data-m="dom">CONQUISTA</button><button data-m="coop">ZUMBIS</button><button data-m="solo">SÓ BOTS</button></div>
+  <div class="seg" id="modes" style="flex-wrap:wrap"><button data-m="ffa">TODOS × TODOS</button><button data-m="teams">EQUIPES</button><button data-m="ctf">BANDEIRA</button><button data-m="dom">CONQUISTA</button><button data-m="rei">REI DO MORRO</button><button data-m="sd">BOMBA</button><button data-m="ref">REFÉM</button><button data-m="cmb">COMBOIO</button><button data-m="inf">INFECÇÃO</button><button data-m="br">BATTLE ROYALE</button><button data-m="coop">ZUMBIS</button><button data-m="solo">SÓ BOTS</button></div>
   <div class="sets" id="sets"></div>
   <div class="chs" id="chs"></div>
   <div class="kts" id="kts"></div>
@@ -449,7 +449,7 @@ function onMsg(m) {
   if (!m) return;
   if (m.t === 'p') { sendMsg({ t: 'P', ts: m.ts }); return; }
   if (m.t === 'v') vib(m.p);
-  else if (m.t === 'fim') { const g = AS.applyResult(PROF, m); AS.saveProfile(PROF); $('endCash').textContent = `+ ${AS.money(g)} nesta partida · saldo ${AS.money(PROF.dinheiro)}`; showCash(); vib([40, 30, 40]); }
+  else if (m.t === 'fim') { const g = AS.applyResult(PROF, m); AS.saveProfile(PROF); sendProf(); $('endCash').textContent = `+ ${AS.money(g)} nesta partida · saldo ${AS.money(PROF.dinheiro)}` + (PROF.subiu ? ` · 🎖️ PROMOVIDO A ${PROF.subiu.toUpperCase()}` : '') + ((PROF.missOk || []).length ? ` · 🎯 ${PROF.missOk.join(' · ')}` : ''); showCash(); vib([40, 30, 40]); }
   else if (m.t === 'full') { info('TELA CHEIA', `Esta TV aceita até ${m.limit} jogadores.`); }
   else if (m.t === 's') { if (st && m.n && st.n && m.n < st.n && st.n - m.n < 1000) return; st = m; render(); }
 }
@@ -489,9 +489,9 @@ function render() {
     $('modes').querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.m === m.mode));
     $('readyB').textContent = ready ? 'PRONTO ✓ (toque p/ cancelar)' : 'ESTOU PRONTO'; $('readyB').classList.toggle('ready', ready);
     $('lbT').textContent = PROF.nome + ' · JOGADOR ' + slot;
-    $('sets').innerHTML = m.own && m.set ? SETS.filter(([k]) => !(k === 'diff' && !m.set.bots) && !((k === 'time' || k === 'kills') && m.mode === 'coop') && !(k === 'kills' && (m.mode === 'ctf' || m.mode === 'dom'))).map(([k, n, , lab]) => `<span>${n}</span><button data-k="${k}" data-d="-1">◀</button><b>${lab(m.set[k])}</b><button data-k="${k}" data-d="1">▶</button>`).join('') : '';
+    $('sets').innerHTML = m.own && m.set ? SETS.filter(([k]) => !(k === 'diff' && !m.set.bots) && !((k === 'time' || k === 'kills') && m.mode === 'coop') && !(k === 'kills' && ['ctf', 'dom', 'rei', 'sd', 'ref', 'cmb', 'inf', 'br'].includes(m.mode))).map(([k, n, , lab]) => `<span>${n}</span><button data-k="${k}" data-d="-1">◀</button><b>${lab(m.set[k])}</b><button data-k="${k}" data-d="1">▶</button>`).join('') : '';
     $('modes').style.display = m.own ? '' : 'none';
-    $('teamB').style.display = ['teams', 'ctf', 'dom'].includes(m.mode) ? '' : 'none'; $('teamB').textContent = 'EQUIPE ' + (m.team ? 'VERMELHA' : 'AZUL') + ' · TROCAR';
+    $('teamB').style.display = ['teams', 'ctf', 'dom', 'rei', 'sd', 'ref', 'cmb'].includes(m.mode) ? '' : 'none'; $('teamB').textContent = 'EQUIPE ' + (m.team ? 'VERMELHA' : 'AZUL') + ' · TROCAR';
     $('lbP').textContent = (m.own ? 'Você escolhe o modo. ' : 'Modo: ' + (MODE_N[m.mode] ? MODE_N[m.mode].nome : '') + '. ') + (m.mode === 'coop'
       ? 'Zumbis: dá para começar sozinho; os outros entram no meio.'
       : (m.oc ? (m.ord ? 'Todos os outros estão prontos.' : 'Esperando os outros ficarem prontos.') : 'Aguardando outros jogadores (ou bots).')) + ` ${m.nh || 1} conectado(s).`;

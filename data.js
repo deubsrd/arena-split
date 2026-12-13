@@ -71,9 +71,9 @@ AS.PARTS = {
     { id: 'urbano',  nome: 'Urbano',    c: 0x8a9098, p: 400 },
     { id: 'sangue',  nome: 'Vermelho',  c: 0x8a1f1a, p: 600 },
     { id: 'cobalto', nome: 'Cobalto',   c: 0x2a4fa8, p: 600 },
-    { id: 'neon',    nome: 'Neon',      c: 0x23d6a0, p: 900 },
+    { id: 'neon',    nome: 'Neon',      c: 0x23d6a0, p: 900, r: 3 },
     { id: 'rosa',    nome: 'Rosa',      c: 0xe26aa8, p: 900 },
-    { id: 'ouro',    nome: 'Ouro puro', c: 0xf2c94c, p: 3000 }] }
+    { id: 'ouro',    nome: 'Ouro puro', c: 0xf2c94c, p: 3000, r: 10 }] }
 };
 AS.partAllowed = (wid, part) => {
   const W = AS.WEAP[wid]; if (!W || W.melee) return false;
@@ -187,6 +187,7 @@ AS.fixProfile = (p) => {
   o.dinheiro = Math.max(0, Math.floor(+o.dinheiro || 0));
   o.gear = Object.assign({}, d.gear, o.gear || {});
   Object.keys(o.gear).forEach(k => { const G = AS.SHOP.gear.find(g => g.id === k); o.gear[k] = G ? Math.max(0, Math.min(G.lv.length, o.gear[k] | 0)) : 0; });
+  o.xp = Math.max(0, o.xp | 0); if (!o.miss || typeof o.miss !== 'object') o.miss = null;
   o.own = Array.isArray(o.own) ? o.own.filter(x => typeof x === 'string').slice(0, 80) : [];
   // arma ou cor que ainda não foi comprada volta para a padrão
   o.kits.forEach((k, i) => { const dk = AS.defKit(i);
@@ -233,9 +234,39 @@ AS.reward = (r) => {
   // oponente R$ 100 · bonde R$ 70 · morador −R$ 50
   return 50 + (r.abates | 0) * 100 + (r.fac | 0) * 70 - (r.civ | 0) * 50 + (r.cap | 0) * 150 + (r.cabeca | 0) * 30 + (r.vitoria ? 400 : 0) + Math.min(300, (r.serie | 0) * 50);
 };
+/* ---------------- patentes (XP de cada partida) ---------------- */
+AS.RANKS = [[0, 'Recruta', 'REC'], [200, 'Soldado', 'SD'], [500, 'Cabo', 'CB'], [900, '3º Sargento', '3º SGT'], [1400, '2º Sargento', '2º SGT'], [2000, '1º Sargento', '1º SGT'], [2800, 'Subtenente', 'ST'],
+  [3800, 'Aspirante', 'ASP'], [5000, '2º Tenente', '2º TEN'], [6500, '1º Tenente', '1º TEN'], [8500, 'Capitão', 'CAP'], [11000, 'Major', 'MAJ'], [14000, 'Tenente-Coronel', 'TC'], [18000, 'Coronel', 'CEL'], [24000, 'General', 'GEN']];
+AS.rank = xp => { let i = 0; while (i < AS.RANKS.length - 1 && xp >= AS.RANKS[i + 1][0]) i++; const R = AS.RANKS[i], N = AS.RANKS[i + 1]; return { i, nome: R[1], sig: R[2], de: R[0], ate: N ? N[0] : null, prox: N ? N[1] : null }; };
+AS.xpOf = r => 25 + (r.abates | 0) * 10 + (r.cabeca | 0) * 5 + (r.vitoria ? 60 : 0) + (r.cap | 0) * 30 + (r.fac | 0) * 5;
+/* ---------------- missões diárias ---------------- */
+AS.MISS_POOL = [
+  { id: 'abates', nome: 'Faça 15 abates', key: 'abates', meta: 15, premio: 400 },
+  { id: 'cabeca', nome: 'Acerte 8 tiros na cabeça', key: 'cabeca', meta: 8, premio: 350 },
+  { id: 'vit', nome: 'Vença 1 partida', key: 'vitoria', meta: 1, premio: 500 },
+  { id: 'cap', nome: 'Faça 2 capturas ou objetivos', key: 'cap', meta: 2, premio: 450 },
+  { id: 'part', nome: 'Jogue 3 partidas', key: 'partidas', meta: 3, premio: 300 },
+  { id: 'serie', nome: 'Faça 5 abates seguidos', key: 'serie', meta: 5, premio: 500, max: true },
+  { id: 'bonde', nome: 'Abata 3 do bonde na Favela', key: 'fac', meta: 3, premio: 350 },
+  { id: 'abates2', nome: 'Faça 30 abates', key: 'abates', meta: 30, premio: 700 }];
+AS.today = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+AS.missions = P => {
+  const day = AS.today();
+  if (!P.miss || P.miss.day !== day) { let h = 0; for (const c of day) h = (h * 31 + c.charCodeAt(0)) >>> 0; const pool = AS.MISS_POOL.slice(), L = [];
+    while (L.length < 3 && pool.length) { h = (h * 1103515245 + 12345) >>> 0; const M = pool.splice(h % pool.length, 1)[0]; if (!L.some(x => x.key === M.key)) L.push({ id: M.id, prog: 0, done: false }); }
+    P.miss = { day, list: L }; }
+  return P.miss.list.map(x => Object.assign({}, AS.MISS_POOL.find(M => M.id === x.id), x));
+};
 AS.applyResult = (P, r) => {
   const S = P.stats; S.partidas++; S.vitorias += r.vitoria | 0; S.abates += r.abates | 0; S.mortes += r.mortes | 0; S.tiros += r.tiros | 0; S.acertos += r.acertos | 0; S.cabeca += r.cabeca | 0;
-  const g = AS.reward(r); P.dinheiro = Math.max(0, (P.dinheiro | 0) + g); P.ultimoGanho = g; return g;
+  let g = AS.reward(r);
+  // patente
+  const r0 = AS.rank(P.xp | 0).i; P.xp = (P.xp | 0) + AS.xpOf(r); const r1 = AS.rank(P.xp).i; P.subiu = r1 > r0 ? AS.rank(P.xp).nome : '';
+  // missões do dia
+  AS.missions(P); P.missOk = [];
+  P.miss.list.forEach(x => { const M = AS.MISS_POOL.find(m => m.id === x.id); if (!M || x.done) return; const v = M.key === 'partidas' ? 1 : (r[M.key] | 0);
+    x.prog = M.max ? Math.max(x.prog, v) : x.prog + v; if (x.prog >= M.meta) { x.prog = M.meta; x.done = true; g += M.premio; P.missOk.push(M.nome + ' +' + AS.money(M.premio)); } });
+  P.dinheiro = Math.max(0, (P.dinheiro | 0) + g); P.ultimoGanho = g; return g;
 };
 AS.money = v => 'R$ ' + Math.round(v || 0).toLocaleString('pt-BR');
 // tela da loja (usada no Meu Soldado do online e no celular do modo TV)
@@ -257,7 +288,11 @@ AS.shopUI = (el, P, onChange) => {
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const btn = (key, price, owned) => owned ? `<button class="buy ok" disabled>✓ COMPRADO</button>` : `<button class="buy" data-buy="${key}" ${P.dinheiro < price ? 'disabled' : ''}>${AS.money(price)}</button>`;
   const draw = (msg) => {
-    let h = `<div class="shop"><div class="saldo"><span>${AS.money(P.dinheiro)}</span><small>Ganhe dinheiro a cada partida:<br>R$ 100 por abate · R$ 150 por captura · R$ 70 por bandido · −R$ 50 por morador</small></div><div class="msg">${esc(msg || '')}</div><h4>EQUIPAMENTOS</h4>`;
+    const RK = AS.rank(P.xp | 0), pc = RK.ate ? Math.round(((P.xp | 0) - RK.de) / (RK.ate - RK.de) * 100) : 100;
+    let h = `<div class="shop"><div class="saldo"><span>${AS.money(P.dinheiro)}</span><small>Ganhe dinheiro a cada partida:<br>R$ 100 por abate · R$ 150 por captura · R$ 70 por bandido · −R$ 50 por morador</small></div>`
+      + `<div class="it"><span class="ic">🎖️</span><div><b>${esc(RK.nome)} · ${P.xp | 0} XP</b><small>${RK.prox ? 'Próxima patente: ' + esc(RK.prox) + ' em ' + (RK.ate - (P.xp | 0)) + ' XP' : 'Patente máxima'}</small><span class="lv"><i class="on" style="width:${pc}%;max-width:none;flex:none"></i></span></div></div>`
+      + `<h4>MISSÕES DE HOJE</h4>` + AS.missions(P).map(M => `<div class="it"><span class="ic">${M.done ? '✅' : '🎯'}</span><div><b>${esc(M.nome)}</b><small>${M.prog}/${M.meta} · prêmio ${AS.money(M.premio)}</small><span class="lv"><i class="on" style="width:${Math.round(M.prog / M.meta * 100)}%;max-width:none;flex:none"></i></span></div></div>`).join('')
+      + `<div class="msg">${esc(msg || '')}</div><h4>EQUIPAMENTOS</h4>`;
     AS.SHOP.gear.forEach(G => {
       const lv = P.gear[G.id] | 0, nx = G.lv[lv];
       h += `<div class="it"><span class="ic">${G.icon}</span><div><b>${G.nome}${lv ? ' · nível ' + lv : ''}</b><small>${esc(nx ? 'Próximo: ' + nx[1] : G.lv[G.lv.length - 1][1])}</small><span class="lv">${G.lv.map((_, k) => `<i class="${k < lv ? 'on' : ''}"></i>`).join('')}</span></div>${nx ? btn('gear:' + G.id, nx[0], false) : '<button class="buy ok" disabled>MÁXIMO</button>'}</div>`;
@@ -265,7 +300,7 @@ AS.shopUI = (el, P, onChange) => {
     h += `<h4>ARMAS</h4>`;
     Object.entries(AS.SHOP.weapons).forEach(([id, p]) => { const W = AS.WEAP[id]; h += `<div class="it"><span class="ic">${W.slot === 'pri' ? '🔫' : '🔫'}</span><div><b>${W.name}</b><small>${esc({ ak: 'Fuzil pesado: mais dano, mais recuo.', burst: 'Rajada de 3 tiros, muito precisa.', mpistol: 'Secundária automática para combate de perto.', launcher: 'Granada explosiva que estoura no impacto.' }[id] || '')}</small></div>${btn('w:' + id, p, AS.owns(P, id))}</div>`; });
     h += `<h4>CORES DE ARMA</h4>`;
-    AS.PARTS.skin.ops.filter(o => o.p).forEach(o => { h += `<div class="it"><span class="ic"><span class="sw" style="background:#${o.c.toString(16).padStart(6, '0')}"></span></span><div><b>${esc(o.nome)}</b><small>Aplica em qualquer arma no editor de kits.</small></div>${btn('s:' + o.id, o.p, AS.owns(P, 'skin:' + o.id))}</div>`; });
+    AS.PARTS.skin.ops.filter(o => o.p).forEach(o => { const lock = o.r && RK.i < o.r && !AS.owns(P, 'skin:' + o.id); h += `<div class="it"><span class="ic"><span class="sw" style="background:#${o.c.toString(16).padStart(6, '0')}"></span></span><div><b>${esc(o.nome)}</b><small>${lock ? '🔒 Libera na patente ' + esc(AS.RANKS[o.r][1]) : 'Aplica em qualquer arma no editor de kits.'}</small></div>${lock ? '<button class="buy" disabled>🔒</button>' : btn('s:' + o.id, o.p, AS.owns(P, 'skin:' + o.id))}</div>`; });
     el.innerHTML = h + '</div>';
   };
   el.onclick = e => {
@@ -273,7 +308,7 @@ AS.shopUI = (el, P, onChange) => {
     const [k, id] = b.dataset.buy.split(':'); let price = 0, ok = false, nome = '';
     if (k === 'gear') { const G = AS.SHOP.gear.find(g => g.id === id), lv = P.gear[id] | 0; if (!G || !G.lv[lv]) return; price = G.lv[lv][0]; nome = G.nome + ' nível ' + (lv + 1); if (P.dinheiro >= price) { P.gear[id] = lv + 1; ok = true; } }
     else if (k === 'w') { price = AS.SHOP.weapons[id]; nome = AS.WEAP[id].name; if (P.dinheiro >= price && !AS.owns(P, id)) { P.own.push(id); ok = true; } }
-    else if (k === 's') { const o = AS.PARTS.skin.ops.find(x => x.id === id); price = o.p; nome = 'Cor ' + o.nome; if (P.dinheiro >= price && !AS.owns(P, 'skin:' + id)) { P.own.push('skin:' + id); ok = true; } }
+    else if (k === 's') { const o = AS.PARTS.skin.ops.find(x => x.id === id); price = o.p; nome = 'Cor ' + o.nome; if (o.r && AS.rank(P.xp | 0).i < o.r) return draw('Precisa da patente ' + AS.RANKS[o.r][1] + '.'); if (P.dinheiro >= price && !AS.owns(P, 'skin:' + id)) { P.own.push('skin:' + id); ok = true; } }
     if (ok) { P.dinheiro -= price; AS.saveProfile(P); if (onChange) onChange(); draw('Comprado: ' + nome); }
     else draw('Dinheiro insuficiente.');
   };
@@ -290,6 +325,12 @@ AS.MODES = {
   teams: { nome: 'EQUIPES',             desc: 'Azul × vermelha. Sem fogo amigo. Placar por equipe.' },
   ctf:   { nome: 'CAPTURA DE BANDEIRA', desc: 'Pegue a bandeira inimiga e leve até a sua base. 3 capturas vencem.' },
   dom:   { nome: 'CONQUISTA',           desc: 'Domine os pontos A, B e C. Cada ponto seu soma pontos; 150 vence.' },
+  rei:   { nome: 'REI DO MORRO',        desc: 'Uma zona só, que muda de lugar a cada minuto. Quem fica nela pontua; 100 vence.' },
+  sd:    { nome: 'BUSCA E DESTRUIÇÃO',  desc: 'Rodadas sem renascer. Azul planta a bomba em A ou C, vermelha defende e desarma. 4 rodadas vencem.' },
+  ref:   { nome: 'RESGATE DE REFÉM',    desc: 'Azul tira o refém do cativeiro vermelho e leva até o helicóptero. 2 resgates vencem.' },
+  cmb:   { nome: 'COMBOIO',             desc: 'Azul escolta o caminhão até a base vermelha; ele só anda com azul perto e sem vermelho.' },
+  inf:   { nome: 'INFECÇÃO',            desc: 'Começa com 1 infectado de faca. Quem ele mata vira infectado. Sobreviva até o fim.' },
+  br:    { nome: 'BATTLE ROYALE',       desc: 'Todos saltam de paraquedas só com faca. Armas no chão, gás fechando, sem renascer. Último de pé vence.' },
   coop:  { nome: 'NÓS × ZUMBIS',        desc: 'Cooperativo em ondas, até 6 jogadores.' }
 };
 })(typeof window !== 'undefined' ? window : globalThis);

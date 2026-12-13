@@ -911,7 +911,7 @@ function breakCrate(c, by) {
 /* ================= agentes: jogadores humanos (0..5) e bots (6..) ================= */
 const AG = [];                                    // todos os agentes
 const H = [];                                     // humanos por vaga (0..5)
-let mode = ['solo', 'ffa', 'teams', 'ctf', 'dom', 'coop'].includes(store('as-mode')) ? store('as-mode') : 'ffa';
+let mode = ['solo', 'ffa', 'teams', 'ctf', 'dom', 'rei', 'inf', 'br', 'sd', 'ref', 'cmb', 'coop'].includes(store('as-mode')) ? store('as-mode') : 'ffa';
 const SET = Object.assign({ map: 'campo', time: 360, kills: 20, bots: 3, diff: 'medio', split: 'auto' }, (() => { try { return JSON.parse(store('as-set')) || {}; } catch (e) { return {}; } })());
 const DIFF = {
   facil:   { nome: 'FÁCIL',   react: .8,  err: .11,  turn: 2.6, aggr: .35, cover: .2, exp: .15, burst: .35 },
@@ -955,11 +955,11 @@ for (let i = 0; i < MAXH; i++) H.push(newAgent(i, false));
 const BOTS = [];
 function ensureBots(n) { while (BOTS.length < n) BOTS.push(newAgent(MAXH + BOTS.length, true)); }
 const living = () => AG.filter(a => a.active);
-const TM = () => mode === 'teams' || mode === 'ctf' || mode === 'dom', OBJM = () => mode === 'ctf' || mode === 'dom';
+const TM = () => ['teams', 'ctf', 'dom', 'rei', 'inf', 'sd', 'ref', 'cmb'].includes(mode), OBJM = () => ['ctf', 'dom', 'rei', 'sd', 'ref', 'cmb'].includes(mode), NOKL = () => OBJM() || mode === 'inf' || mode === 'br';
 const enemies = (a, b) => a !== b && !(mode === 'coop') && !(TM() && a.team === b.team);
 const sameSide = (a, b) => a === b || mode === 'coop' || (TM() && a.team === b.team);
 const agColor = a => TM() ? AS.TEAMCOL[a.team] : a.color;
-const agLabel = a => `<b style="color:${agColor(a)}">${esc(a.name)}</b>`;
+const agLabel = a => `<b style="color:${agColor(a)}">${!a.bot && a.prof && AS.rank ? '<small style="opacity:.75">' + AS.rank(a.prof.xp | 0).sig + '</small> ' : ''}${esc(a.name)}</b>`;
 
 /* ---------- personagem 3D ---------- */
 function setChar(a, id) {
@@ -1021,6 +1021,7 @@ function resetLoadout(a) {
   a.expT = K.exp; a.expN = 2 + fx.exp; a.tacT = K.tac; a.tacN = 2 + fx.tac; a.med = Math.max(a.med | 0, fx.med); a.ar = Math.max(a.ar | 0, fx.armor);
   if (fx.ammo !== 1) a.slots.forEach(n => { if (n && a.w[n]) a.w[n].res = Math.round(a.w[n].res * fx.ammo); });
   setWeapon(a, a.slots[0]);
+  if (mode === 'inf' && a.inf) { a.w = {}; a.st = {}; a.slots = [null, null]; giveWeapon(a, 'sec', 'knife', {}); setWeapon(a, 'knife'); a.expN = 0; a.tacN = 1; }
 }
 function setWeapon(a, k) {
   a.cur = k; a.rl = 0; a.swapT = .35; a.healT = 0;
@@ -1055,6 +1056,7 @@ function spawn(a, first) {
   a.body.visible = a.active; a.body.rotation.set(0, 0, 0);
   if (a.char) { a.char.curName = ''; a.char.play('parado', 0); }
   resetLoadout(a);
+  if (mode === 'inf' && a.inf) a.hp = 150;
   if (a.ai) a.ai.tg = null;
   if (a.i === ME && ROLE === 'host') { LOCAL.yaw = a.yaw; LOCAL.pitch = 0; }
 }
@@ -1431,7 +1433,7 @@ function drawMini(p) {
   g.drawImage(mmBase, -(p.pos.x + o) * MM_S, -(p.pos.z + o) * MM_S);
   g.setTransform(1, 0, 0, 1, 0, 0);
   const dot = (x, z, col, r) => { const dx = (x - p.pos.x) * sc, dz = (z - p.pos.z) * sc, cs = Math.cos(p.yaw), sn = Math.sin(p.yaw); const rx = dx * cs - dz * sn, rz = dx * sn + dz * cs; g.fillStyle = col; g.beginPath(); g.arc(c + rx, c + rz, r, 0, 7); g.fill(); };
-  PICK.forEach(k => { if (k.active && k.type !== 'hp' && k.type !== 'ammo') dot(k.x, k.z, '#' + PCOL[k.type].toString(16).padStart(6, '0'), 2.2); });
+  PICK.forEach(k => { if (k.active && k.type !== 'hp' && k.type !== 'ammo') dot(k.x, k.z, '#' + (PCOL[k.type] || 0xdddddd).toString(16).padStart(6, '0'), 2.2); });
   HORSES.forEach(h => { if (!h.rider) dot(h.pos.x, h.pos.z, '#c08a4a', 3); });
   if (mode === 'coop') ZOMB.forEach(z => { if (z.alive) dot(z.pos.x, z.pos.z, z.type === 'b' ? '#ff9f1a' : '#ff3b30', z.type === 'b' ? 4.5 : 3); });
   const myMark = TM() ? 'T' + p.team : p.i;
@@ -1491,12 +1493,13 @@ function drawHUD(p, dt) {
 let state = 'menu', countT = 0, matchT = CFG.time, pausedFrom = false, teamK = [0, 0];
 function saveSet() { store('as-set', JSON.stringify(SET)); }
 const SETROWS = [
-  { k: 'mode', nome: 'Modo', ops: () => ['ffa', 'teams', 'ctf', 'dom', 'coop', 'solo'], lab: v => AS.MODES[v].nome },
+  { k: 'mode', nome: 'Modo', ops: () => ['ffa', 'teams', 'ctf', 'dom', 'rei', 'sd', 'ref', 'cmb', 'inf', 'br', 'coop', 'solo'], lab: v => AS.MODES[v].nome },
   { k: 'map', nome: 'Mapa', ops: () => MAPORDER, lab: v => (MAPS[v] || MAPS.campo).name },
-  { k: 'time', nome: 'Tempo', ops: () => [180, 300, 360, 480, 600, 900], lab: v => (v / 60) + ' min', hide: () => mode === 'coop' || OBJM() },
+  { k: 'time', nome: 'Tempo', ops: () => [180, 300, 360, 480, 600, 900], lab: v => (v / 60) + ' min', hide: () => mode === 'coop' || NOKL() },
   { k: 'kills', nome: 'Limite de abates', ops: () => [10, 20, 30, 50], lab: v => v + (TM() ? ' por equipe' : ''), hide: () => mode === 'coop' },
   { k: 'bots', nome: 'Bots', ops: () => [0, 1, 2, 3, 4, 5], lab: v => v ? v + ' bot' + (v > 1 ? 's' : '') : 'nenhum' },
   { k: 'diff', nome: 'Dificuldade dos bots', ops: () => ['facil', 'medio', 'dificil'], lab: v => DIFF[v].nome, hide: () => !SET.bots },
+  { k: 'noite', nome: 'Dia e noite', ops: () => ['on', 'off'], lab: v => v === 'off' ? 'sempre dia' : 'noite a cada 5 min' },
   { k: 'split', nome: 'Equipes', ops: () => ['auto', 'manual'], lab: v => v === 'auto' ? 'divisão automática' : 'cada um escolhe', hide: () => !TM() }
 ];
 function getSet(k) { return k === 'mode' ? mode : SET[k]; }
@@ -1550,7 +1553,7 @@ function resetMatch() {
   autoTeams();
   if (TM() && SET.split === 'manual') BOTS.forEach(b => { if (!b.active) return; const n0 = AG.filter(a => a.active && a.team === 0).length, n1 = AG.filter(a => a.active && a.team === 1).length; b.team = n0 <= n1 ? 0 : 1; });
   if (mode === 'coop') AG.forEach(a => a.team = 0);
-  matchId++; supplyT = 75; npcReset(); objReset(); AG.forEach(a => { if (a.drone) endDrone(a, ''); a.droneReady = false; a.droneC = null; a.civK = a.facK = 0; a.kills = a.deaths = a.shots = a.hits = a.heads = a.zk = 0; a.streak = a.bestStreak = a.zs = 0; a.med = 1; a.markT = 0; a.won = false; if (a.char) a.char.setColor(agColor(a)); a.mk.material.color.set(agColor(a)); if (a.active) spawn(a, true); else { a.alive = false; a.body.visible = false; } });
+  matchId++; supplyT = 75; DOGS.forEach(d => { d.on = false; d.g.visible = false; }); KC.on = false; KREC.length = 0; npcReset(); objReset(); mxReset(); AG.forEach(a => { if (a.drone) endDrone(a, ''); a.droneReady = false; a.droneC = null; a.civK = a.facK = 0; a.kills = a.deaths = a.shots = a.hits = a.heads = a.zk = 0; a.streak = a.bestStreak = a.zs = 0; a.med = 1; a.markT = 0; a.won = false; if (a.char) a.char.setColor(agColor(a)); a.mk.material.color.set(agColor(a)); if (a.active) spawn(a, true); else { a.alive = false; a.body.visible = false; } });
   PICK.forEach(k => { if (k.drop !== undefined) { k.active = false; k.mesh.visible = k.ring.visible = false; k.dead = true; } else { k.active = true; k.mesh.visible = k.ring.visible = true; } });
   BARRELS.forEach(b => { b.alive = true; b.m.visible = true; b.o.off = false; b.hp = 30; });
   CRATES.forEach(c => { c.alive = true; c.m.visible = true; c.o.off = false; c.hp = 55; });
@@ -1568,25 +1571,32 @@ function toLobby() { if (ROLE !== 'host' && ROLE !== 'tv') return; if (ROLE === 
 function standings() { return AG.filter(a => a.active).sort((a, b) => (mode === 'coop' ? b.zk - a.zk : b.kills - a.kills) || a.deaths - b.deaths); }
 function endMatch() {
   if (state === 'end') return;
+  if (!modeWin) {
+    if (mode === 'inf') modeWin = { team: AG.some(a => a.active && !a.inf) ? 0 : 1 };
+    else if (mode === 'ref' || mode === 'cmb') modeWin = { team: 1 };
+    else if (mode === 'br') { const v = AG.filter(a => a.active && a.alive).sort((x, y) => y.kills - x.kills); modeWin = { ag: v[0] || null }; }
+  }
   const prev = state; state = 'end';
   const L = standings(), top = L[0];
   sfx('go');
   AG.forEach(p => {
     if (p.bot || !p.active) return;
-    p.won = mode === 'coop' ? false : TM() ? TSCORE(p.team) > TSCORE(1 - p.team) : p === top && !(L[1] && L[1].kills === top.kills);
+    p.won = modeWin ? (modeWin.team !== undefined ? p.team === modeWin.team : p === modeWin.ag) : mode === 'coop' ? false : TM() ? TSCORE(p.team) > TSCORE(1 - p.team) : p === top && !(L[1] && L[1].kills === top.kills);
     vib(p, p.won ? [80, 60, 80, 60, 200] : 400);
     const r = { cap: Math.floor(p.caps || 0), civ: p.civK | 0, fac: p.facK | 0, abates: mode === 'coop' ? p.zk : p.kills, mortes: p.deaths, tiros: p.shots, acertos: p.hits, cabeca: p.heads, vitoria: p.won ? 1 : 0, modo: mode, onda: wave, serie: p.bestStreak | 0 };
     if (ROLE === 'tv') { if (p.net) PEV(p, ['fim', r]); else send(p, Object.assign({ t: 'fim' }, r)); } else if (p.i === ME) addStats(r); else PEV(p, ['fim', r]);
   });
   onStateChange(prev, state);
 }
-function addStats(r) { const P = AS.loadProfile(); const g = AS.applyResult(P, r); AS.saveProfile(P); if (typeof PROF !== 'undefined') PROF = P; const e = $('ganho'); if (e) e.textContent = `+ ${AS.money(g)} nesta partida · saldo ${AS.money(P.dinheiro)}`; }
+function addStats(r) { const P = AS.loadProfile(); const g = AS.applyResult(P, r); AS.saveProfile(P); if (typeof PROF !== 'undefined') PROF = P; const e = $('ganho'); if (e) e.textContent = `+ ${AS.money(g)} nesta partida · saldo ${AS.money(P.dinheiro)}` + (P.subiu ? ` · 🎖️ PROMOVIDO A ${P.subiu.toUpperCase()}` : '') + ((P.missOk || []).length ? ` · 🎯 ${P.missOk.join(' · ')}` : ''); pushProf && pushProf(); }
 let supplyT = 75;
 const rewardOf = a => AS.reward({ cap: Math.floor(a.caps || 0), civ: a.civK | 0, fac: a.facK | 0, modo: mode, abates: mode === 'coop' ? a.zk : a.kills, cabeca: a.heads, vitoria: a.won ? 1 : 0, onda: wave, serie: a.bestStreak | 0 });
 function endScreen() {
   const L = standings(), top = L[0];
   let title = '', col = '#fff';
   if (mode === 'coop') { title = `FIM · ONDA ${wave}`; col = 'var(--zed)'; }
+  else if (modeWin && modeWin.team !== undefined) { title = mode === 'inf' ? (modeWin.team ? '☣ OS INFECTADOS VENCERAM' : '🧍 OS HUMANOS SOBREVIVERAM') : `EQUIPE ${AS.TEAMNOME[modeWin.team]} VENCEU`; col = mode === 'inf' && modeWin.team ? '#5fd04a' : AS.TEAMCOL[modeWin.team]; }
+  else if (modeWin && modeWin.ag) { title = `🏆 ${modeWin.ag.name} VENCEU`; col = agColor(modeWin.ag); }
   else if (TM()) { const s0 = TSCORE(0), s1 = TSCORE(1); title = s0 === s1 ? 'EMPATE' : `EQUIPE ${AS.TEAMNOME[s0 > s1 ? 0 : 1]} VENCEU`; col = s0 === s1 ? '#fff' : AS.TEAMCOL[s0 > s1 ? 0 : 1]; }
   else if (top) { const tie = L[1] && L[1].kills === top.kills; title = tie ? 'EMPATE' : `${top.name} VENCEU`; col = tie ? '#fff' : agColor(top); }
   $('winT').textContent = title; $('winT').style.color = col;
@@ -1607,6 +1617,7 @@ function firstHit(p, origin, dir, range) {
     if (u.ag) { const o = u.ag; if (o === p || !o.alive || !o.active || !enemies(p, o)) continue; }
     if (u.z && !u.z.alive) continue;
     if (u.npc && !u.npc.alive) continue;
+    if (u.dog && (!u.dog.on || !enemies(p, u.dog.own))) continue;
     if (u.droneOf && (u.droneOf === p || !u.droneOf.drone || !enemies(p, u.droneOf))) continue;
     if (u.barrel && !u.barrel.alive) continue;
     if (u.crate && !u.crate.alive) continue;
@@ -1675,6 +1686,8 @@ function fire(p) {
       if (o.inv <= 0) { dmgTotal += d; hitAny = true; head = head || u.head; victim = o; }
     } else if (u.z) {
       spark(h.point, 0x3f6b1c); hitAny = true; head = head || u.head; hurtZombie(u.z, d, p, u.head, h.point, W.push * 2);
+    } else if (u.dog) {
+      spark(h.point, 0xb0121a); hitAny = true; hurtDog(u.dog, d, p);
     } else if (u.droneOf) {
       spark(h.point, 0xffcc55); hitAny = true; hurtDrone(u.droneOf, d, p);
     } else if (u.npc) {
@@ -1765,13 +1778,17 @@ function damage(v, d, a, what, from, quiet) {
     return;
   }
   v.rt = CFG.respawn;
+  if (NORESP()) v.rt = 1e9;
+  if (mode === 'inf') { v.rt = 2.5; if (!v.inf) infect(v); }
+  if (v.bomb && MX.sd) { MX.sd.bombDrop = v.pos.clone(); v.bomb = false; }
   if (a && a !== v) {
     a.kills++; if (a.drone && !a.drone.end) { a.drone.kills++; a.drone.end = .8; } if (TM()) teamK[a.team]++; KST[what] = (KST[what] || 0) + 1;
     a.streak = (a.streak | 0) + 1; a.bestStreak = Math.max(a.bestStreak | 0, a.streak); streakReward(a, a.streak);
     vib(a, [30, 40, 60]); note(a, 'ABATE  +1');
     feed(`${agLabel(a)} ✕ ${agLabel(v)} · ${what}`);
+    if (!v.bot) { if (v.i === ME && ROLE === 'host') killcamStart(a.i); else PEV(v, ['kc', a.i]); }
     const lim = SET.kills;
-    if (!OBJM() && (TM() ? teamK[a.team] : a.kills) >= lim) setTimeout(() => { if (state === 'play') endMatch(); }, 900);
+    if (!NOKL() && (TM() ? teamK[a.team] : a.kills) >= lim) setTimeout(() => { if (state === 'play') endMatch(); }, 900);
   } else if (what === NPCW) { feed(`${agLabel(v)} foi abatido pelo bonde`); } else { v.kills = Math.max(0, v.kills - 1); feed(`${agLabel(v)} ${what === 'QUEDA' ? 'caiu de muito alto' : 'se explodiu'} · −1`); }
 }
 /* ---------- sequência de abates sem morrer: 3 radar · 5 ataque aéreo · 7 caixa com RPG ---------- */
@@ -1780,6 +1797,7 @@ function streakReward(a, n) {
   if (!a || !a.active) return;
   const nt = (txt) => note(a, txt, true);
   if (n === 3) { radar(a); nt('3 SEGUIDOS · RADAR ATIVO'); feed(`${agLabel(a)} ativou o RADAR`); }
+  else if (n === 4) { spawnDog(a); nt('4 SEGUIDOS · CÃO DE GUERRA'); }
   else if (n === 5 && !a.bot && mode !== 'coop') { a.droneReady = true; nt('5 SEGUIDOS · DRONE PRONTO: aperte MONTAR (V)'); feed(`${agLabel(a)} ganhou um DRONE`); vib(a, [40, 40, 40, 40, 80]); }
   else if (n === 5 || n === 7) { if (airStrike(a)) { nt(n + ' SEGUIDOS · ATAQUE AÉREO'); feed(`${agLabel(a)} chamou um ATAQUE AÉREO`); } }
   else if (n === 9) { supplyDrop(a.pos.x, a.pos.z, a); nt('9 SEGUIDOS · RPG CHEGANDO'); feed(`${agLabel(a)} ganhou uma caixa com RPG`); }
@@ -2113,9 +2131,9 @@ function updatePlayer(p, dt) {
     else p.crouch = !p.crouch;
   }
   if (p.sprint && p.crouch && p.slideT <= 0) p.crouch = false;
-  const spd = CFG.speed * (p.sprint ? 1.6 : 1) * (p.crouch ? .5 : 1) * (p.ads > .5 ? .6 : 1) * (p.onLadder ? .35 : 1) * (p.healT > 0 ? .4 : 1) * (W.slow || 1) * ((p.gfx && p.gfx.speed) || 1) * (p.flag ? .9 : 1);
+  const spd = CFG.speed * (p.sprint ? 1.6 : 1) * (p.crouch ? .5 : 1) * (p.ads > .5 ? .6 : 1) * (p.onLadder ? .35 : 1) * (p.healT > 0 ? .4 : 1) * (W.slow || 1) * ((p.gfx && p.gfx.speed) || 1) * (p.flag ? .9 : 1) * (p.inf ? 1.2 : 1) * (p.esc ? .85 : 1);
   const wx = (c * mx - s * my) * spd, wz = (-s * mx - c * my) * spd;
-  let acc = p.ground ? 42 : 11; if (p.slideT > 0) { p.slideT -= dt; acc = 2.5; } if (p.stun > 0) acc = 6;
+  let acc = p.ground ? 42 : p.chute ? 30 : 11; if (p.slideT > 0) { p.slideT -= dt; acc = 2.5; } if (p.stun > 0) acc = 6;
   const ddx = wx - p.vel.x, ddz = wz - p.vel.y, dl = Math.hypot(ddx, ddz), stp = acc * dt;
   if (dl <= stp) p.vel.set(wx, wz); else { p.vel.x += ddx / dl * stp; p.vel.y += ddz / dl * stp; }
   p.pos.x += p.vel.x * dt; p.pos.z += p.vel.y * dt;
@@ -2123,7 +2141,7 @@ function updatePlayer(p, dt) {
   if (!p.onLadder) {
     p.coy = p.ground ? .12 : (p.coy || 0) - dt; p.jbuf = jumpPressed ? .14 : (p.jbuf || 0) - dt; // pulo perdoa um instante depois da beirada e antes de tocar o chão
     if (p.jbuf > 0 && (p.ground || p.coy > 0) && p.vy <= .1) { p.jbuf = 0; p.coy = 0; p.vy = CFG.jump; p.ground = false; if (p.crouch && p.slideT <= 0) p.crouch = false; if (p.slideT > 0) { p.slideT = 0; p.vel.multiplyScalar(1.1); } }
-    p.vy -= CFG.gravity * dt;
+    p.vy -= CFG.gravity * dt; if (p.chute) p.vy = Math.max(p.vy, -4.5);
   }
   const wasGround = p.ground;
   p.pos.y += p.vy * dt;
@@ -2334,7 +2352,7 @@ function snapFor(p) {
     sl2: p.slots.map(s => s ? [s, (p.w[s] && p.w[s].parts) || {}] : null), won: p.won ? 1 : 0, rec: 0 };
   const ev = EVQ.slice(), pev = p.pev || []; p.pev = [];
   const ho = HORSES.map(h => [r2(h.pos.x), r2(h.pos.y), r2(h.pos.z), +h.yaw.toFixed(2), h.rider ? h.rider.i : -1, +h.sp.toFixed(1)]);
-  return { t: 'w', n: ++snapN, mp: MAPID, ho, nc: npcOn() ? npcSnap() : 0, st: state, mode, tm: Math.ceil(matchT), cd: r2(countT), wave, zl: toSpawn + zAlive(), it: r2(interT), tk: teamK, ts: teamS, ob: objSnap(), dn: droneSnap(), me, a, z, pk, dr, bc, th, fi, sm, mi, fl: flareT > 0 ? [r2(flareB.position.x), r2(flareB.position.y), r2(flareB.position.z)] : 0, ev, pev };
+  return { t: 'w', n: ++snapN, mp: MAPID, ho, nc: npcOn() ? npcSnap() : 0, st: state, mode, tm: Math.ceil(matchT), cd: r2(countT), wave, zl: toSpawn + zAlive(), it: r2(interT), tk: teamK, ts: teamS, ob: objSnap(), dn: droneSnap(), mx: mxSnap(), dg: DOGS.length ? dogSnap() : 0, me, a, z, pk, dr, bc, th, fi, sm, mi, fl: flareT > 0 ? [r2(flareB.position.x), r2(flareB.position.y), r2(flareB.position.z)] : 0, ev, pev };
 }
 let snapT = 0, rosterT = 0, pingT = 0;
 function hostNet(dt, now) {
@@ -2420,7 +2438,7 @@ function applySnap(S) {
   if (S.mp && S.mp !== MAPID) loadMap(S.mp);
   if (S.ho) { AG.forEach(a => a.mount = null); S.ho.forEach((r, k) => { const h = HORSES[k]; if (!h) return; h.tx = r[0]; h.ty = r[1]; h.tz = r[2]; h.tyaw = r[3]; h.sp = r[5]; h.rider = r[4] >= 0 ? AG[r[4]] || null : null; if (h.rider) h.rider.mount = h; }); }
   const prevState = state;
-  state = S.st; mode = S.mode; matchT = S.tm; countT = S.cd; wave = S.wave; teamK = S.tk; objApply(S.ob, S.ts); droneApply(S.dn); interT = S.it; zLeft = S.zl;
+  state = S.st; mode = S.mode; matchT = S.tm; countT = S.cd; wave = S.wave; teamK = S.tk; objApply(S.ob, S.ts); droneApply(S.dn); mxApply(S.mx); dogApply(S.dg); interT = S.it; zLeft = S.zl;
   if (prevState !== state) onStateChange(prevState, state);
   const me = H[ME], M = S.me;
   const seen = new Set();
@@ -2478,6 +2496,7 @@ let zLeft = 0;
 function runEvent(e, mine) {
   const me = H[ME];
   switch (e[0]) {
+    case 'kc': if (mine) killcamStart(e[1]); break;
     case 'tr': tracer(new THREE.Vector3(e[1], e[2], e[3]), new THREE.Vector3(e[4], e[5], e[6])); break;
     case 'sp': spark(new THREE.Vector3(e[1], e[2], e[3]), e[4]); break;
     case 'db': debris(new THREE.Vector3(e[1], e[2], e[3]), e[4], e[5], e[6], e[7]); break;
@@ -2652,6 +2671,7 @@ function localInput(dt) {
 let camT = 0;
 const menuCam = new THREE.PerspectiveCamera(55, 2, .1, 200);
 function syncLocalCam(p, t, dt) {
+  if (!p.alive && killcamFrame(p)) return;
   const W = p.st[p.cur] || WEAP.rifle, cam = p.cam;
   if (ROLE === 'client') { p.ads += ((p.adsServer || 0) - p.ads) * Math.min(1, dt * 14); }
   const rec = ROLE === 'client' ? LOCAL.rec : p.rec;
@@ -2840,14 +2860,14 @@ function frame(now) { FRAMES++;
     if (state === 'countdown') {
       const before = Math.floor(countT); countT -= dt; const after = Math.floor(countT);
       if (after !== before && after >= 1) sfx('beep');
-      if (countT <= 1) { state = 'play'; sfx('go'); AG.forEach(p => vib(p, 120)); if (mode === 'coop' && wave === 0) startWave(1); }
+      if (countT <= 1) { state = 'play'; sfx('go'); AG.forEach(p => vib(p, 120)); mxOnPlay(); if (mode === 'coop' && wave === 0) startWave(1); }
       AG.forEach(p => { p.pdx = p.pdy = 0; if (p.seen) Object.assign(p.seen, p.ctr); });
     } else if (state === 'play') {
       AG.forEach(p => updatePlayer(p, dt));
       separateAgents();
-      if (mode !== 'coop') { matchT -= dt; if (matchT <= 0) { matchT = 0; endMatch(); } }
+      if (mode !== 'coop' && !OWNCLOCK()) { matchT -= dt; if (matchT <= 0) { matchT = 0; endMatch(); } }
       else { updZombies(dt); updWaves(dt); AG.forEach(p => { if (p.active && !p.alive && interT > 0 && interT < 7.5) spawn(p, false); }); }
-      updThrown(dt); updMines(dt, t); updHorses(dt); updNpcs(dt); updObj(dt);
+      updThrown(dt); updMines(dt, t); updHorses(dt); updNpcs(dt); updObj(dt); mxUpdate(dt); updDogs(dt);
       if (mode !== 'coop') { supplyT -= dt; if (supplyT <= 0) { supplyT = 95; supplyDrop(0, 0, null); } }
       PICK.forEach(k => { if (!k.active && !k.dead) { k.t -= dt; if (k.t <= 0) { k.active = true; k.mesh.visible = k.ring.visible = true; } } if (k.drop !== undefined && k.active) { k.drop -= dt; if (k.drop <= 0) { k.active = false; k.dead = true; k.mesh.visible = k.ring.visible = false; } } });
       const far = (x, z) => AG.every(p => !p.active || Math.hypot(p.pos.x - x, p.pos.z - z) > 1.6);
@@ -2873,7 +2893,7 @@ function frame(now) { FRAMES++;
       const sw = z.climb ? 0 : Math.sin(z.bob) * .5; z.legL.rotation.x = sw; z.legR.rotation.x = -sw; const at = z.atkV ? .5 : 0;
       z.armL.rotation.x = z.climb ? -2.6 : -1.45 + sw * .2 - at; z.armR.rotation.x = z.climb ? -2.6 : -1.45 - sw * .2 - at;
       z.g.position.set(z.pos.x, z.pos.y + Math.abs(Math.sin(z.bob)) * .05, z.pos.z); z.g.rotation.y = z.yaw; });
-    THR.forEach(g => { if (g.on) { g.m.position.copy(g.pos); g.m.rotation.x += dt * 8; } }); npcClient(dt); droneClient(dt);
+    THR.forEach(g => { if (g.on) { g.m.position.copy(g.pos); g.m.rotation.x += dt * 8; } }); npcClient(dt); droneClient(dt); dogClient(dt);
     updFires(0, t); updSmokesVis(t);
     if (flareB.visible) flareL.intensity = 2 + Math.sin(t * 17) * .6; else flareL.intensity = 0;
     if (hostConn && performance.now() - lastSnapT > 4000 && state !== 'menu') showWarn('Sem resposta do anfitrião…'); else if ($('warn').textContent.startsWith('Sem resposta')) showWarn('');
@@ -2895,7 +2915,7 @@ function frame(now) { FRAMES++;
   MINES.forEach(M => { if (M.on && M.g.userData.led) M.g.userData.led.visible = M.arm > 0 || Math.sin(t * 6) > 0; });
   const inMatch = (ROLE === 'host' || ROLE === 'client' || ROLE === 'tv') && state !== 'lobby' && state !== 'menu';
   const nearV = ROLE === 'tv' ? null : (me && me.active ? me : null);
-  updSnow(dt); objAnim(dt, performance.now() / 1000); droneVis(performance.now() / 1000);
+  updSnow(dt); objAnim(dt, performance.now() / 1000); mxAnim(dt, performance.now() / 1000); dayNight(dt); dogAnim(dt); kcRecord(dt); if (ROLE === 'tv') flashUpd(null); droneVis(performance.now() / 1000);
   AG.forEach(a => { if (!a.active) return; placeBody(a, t); if (ROLE === 'tv') { let v = null, bd = 1e9; VIEWS.forEach(w => { const d = w.p.pos.distanceTo(a.pos); if (d < bd) { bd = d; v = w.p; } }); syncChar(a, dt, v); return; } if (a !== me || !inMatch) syncChar(a, dt, me && me.active ? me : null); else if (a.char) { a.char.update(dt); syncGun3(a); } });
   let cam = menuCam;
   if (ROLE === 'tv') {
@@ -2904,8 +2924,8 @@ function frame(now) { FRAMES++;
     return;
   }
   if (me && me.char) { const want = inMatch && me.alive ? 1 : 0; if (me.char._l !== want) { me.char.setLayer(want); me.char._l = want; if (me.gun3) me.gun3.traverse(o => o.layers.set(want)); } }
-  if (inMatch && me && me.active) { syncLocalCam(me, t, dt); cam = me.cam; }
-  else { camT += dt * .05; menuCam.position.set(Math.sin(camT) * 34, 14, Math.cos(camT) * 34); menuCam.lookAt(0, 2, 0); }
+  if (inMatch && me && me.active) { syncLocalCam(me, t, dt); cam = me.cam; flashUpd(me); }
+  else { flashUpd(null); camT += dt * .05; menuCam.position.set(Math.sin(camT) * 34, 14, Math.cos(camT) * 34); menuCam.lookAt(0, 2, 0); }
   if ((inMatch && me && me.active) || editing) {
     drawHUD(me, dt);
     miniT -= dt; if (miniT <= 0) { miniT = TOUCH ? .12 : .05; drawMini(me); }
@@ -2949,7 +2969,9 @@ function drawScore() {
   if (mode === 'coop') html = `<span class="a">ONDA ${Math.max(1, wave)}</span><span class="m">${interT > 0 ? 'próxima em ' + Math.ceil(interT) : '🧟 ' + (ROLE === 'host' ? toSpawn + zAlive() : zLeft)}</span>`;
   else {
     const m = Math.ceil(matchT), tm = `${m / 60 | 0}:${String(m % 60).padStart(2, '0')}`;
-    if (OBJM()) html = objHtml(tm);
+    const mh = mxHtml(tm);
+    if (mh) html = mh;
+    else if (OBJM()) html = objHtml(tm);
     else if (TM()) html = `<span class="a" style="background:${AS.TEAMCOL[0]}">${teamK[0]}</span><span class="m">${tm}</span><span class="a" style="background:${AS.TEAMCOL[1]}">${teamK[1]}</span>`;
     else { const L = standings(), top = L[0]; html = `<span class="m">${tm}</span><span class="a" style="background:${top ? agColor(top) : '#444'}">${top ? esc(top.name) + ' ' + top.kills : ''}</span><span class="m">meta ${SET.kills}</span>`; }
   }
@@ -3517,9 +3539,9 @@ function predictMe(dt) {
   const W = me.st[me.cur] || WEAP.rifle;
   let mx = LOCAL.mx, my = LOCAL.my; const ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml; }
   const sprint = LOCAL.sp && my > .4 && me.ads < .3 && !LOCAL.f && me.healT <= 0;
-  const spd = CFG.speed * (sprint ? 1.6 : 1) * (me.crouch ? .5 : 1) * (me.ads > .5 ? .6 : 1) * (me.healT > 0 ? .4 : 1) * (W.slow || 1) * (AS.gearFx(PROF).speed) * (me.flag ? .9 : 1);
+  const spd = CFG.speed * (sprint ? 1.6 : 1) * (me.crouch ? .5 : 1) * (me.ads > .5 ? .6 : 1) * (me.healT > 0 ? .4 : 1) * (W.slow || 1) * (AS.gearFx(PROF).speed) * (me.flag ? .9 : 1) * (me.inf ? 1.2 : 1);
   const s = Math.sin(LOCAL.yaw), c = Math.cos(LOCAL.yaw), wx = (c * mx - s * my) * spd, wz = (-s * mx - c * my) * spd;
-  const acc = PRED.ground ? 42 : 11, ddx = wx - PRED.vel.x, ddz = wz - PRED.vel.y, dl = Math.hypot(ddx, ddz), stp = acc * dt;
+  const acc = PRED.ground ? 42 : me.chute ? 30 : 11, ddx = wx - PRED.vel.x, ddz = wz - PRED.vel.y, dl = Math.hypot(ddx, ddz), stp = acc * dt;
   if (me.slideT > 0) PRED.vel.copy(me.vel); else if (dl <= stp) PRED.vel.set(wx, wz); else { PRED.vel.x += ddx / dl * stp; PRED.vel.y += ddz / dl * stp; }
   if (PRED.vault) {
     if (stepVault(me, PRED.vault, dt)) { me.ground = false; PRED.vel.set(0, 0); PRED.vy = 0; return; }
@@ -3529,7 +3551,7 @@ function predictMe(dt) {
   PRED.coy = PRED.ground ? .12 : (PRED.coy || 0) - dt; PRED.jbuf = (PRED.jbuf || 0) - dt;
   if (PRED.jbuf > 0 && (PRED.ground || PRED.coy > 0) && PRED.vy <= .1) { PRED.jbuf = 0; PRED.coy = 0; PRED.vy = CFG.jump; PRED.ground = false; }
   PRED.after = Math.max(0, (PRED.after || 0) - dt);
-  PRED.vy -= CFG.gravity * dt;
+  PRED.vy -= CFG.gravity * dt; if (me.chute) PRED.vy = Math.max(PRED.vy, -4.5);
   const P = { pos: me.pos, vel: PRED.vel };
   me.pos.x += PRED.vel.x * dt; me.pos.z += PRED.vel.y * dt; me.pos.y += PRED.vy * dt;
   if (PRED.newSnap) {
@@ -3722,6 +3744,7 @@ function gfxEnv() { // chamado ao carregar mapa e ao trocar a qualidade
   const sh = q === 'alto' || q === 'ultra';
   hemi.intensity = E.hemi[2] * (sh ? .74 : 1); sun.intensity = E.sun[1] * (sh ? 1.5 : 1);
   scene.fog.far = ENV.far = E.far * (q === 'baixo' ? .85 : q === 'ultra' ? 1.15 : 1);
+  DN.base = { hemi: hemi.intensity, sun: sun.intensity, far: scene.fog.far, top: skyMat.uniforms.top.value.clone(), night: skyMat.uniforms.night.value }; DN.k = -1;
 }
 function applyGfx(force) {
   const q = gfxLevel(); if (!force && gfxApplied === q) return; gfxApplied = q;
@@ -4102,7 +4125,7 @@ function objBuild() {
 }
 function objShow() {
   const c = mode === 'ctf', d = mode === 'dom';
-  OB.fl.forEach(f => { f.g.visible = c; f.pad.visible = c; }); OB.pt.forEach(p => p.g.visible = d);
+  OB.fl.forEach(f => { f.g.visible = c; f.pad.visible = c; }); OB.pt.forEach((p, k) => p.g.visible = d || (mode === 'rei' && k === MX.hill) || (mode === 'sd' && k !== 1));
 }
 function objReset() {
   teamS = [0, 0]; OB.tick = 0;
@@ -4142,20 +4165,22 @@ function updObj(dt) {
         else if (f.st === 2) { dropFlag(f, true); a.caps = (a.caps | 0) + .5; objNoteAll(`🚩 ${agLabel(a)} devolveu a bandeira ${AS.TEAMNOME[f.t]}`); break; }
       }
     }
-  } else {
+  } else if (mode === 'dom' || mode === 'rei') {
     for (const p of OB.pt) {
+      if (mode === 'rei' && p.k !== MX.hill) continue;
       const n = [0, 0]; const inside = [];
       for (const a of AG) { if (!a.active || !a.alive || a.drone) continue; if (Math.hypot(a.pos.x - p.pos.x, a.pos.z - p.pos.z) < DOM_R && Math.abs(a.pos.y - p.pos.y) < 3) { n[a.team]++; inside.push(a); } }
       if (n[0] && n[1]) continue;
       const t = n[0] ? 0 : n[1] ? 1 : -1; if (t < 0) continue;
-      const dir = t ? 1 : -1, rate = dt * (.25 + .1 * (n[t] - 1));
+      const dir = t ? 1 : -1, rate = dt * (mode === 'rei' ? .5 : 1) * (.25 + .1 * (n[t] - 1));
       if (p.own === t && Math.abs(p.pr) >= 1) continue;
       const before = p.own; p.pr = clamp(p.pr + dir * rate, -1, 1);
       if (p.own >= 0 && p.own !== t && Math.sign(p.pr) !== (p.own ? 1 : -1)) { p.own = -1; objNoteAll(`⚑ ponto ${'ABC'[p.k]} neutralizado`); }
       if (Math.abs(p.pr) >= 1 && before !== t) { p.own = t; inside.forEach(a => { if (a.team === t) a.caps = (a.caps | 0) + 1; }); objNoteAll(`⚑ ${AS.TEAMNOME[t]} conquistou o ponto ${'ABC'[p.k]}`); }
     }
     OB.tick += dt;
-    if (OB.tick >= 1.5) { OB.tick = 0; OB.pt.forEach(p => { if (p.own >= 0) teamS[p.own]++; }); if (teamS.some(v => v >= DOM_WIN)) endMatch(); }
+    const per = mode === 'rei' ? 1 : 1.5, win = mode === 'rei' ? 100 : DOM_WIN;
+    if (OB.tick >= per) { OB.tick = 0; OB.pt.forEach(p => { if (p.own >= 0 && (mode !== 'rei' || p.k === MX.hill)) teamS[p.own]++; }); if (teamS.some(v => v >= win)) endMatch(); }
   }
 }
 // aparência (anfitrião e convidado)
@@ -4179,7 +4204,8 @@ function objApply(L, ts) {
 }
 // para onde o bot vai quando não está em combate
 function objGoal(b) {
-  if (!OBJM()) return null;
+  const mg = mxGoal(b); if (mg) return mg;
+  if (mode !== 'ctf' && mode !== 'dom') return null;
   const V = (p, s = 2) => new THREE.Vector3(p.x + rnd(-s, s), p.y, p.z + rnd(-s, s));
   if (mode === 'ctf') {
     const mine = OB.fl[b.team], theirs = OB.fl[1 - b.team]; if (!mine || !theirs) return null;
@@ -4287,6 +4313,355 @@ function droneApply(L) {
   AG.forEach(a => { if (a.droneC && !on.has(a)) a.droneC = null; });
 }
 function droneClient(dt) { AG.forEach(a => { if (a.droneC) a.droneC.pos.lerp(a.droneC.tgt, Math.min(1, dt * 14)); }); }
+
+/* ================= MODOS EXTRAS =================
+   rei  · Rei do morro: uma zona só, muda de lugar a cada minuto.
+   inf  · Infecção: 1 infectado; quem ele mata vira infectado.
+   br   · Battle royale: salto de paraquedas, só faca, gás fechando, sem renascer.
+   sd   · Busca e destruição: rodadas, azul planta a bomba, vermelha desarma.
+   ref  · Resgate: azul tira o refém da base vermelha e leva até o helicóptero.
+   cmb  · Comboio: azul escolta o caminhão até a base vermelha. */
+let modeWin = null; // { team } ou { ag }
+const MX = { hill: 1, hillT: 60, gas: null, sd: null, hs: null, tr: null, live: false };
+const ROUNDM = () => mode === 'sd';
+const NORESP = () => mode === 'br' || mode === 'sd';
+const OWNCLOCK = () => mode === 'sd';
+function mxPath() { // rota do comboio: base azul → A → B → C → base vermelha
+  const S = objSites(); return [S.flags[0], ...S.pts, S.flags[1]].map(([x, z, y]) => new THREE.Vector3(x, y || 0, z));
+}
+/* ---------- objetos visuais dos modos ---------- */
+function mxBuild() {
+  MX.gas = null; MX.hs = null; MX.tr = null; MX.heli = null; MX.bombM = null;
+  // gás do battle royale
+  const gw = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 60, 48, 1, true), new THREE.MeshBasicMaterial({ color: 0x9a2be2, transparent: true, opacity: .22, side: THREE.DoubleSide, depthWrite: false }));
+  gw.position.y = 20; gw.visible = false; MAPG.add(gw); MX.gasM = gw;
+  // refém (macacão laranja) e helicóptero de resgate
+  const hs = new THREE.Group(), add = (w, h, d, x, y, z, c, p = hs) => { const m = new THREE.Mesh(BOXG, lam({ color: c })); m.scale.set(w, h, d); m.position.set(x, y, z); p.add(m); return m; };
+  add(.5, .62, .28, 0, 1.15, 0, 0xff8a1e); add(.3, .3, .3, 0, 1.66, 0, 0xc68e64); add(.42, .85, .24, 0, .42, 0, 0xff8a1e); add(.6, .1, .3, 0, 1.4, .12, 0x222222);
+  hs.visible = false; MAPG.add(hs); MX.hsM = hs;
+  const he = new THREE.Group(); add(3.6, 1.5, 1.6, 0, 1.3, 0, 0x3d4a30, he); add(3, .3, .3, -3, 1.6, 0, 0x3d4a30, he); add(.8, 1, 1.4, 1.9, 1.1, 0, 0x6aa0c8, he);
+  add(4, .1, .12, -1.5, .1, .7, 0x222222, he); add(4, .1, .12, -1.5, .1, -.7, 0x222222, he);
+  const rot = add(7, .04, .25, 0, 2.2, 0, 0x111111, he); he.userData.rot = rot; he.visible = false; MAPG.add(he); MX.heli = he;
+  // caminhão do comboio
+  const tr = new THREE.Group(); add(2.2, 1.2, 4.6, 0, 1.1, 0, 0x5a5f3a, tr); add(2.1, 1.1, 1.6, 0, 1.95, -1.4, 0x4a4f2e, tr); add(1.9, .5, .1, 0, 2.1, -2.22, 0x88aacc, tr);
+  [[-1.1, -1.5], [1.1, -1.5], [-1.1, 1.5], [1.1, 1.5]].forEach(([x, z]) => { const w = new THREE.Mesh(new THREE.CylinderGeometry(.45, .45, .35, 12), lam({ color: 0x151515 })); w.rotation.z = Math.PI / 2; w.position.set(x, .45, z); tr.add(w); });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(6.6, 7, 40), new THREE.MeshBasicMaterial({ color: 0x2f7dff, transparent: true, opacity: .55, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = .06; tr.add(ring); tr.userData.ring = ring;
+  tr.visible = false; MAPG.add(tr); MX.trM = tr;
+  // bomba
+  const bm = new THREE.Group(); add(.5, .3, .35, 0, .15, 0, 0x2a2a2a, bm); const led = add(.08, .08, .08, .1, .32, 0, 0xff2020, bm); bm.userData.led = led; bm.visible = false; MAPG.add(bm); MX.bombM = bm;
+  MX.path = mxPath();
+}
+/* ---------- início de partida e de rodada ---------- */
+function mxReset() {
+  modeWin = null; MX.live = false; MX.hill = 1; MX.hillT = 60;
+  AG.forEach(a => { a.inf = false; a.chute = false; a.bomb = false; a.esc = false; });
+  MX.gas = mode === 'br' ? { x: 0, z: 0, r: CFG.half * 1.6, r0: CFG.half * 1.6 } : null;
+  MX.hs = mode === 'ref' ? { st: 0, by: null, pos: new THREE.Vector3(), wait: 0 } : null;
+  MX.tr = mode === 'cmb' ? { d: 0, cp: 0, idle: 0, pos: new THREE.Vector3(), yaw: 0, push: 0 } : null;
+  MX.sd = mode === 'sd' ? { round: 0, t: 100, st: 0, bomb: null, bt: 0, plant: 0, defuse: 0, next: 0 } : null;
+  if (MX.hs) MX.hs.pos.copy(OB.fl[1] ? OB.fl[1].home : new THREE.Vector3());
+  if (MX.tr && MX.path) MX.tr.pos.copy(MX.path[0]);
+  mxShow();
+}
+function mxShow() {
+  MX.gasM && (MX.gasM.visible = mode === 'br' && !!MX.gas);
+  MX.hsM && (MX.hsM.visible = mode === 'ref'); MX.heli && (MX.heli.visible = mode === 'ref');
+  MX.trM && (MX.trM.visible = mode === 'cmb'); MX.bombM && (MX.bombM.visible = mode === 'sd' && !!(MX.sd && (MX.sd.st === 1 || MX.sd.bombDrop)));
+  if (mode === 'ref' && MX.heli && OB.fl[0]) { MX.heli.position.copy(OB.fl[0].home); MX.heli.position.x += 3; }
+}
+// chamado quando a contagem termina e a partida começa
+function mxOnPlay() {
+  MX.live = true;
+  if (mode === 'inf') {
+    const L = AG.filter(a => a.active); L.forEach(a => { a.team = 0; a.inf = false; });
+    const z = L[Math.random() * L.length | 0]; if (z) infect(z, true);
+    objNoteAll('☣ INFECÇÃO! FUJA DE ' + (z ? z.name : '?'));
+  }
+  if (mode === 'br') {
+    const S = SPAWNS[Math.random() * SPAWNS.length | 0]; MX.gas.x = S[0]; MX.gas.z = S[1];
+    AG.forEach(a => { if (!a.active) return; const ang = Math.random() * Math.PI * 2, r = Math.random() * CFG.half * .8; a.pos.set(Math.cos(ang) * r, 38 + Math.random() * 6, Math.sin(ang) * r); a.vy = 0; a.vel.set(0, 0); a.chute = true; a.ground = false; a.inv = 0;
+      a.w = {}; a.st = {}; a.slots = [null, null]; giveWeapon(a, 'sec', 'knife', {}); setWeapon(a, 'knife'); a.expN = 0; a.tacN = 0;
+      if (!a.bot) note(a, '🪂 ESCOLHA ONDE CAIR · PEGUE ARMAS NO CHÃO', true); });
+    // armas espalhadas pelo mapa
+    const W = ['rifle', 'smg', 'shotgun', 'dmr', 'ak', 'burst', 'lmg', 'sniper', 'pistol', 'revolver'];
+    for (let k = 0; k < 26; k++) { const s = SPAWNS[k % SPAWNS.length], x = s[0] + rnd(-6, 6), z = s[1] + rnd(-6, 6); if (!freeSpot(x, z, .5)) continue; dropPick(x, z, k % 4 === 3 ? pick(['hp', 'armor', 'ammo', 'gren']) : pick(W), groundAt(x, (s[2] || 0) + 2, z)); PICK[PICK.length - 1].drop = 1e9; }
+    DROPS.forEach(k => { if (k.active) k.drop = 1e9; });
+  }
+  if (mode === 'sd') sdRound(true);
+}
+function infect(a, first) {
+  a.inf = true; a.team = 1;
+  if (!first) { note(a, '☣ VOCÊ FOI INFECTADO', true); feed(`☣ ${agLabel(a)} virou infectado`); }
+  if (a.alive) { resetLoadout(a); a.hp = 150; }
+}
+function sdRound(first) {
+  const S = MX.sd; S.round++; S.t = 100; S.st = 0; S.bt = 0; S.plant = S.defuse = 0; S.bombDrop = null; S.next = 0;
+  AG.forEach(a => { a.bomb = false; if (!a.active) return; spawn(a, true); a.inv = 2; });
+  const atk = AG.filter(a => a.active && a.alive && a.team === 0); const c = atk[Math.random() * atk.length | 0];
+  if (c) { c.bomb = true; if (!c.bot) note(c, '💣 VOCÊ ESTÁ COM A BOMBA · PLANTE EM A OU C', true); }
+  objNoteAll(`RODADA ${S.round} · AZUL ATACA, VERMELHA DEFENDE`);
+}
+function sdEnd(w, why) {
+  const S = MX.sd; if (S.next) return; teamS[w]++; S.next = 4; S.st = 3;
+  objNoteAll(`${why} · RODADA DA EQUIPE ${AS.TEAMNOME[w]} (${teamS[0]}×${teamS[1]})`);
+  AG.forEach(a => { if (a.active && a.team === w && !a.bot) a.caps = (a.caps || 0) + .5; });
+  if (teamS[w] >= 4) { modeWin = { team: w }; setTimeout(() => { if (state === 'play') endMatch(); }, 1500); }
+}
+/* ---------- atualização (anfitrião) ---------- */
+function mxUpdate(dt) {
+  mxShow();
+  if (!MX.live || state !== 'play') return;
+  const alive = AG.filter(a => a.active && a.alive);
+  if (mode === 'rei') {
+    MX.hillT -= dt;
+    if (MX.hillT <= 0) { let k; do k = Math.random() * OB.pt.length | 0; while (OB.pt.length > 1 && k === MX.hill); MX.hill = k; MX.hillT = 60; OB.pt.forEach(p => { p.own = -1; p.pr = 0; }); objNoteAll(`👑 A ZONA MUDOU PARA ${'ABC'[k]}`); }
+  }
+  if (mode === 'inf') {
+    const hum = AG.filter(a => a.active && !a.inf);
+    if (!hum.length) { modeWin = { team: 1 }; teamS[1] = 1; objNoteAll('☣ TODOS INFECTADOS'); endMatch(); }
+  }
+  if (mode === 'br' && MX.gas) {
+    const G = MX.gas, el = SET.time - matchT, rmin = 5;
+    G.r = el < 30 ? G.r0 : Math.max(rmin, G.r0 - (G.r0 - rmin) * Math.min(1, (el - 30) / Math.max(30, SET.time - 60)));
+    AG.forEach(a => { if (!a.active || !a.alive) return; if (a.chute && a.ground) a.chute = false; if (Math.hypot(a.pos.x - G.x, a.pos.z - G.z) > G.r) { a.gasT = (a.gasT || 0) - dt; if (a.gasT <= 0) { a.gasT = .5; damage(a, 3, null, 'GÁS', null, true); if (!a.bot) note(a, '☠ VOLTE PARA A ÁREA SEGURA'); } } });
+    const vivos = AG.filter(a => a.active && a.alive);
+    if (vivos.length <= 1 && AG.filter(a => a.active).length > 1) { modeWin = { ag: vivos[0] || null }; if (vivos[0]) objNoteAll(`🏆 ${vivos[0].name} É O ÚLTIMO DE PÉ`); endMatch(); }
+  }
+  if (mode === 'ref' && MX.hs) {
+    const S = MX.hs, home = OB.fl[1].home, ext = OB.fl[0].home;
+    if (S.st === 1) {
+      const a = S.by;
+      if (!a || !a.alive || !a.active) { S.st = 2; S.wait = 20; S.by = null; if (a) a.esc = false; objNoteAll('🧍 O REFÉM FICOU PARADO'); }
+      else {
+        const bx = a.pos.x + Math.sin(a.yaw) * 1.6, bz = a.pos.z + Math.cos(a.yaw) * 1.6, dx = bx - S.pos.x, dz = bz - S.pos.z, d = Math.hypot(dx, dz);
+        if (d > .3) { const st = Math.min(d, 7 * dt) / d; S.pos.x += dx * st; S.pos.z += dz * st; }
+        S.pos.y += (a.pos.y - S.pos.y) * Math.min(1, dt * 6);
+        if (Math.hypot(a.pos.x - ext.x, a.pos.z - ext.z) < 3.5 && Math.hypot(S.pos.x - ext.x, S.pos.z - ext.z) < 6) {
+          teamS[0]++; a.caps = (a.caps || 0) + 1; a.esc = false; S.st = 0; S.by = null; S.pos.copy(home);
+          objNoteAll(`🚁 ${agLabel(a)} RESGATOU O REFÉM (${teamS[0]}/2)`);
+          if (teamS[0] >= 2) { modeWin = { team: 0 }; setTimeout(() => { if (state === 'play') endMatch(); }, 1200); }
+        }
+      }
+    } else {
+      if (S.st === 2) { S.wait -= dt; if (S.wait <= 0) { S.st = 0; S.pos.copy(home); objNoteAll('🧍 O REFÉM VOLTOU PARA O CATIVEIRO'); } }
+      for (const a of alive) {
+        if (Math.hypot(a.pos.x - S.pos.x, a.pos.z - S.pos.z) > 1.8 || Math.abs(a.pos.y - S.pos.y) > 2) continue;
+        if (a.team === 0) { S.st = 1; S.by = a; a.esc = true; objNoteAll(`🧍 ${agLabel(a)} ESTÁ COM O REFÉM`); if (!a.bot) note(a, 'LEVE O REFÉM ATÉ O HELICÓPTERO', true); break; }
+        else if (S.st === 2) { S.st = 0; S.pos.copy(home); objNoteAll('🧍 REFÉM DE VOLTA AO CATIVEIRO'); break; }
+      }
+    }
+  }
+  if (mode === 'cmb' && MX.tr && MX.path) {
+    const T = MX.tr, P = MX.path;
+    const n0 = alive.filter(a => a.team === 0 && a.pos.distanceTo(T.pos) < 7).length, n1 = alive.filter(a => a.team === 1 && a.pos.distanceTo(T.pos) < 7).length;
+    T.push = n0 && !n1 ? 1 : n1 && !n0 ? -1 : 0;
+    if (T.push > 0) { T.d += dt * (1.9 + .25 * Math.min(3, n0 - 1)); T.idle = 0; }
+    else if (!n0) { T.idle += dt; if (T.idle > 10) T.d = Math.max(segStart(T.cp), T.d - dt * .6); }
+    // posição na rota
+    let d = T.d, k = 0; while (k < P.length - 2 && d > P[k].distanceTo(P[k + 1])) { d -= P[k].distanceTo(P[k + 1]); k++; }
+    const A = P[k], B = P[k + 1], L = A.distanceTo(B) || 1, u = Math.min(1, d / L);
+    T.pos.set(A.x + (B.x - A.x) * u, 0, A.z + (B.z - A.z) * u); T.pos.y = groundAt(T.pos.x, Math.max(A.y, B.y) + 1, T.pos.z); T.yaw = Math.atan2(-(B.x - A.x), -(B.z - A.z));
+    if (k > T.cp) { T.cp = k; matchT += 60; teamS[0] = k; objNoteAll(`🚚 COMBOIO PASSOU DO PONTO ${'ABC'[k - 1] || ''} · +1 MIN`); }
+    if (k === P.length - 2 && u >= 1) { teamS[0] = P.length - 1; modeWin = { team: 0 }; objNoteAll('🚚 COMBOIO CHEGOU! AZUL VENCE'); endMatch(); }
+  }
+  if (mode === 'sd' && MX.sd) {
+    const S = MX.sd;
+    if (S.next) { S.next -= dt; if (S.next <= 0 && state === 'play' && !modeWin) sdRound(false); matchT = Math.max(1, S.t); return; }
+    const sites = [OB.pt[0], OB.pt[2]].filter(Boolean);
+    if (S.st === 0) {
+      S.t -= dt;
+      const car = AG.find(a => a.bomb && a.active && a.alive);
+      if (!car) { // bomba no chão
+        const drop = S.bombDrop || (S.bombDrop = AG.find(a => a.bomb) ? AG.find(a => a.bomb).pos.clone() : null);
+        AG.forEach(a => a.bomb = false);
+        if (drop) { MX.bombM.position.copy(drop); for (const a of alive) if (a.team === 0 && Math.hypot(a.pos.x - drop.x, a.pos.z - drop.z) < 1.6) { a.bomb = true; S.bombDrop = null; if (!a.bot) note(a, '💣 VOCÊ PEGOU A BOMBA', true); break; } }
+      } else {
+        S.bombDrop = null;
+        const site = sites.find(p => Math.hypot(car.pos.x - p.pos.x, car.pos.z - p.pos.z) < DOM_R && Math.abs(car.pos.y - p.pos.y) < 2.5);
+        if (site && car.vel.length() < 1.2) { S.plant += dt; if (!car.bot) car.hint = `💣 PLANTANDO… ${Math.max(0, 3 - S.plant).toFixed(1)}s`; if (S.plant >= 3) { S.st = 1; S.bt = 35; S.bomb = car.pos.clone(); car.bomb = false; car.caps = (car.caps || 0) + 1; MX.bombM.position.copy(S.bomb); objNoteAll(`💣 BOMBA PLANTADA NO PONTO ${'ABC'[site.k]} · 35s`); } }
+        else S.plant = 0;
+      }
+      if (S.t <= 0) sdEnd(1, 'TEMPO ESGOTADO');
+      else if (!alive.some(a => a.team === 0)) sdEnd(1, 'ATACANTES ELIMINADOS');
+      else if (!alive.some(a => a.team === 1)) sdEnd(0, 'DEFENSORES ELIMINADOS');
+    } else if (S.st === 1) {
+      S.bt -= dt; MX.bombM.userData.led.visible = Math.sin(performance.now() / (S.bt < 10 ? 60 : 160)) > 0;
+      const df = alive.find(a => a.team === 1 && Math.hypot(a.pos.x - S.bomb.x, a.pos.z - S.bomb.z) < 1.8 && a.vel.length() < 1.2);
+      if (df) { S.defuse += dt; if (!df.bot) df.hint = `✂ DESARMANDO… ${Math.max(0, 5 - S.defuse).toFixed(1)}s`; if (S.defuse >= 5) { df.caps = (df.caps || 0) + 1; S.st = 2; sdEnd(1, '✂ BOMBA DESARMADA'); } } else S.defuse = 0;
+      if (S.bt <= 0 && S.st === 1) { S.st = 2; explode(S.bomb.clone().setY(S.bomb.y + .5), null, 14, 300, 'BOMBA'); sdEnd(0, '💥 A BOMBA EXPLODIU'); }
+      else if (S.st === 1 && !alive.some(a => a.team === 1)) sdEnd(0, 'DEFENSORES ELIMINADOS');
+    }
+    matchT = Math.max(1, S.st === 1 ? S.bt : S.t);
+  }
+}
+function segStart(cp) { let s = 0; for (let k = 0; k < cp; k++) s += MX.path[k].distanceTo(MX.path[k + 1]); return s; }
+/* ---------- desenho (todos) ---------- */
+function mxAnim(dt, t) {
+  mxShow();
+  if (MX.gasM && MX.gasM.visible && MX.gas) { MX.gasM.position.set(MX.gas.x, 20, MX.gas.z); MX.gasM.scale.set(MX.gas.r, 1, MX.gas.r); }
+  if (MX.hsM && MX.hsM.visible && MX.hs) { MX.hsM.position.copy(MX.hs.pos); if (MX.hs.by) MX.hsM.rotation.y = MX.hs.by.yaw; }
+  if (MX.heli && MX.heli.visible) MX.heli.userData.rot.rotation.y = t * 9;
+  if (MX.trM && MX.trM.visible && MX.tr) { MX.trM.position.copy(MX.tr.pos); MX.trM.rotation.y = MX.tr.yaw; MX.trM.userData.ring.material.color.setHex(MX.tr.push > 0 ? 0x2f7dff : MX.tr.push < 0 ? 0xff3b3b : 0xaaaaaa); }
+  if (MX.bombM && MX.sd) { const S = MX.sd; MX.bombM.visible = mode === 'sd' && (S.st === 1 || !!S.bombDrop); if (S.st === 1 && S.bomb) MX.bombM.position.copy(S.bomb); else if (S.bombDrop) MX.bombM.position.copy(S.bombDrop); }
+  AG.forEach(a => { if (!a.chuteM) { if (!a.chute) return; const c = new THREE.Mesh(new THREE.SphereGeometry(1.6, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshLambertMaterial({ color: AS.PCOL[a.i % 6] ? new THREE.Color(AS.PCOL[a.i % 6]) : 0xffffff, side: THREE.DoubleSide })); c.scale.y = .55; a.chuteM = c; scene.add(c); }
+    a.chuteM.visible = !!a.chute && a.alive && a.active; if (a.chuteM.visible) a.chuteM.position.set(a.pos.x, a.pos.y + 3.4, a.pos.z); });
+}
+function mxSnap() {
+  if (!['rei', 'inf', 'br', 'sd', 'ref', 'cmb'].includes(mode)) return 0;
+  const o = { h: MX.hill, ht: Math.ceil(MX.hillT) };
+  if (MX.gas) o.g = [r2(MX.gas.x), r2(MX.gas.z), r2(MX.gas.r)];
+  if (MX.hs) o.r = [MX.hs.st, r2(MX.hs.pos.x), r2(MX.hs.pos.y), r2(MX.hs.pos.z), MX.hs.by ? MX.hs.by.i : -1];
+  if (MX.tr) o.c = [r2(MX.tr.pos.x), r2(MX.tr.pos.y), r2(MX.tr.pos.z), +MX.tr.yaw.toFixed(2), MX.tr.push, MX.tr.cp, Math.round(MX.tr.d / Math.max(1, segStart(MX.path.length - 1)) * 100)];
+  if (MX.sd) { const S = MX.sd; o.s = [S.round, S.st, S.bomb ? r2(S.bomb.x) : 0, S.bomb ? r2(S.bomb.y) : 0, S.bomb ? r2(S.bomb.z) : 0, S.bombDrop ? [r2(S.bombDrop.x), r2(S.bombDrop.y), r2(S.bombDrop.z)] : 0]; }
+  o.w = modeWin ? (modeWin.team !== undefined ? 't' + modeWin.team : modeWin.ag ? 'a' + modeWin.ag.i : 0) : 0;
+  o.i = AG.filter(a => a.inf).map(a => a.i); o.ch = AG.filter(a => a.chute).map(a => a.i); o.b = (AG.find(a => a.bomb) || {}).i;
+  return o;
+}
+function mxApply(o) {
+  if (!o) { modeWin = null; return; }
+  modeWin = !o.w ? null : o.w[0] === 't' ? { team: +o.w.slice(1) } : { ag: AG[+o.w.slice(1)] || null };
+  MX.hill = o.h; MX.hillT = o.ht;
+  if (o.g) MX.gas = { x: o.g[0], z: o.g[1], r: o.g[2] };
+  if (o.r) { MX.hs = MX.hs || { pos: new THREE.Vector3() }; MX.hs.st = o.r[0]; MX.hs.pos.set(o.r[1], o.r[2], o.r[3]); MX.hs.by = o.r[4] >= 0 ? AG[o.r[4]] : null; }
+  if (o.c) { MX.tr = MX.tr || { pos: new THREE.Vector3() }; MX.tr.pos.set(o.c[0], o.c[1], o.c[2]); MX.tr.yaw = o.c[3]; MX.tr.push = o.c[4]; MX.tr.cp = o.c[5]; MX.tr.pct = o.c[6]; }
+  if (o.s) { MX.sd = MX.sd || {}; const S = MX.sd; S.round = o.s[0]; S.st = o.s[1]; S.bomb = S.st === 1 ? new THREE.Vector3(o.s[2], o.s[3], o.s[4]) : null; S.bombDrop = o.s[5] ? new THREE.Vector3(...o.s[5]) : null; }
+  AG.forEach(a => { a.inf = o.i.includes(a.i); a.chute = o.ch.includes(a.i); a.bomb = o.b === a.i; });
+}
+function mxHtml(tm) {
+  const T = (t, v) => `<span class="a" style="background:${AS.TEAMCOL[t]}">${v}</span>`;
+  if (mode === 'rei') return `${T(0, teamS[0])}<span class="a" style="background:#c9a227">👑 ${'ABC'[MX.hill]} · ${Math.ceil(MX.hillT)}s</span><span class="m">${tm}</span>${T(1, teamS[1])}`;
+  if (mode === 'inf') { const h = AG.filter(a => a.active && !a.inf).length, z = AG.filter(a => a.active && a.inf).length; return `<span class="a" style="background:${AS.TEAMCOL[0]}">🧍 ${h}</span><span class="m">${tm}</span><span class="a" style="background:#3f8f2a">☣ ${z}</span>`; }
+  if (mode === 'br') { const v = AG.filter(a => a.active && a.alive).length; return `<span class="a" style="background:#7a2bb8">☠ GÁS</span><span class="m">${tm}</span><span class="a" style="background:#333">VIVOS ${v}</span>`; }
+  if (mode === 'sd') { const S = MX.sd || {}; return `${T(0, teamS[0])}<span class="a" style="background:#333">R${S.round || 1}${S.st === 1 ? ' 💣' : ''}</span><span class="m">${tm}</span>${T(1, teamS[1])}`; }
+  if (mode === 'ref') return `${T(0, '🚁 ' + teamS[0] + '/2')}<span class="m">${tm}</span>${T(1, '🧍 ' + (MX.hs && MX.hs.st === 1 ? 'FUGINDO' : 'PRESO'))}`;
+  if (mode === 'cmb') { const p = MX.tr ? (MX.tr.pct !== undefined ? MX.tr.pct : Math.round(MX.tr.d / Math.max(1, segStart(MX.path.length - 1)) * 100)) : 0; return `${T(0, '🚚 ' + p + '%')}<span class="m">${tm}</span>${T(1, MX.tr && MX.tr.push < 0 ? 'PARADO' : 'DEFESA')}`; }
+  return '';
+}
+// para onde os bots vão nos modos extras
+function mxGoal(b) {
+  const V = (p, s = 2) => new THREE.Vector3(p.x + rnd(-s, s), p.y, p.z + rnd(-s, s));
+  if (mode === 'rei') { const p = OB.pt[MX.hill]; return p ? V(p.pos, 2.5) : null; }
+  if (mode === 'br' && !b.slots[0]) { let best = null, bd = 60; PICK.forEach(k => { if (k.active && WEAP[k.type] && !WEAP[k.type].melee) { const d = Math.hypot(k.x - b.pos.x, k.z - b.pos.z); if (d < bd) { bd = d; best = k; } } }); if (best) return new THREE.Vector3(best.x, best.y, best.z); }
+  if (mode === 'br' && MX.gas) { if (Math.hypot(b.pos.x - MX.gas.x, b.pos.z - MX.gas.z) > MX.gas.r * .8) return V({ x: MX.gas.x, y: 0, z: MX.gas.z }, MX.gas.r * .3); return null; }
+  if (mode === 'inf') { if (!b.inf) return null; const h = AG.filter(a => a.active && a.alive && !a.inf).sort((x, y) => x.pos.distanceTo(b.pos) - y.pos.distanceTo(b.pos))[0]; return h ? V(h.pos, .5) : null; }
+  if (mode === 'ref' && MX.hs) { if (b.esc) return V(OB.fl[0].home, .5); return b.team === 0 ? V(MX.hs.pos, .3) : V(MX.hs.st === 1 && MX.hs.by ? MX.hs.by.pos : OB.fl[1].home, MX.hs.st === 1 ? .5 : 5); }
+  if (mode === 'cmb' && MX.tr) return V(MX.tr.pos, 4);
+  if (mode === 'sd' && MX.sd) { const S = MX.sd, sites = [OB.pt[0], OB.pt[2]].filter(Boolean); if (!sites.length) return null;
+    if (S.st === 1 && S.bomb) return V(S.bomb, b.team === 1 ? .3 : 4);
+    if (b.team === 0 && S.bombDrop) return V(S.bombDrop, .3);
+    const s = sites[(b.i + S.round) % sites.length]; return V(s.pos, b.bomb ? .5 : 3); }
+  return null;
+}
+
+/* ================= DIA E NOITE (noite a cada 5 minutos) + LANTERNA ================= */
+const DN = { base: null, k: -1 };
+const noiteOn = () => SET.noite !== 'off' && MAPID !== 'galpao' && (state === 'play' || state === 'countdown' || state === 'end');
+function nightK() {
+  if (!noiteOn()) return 0;
+  const el = ((SET.time || 360) - matchT) % 300; // 0-210 dia · 210-225 anoitece · 225-285 noite · 285-300 amanhece
+  return el < 210 ? 0 : el < 225 ? (el - 210) / 15 : el < 285 ? 1 : 1 - (el - 285) / 15;
+}
+const NIGHTC = new THREE.Color(0x0a1020), DNC = new THREE.Color(), DNT = new THREE.Color();
+const flash = new THREE.SpotLight(0xfff2d8, 0, 34, .42, .5, 1.4); flash.castShadow = false; scene.add(flash, flash.target);
+function dayNight(dt) {
+  const E = (MAPS[MAPID] || {}).env; if (!E || !DN.base) return;
+  const k = Math.min(isTV ? .75 : .92, nightK());
+  if (Math.abs(k - DN.k) < .004) return; DN.k = k;
+  DNC.set(E.bg).lerp(NIGHTC, k); scene.background.copy(DNC); scene.fog.color.copy(DNC);
+  hemi.intensity = DN.base.hemi * (1 - .72 * k); sun.intensity = DN.base.sun * (1 - .92 * k);
+  scene.fog.far = DN.base.far * (1 - .4 * k);
+  skyMat.uniforms.hor.value.copy(DNC); DNT.copy(DN.base.top).lerp(new THREE.Color(0x03050b), k); skyMat.uniforms.top.value.copy(DNT); skyMat.uniforms.night.value = k > .55 ? 1 : DN.base.night;
+}
+// lanterna do jogador local (online) e feixe visível dos outros
+const BEAMG = new THREE.ConeGeometry(.9, 9, 12, 1, true); BEAMG.translate(0, -4.5, 0); BEAMG.rotateX(-Math.PI / 2);
+const BEAMM = new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: .07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+function flashUpd(me) {
+  const k = DN.k > 0 ? DN.k : 0, on = k > .35;
+  flash.intensity = on && ROLE !== 'tv' && me && me.alive ? 1.6 * k : 0;
+  if (flash.intensity > 0) { const c = me.cam; flash.position.copy(c.position); DNT.set(0, 0, -1); const d = new THREE.Vector3(0, 0, -1).applyQuaternion(c.quaternion); flash.target.position.copy(c.position).addScaledVector(d, 10); flash.target.updateMatrixWorld(); }
+  AG.forEach(a => {
+    if (!a.beam) { if (!on) return; a.beam = new THREE.Mesh(BEAMG, BEAMM); scene.add(a.beam); }
+    const vis = on && a.active && a.alive && a.body.visible && !(ROLE !== 'tv' && a === me);
+    a.beam.visible = vis; if (!vis) return;
+    a.beam.position.set(a.pos.x - Math.sin(a.yaw) * .3, a.pos.y + (a.crouch ? 1 : 1.45), a.pos.z - Math.cos(a.yaw) * .3); a.beam.rotation.set(a.pitch, a.yaw, 0, 'YXZ');
+  });
+}
+
+/* ================= CÃO DE GUERRA (4 abates seguidos) ================= */
+const DOGS = [], DOGMAT = lam({ color: 0x5a3a22 }), DOGMAT2 = lam({ color: 0x2a1a10 });
+function dogModel() {
+  const g = new THREE.Group(), add = (w, h, d, x, y, z, m, p = g) => { const b = new THREE.Mesh(BOXG, m); b.scale.set(w, h, d); b.position.set(x, y, z); p.add(b); return b; };
+  add(.36, .34, .9, 0, .62, 0, DOGMAT); add(.3, .28, .34, 0, .86, -.55, DOGMAT); add(.16, .14, .2, 0, .8, -.78, DOGMAT2); add(.07, .14, .07, -.1, 1.04, -.52, DOGMAT2); add(.07, .14, .07, .1, 1.04, -.52, DOGMAT2);
+  const tail = add(.06, .06, .34, 0, .78, .55, DOGMAT); tail.rotation.x = -.6;
+  const legs = [[-.12, -.3], [.12, -.3], [-.12, .32], [.12, .32]].map(([x, z]) => { const L = new THREE.Group(); L.position.set(x, .5, z); add(.09, .5, .09, 0, -.25, 0, DOGMAT2, L); g.add(L); return L; });
+  const vest = add(.38, .2, .5, 0, .72, -.05, lam({ color: 0x2b3a1e }));
+  const hb = new THREE.Mesh(new THREE.BoxGeometry(.5, .6, 1.2), new THREE.MeshBasicMaterial({ visible: false })); hb.position.y = .6; g.add(hb); RAYOBJ.push(hb);
+  g.userData = { legs, tail, hb }; scene.add(g); return g;
+}
+function spawnDog(own) {
+  let d = DOGS.find(x => !x.on); if (!d) { d = { g: dogModel(), pos: new THREE.Vector3(), vy: 0 }; d.g.userData.hb.userData = { dog: d }; DOGS.push(d); }
+  Object.assign(d, { on: true, own, hp: 60, t: 40, bite: 0, tg: null, yaw: own.yaw, run: 0, ph: 0 });
+  d.pos.set(own.pos.x + Math.sin(own.yaw) * -1.2, own.pos.y, own.pos.z + Math.cos(own.yaw) * -1.2); d.g.visible = true;
+  feed(`${agLabel(own)} soltou o CÃO DE GUERRA 🐕`); AG.forEach(o => { if (o.active && o.alive && enemies(own, o)) note(o, '🐕 CÃO INIMIGO SOLTO', true); });
+  sfxAt('wave', d.pos, .7, null);
+}
+function hurtDog(d, dmg, by) { if (!d.on || (by && !enemies(by, d.own))) return; d.hp -= dmg; if (by && !by.bot) dmgNum(by, dmg, false); if (d.hp <= 0) { d.on = false; d.g.visible = false; feed(`${by ? agLabel(by) : ''} abateu o cão de ${agLabel(d.own)}`); } }
+function updDogs(dt) {
+  for (const d of DOGS) {
+    if (!d.on) continue;
+    d.t -= dt; if (d.t <= 0 || !d.own.active || state !== 'play') { d.on = false; d.g.visible = false; continue; }
+    if (!d.tg || !d.tg.alive || !d.tg.active) { let best = null, bd = 42; AG.forEach(o => { if (!o.active || !o.alive || !enemies(d.own, o) || o.inv > 1) return; const q = o.pos.distanceTo(d.pos); if (q < bd) { bd = q; best = o; } }); d.tg = best; }
+    const goal = d.tg ? d.tg.pos : d.own.pos, dx = goal.x - d.pos.x, dz = goal.z - d.pos.z, dist = Math.hypot(dx, dz);
+    d.bite -= dt; d.run = 0;
+    if (d.tg && dist < 1.3 && Math.abs(d.tg.pos.y - d.pos.y) < 1.5) { if (d.bite <= 0) { d.bite = .9; damage(d.tg, 35, d.own, 'CÃO', d.pos); sfxAt('hurt', d.pos, .6, null); } }
+    else if (dist > (d.tg ? .9 : 2.5)) {
+      const sp = d.tg ? 8.5 : 6; d.pos.x += dx / dist * sp * dt; d.pos.z += dz / dist * sp * dt; d.run = d.tg ? 2 : 1;
+      d.yaw = Math.atan2(-dx, -dz);
+      const gh = collide(d, .3, .9); d.vy -= CFG.gravity * dt; d.pos.y += d.vy * dt; if (d.pos.y <= gh) { d.pos.y = gh; d.vy = 0; } else if (d.vy <= 0 && d.pos.y - gh < .6) { d.pos.y = gh; d.vy = 0; }
+      if (dist > 30 && !d.tg) d.pos.copy(d.own.pos);
+    }
+  }
+}
+function dogAnim(dt) {
+  for (const d of DOGS) { if (!d.g.visible) continue; d.ph = (d.ph || 0) + dt * (d.run ? (d.run > 1 ? 18 : 11) : 0); const s = Math.sin(d.ph) * (d.run ? .7 : 0), L = d.g.userData.legs;
+    L[0].rotation.x = s; L[3].rotation.x = s; L[1].rotation.x = -s; L[2].rotation.x = -s; d.g.userData.tail.rotation.y = Math.sin(performance.now() / 120) * .5;
+    d.g.position.set(d.pos.x, d.pos.y + Math.abs(Math.sin(d.ph)) * .05, d.pos.z); d.g.rotation.y = d.yaw; }
+}
+function dogSnap() { return DOGS.map(d => d.on ? [r2(d.pos.x), r2(d.pos.y), r2(d.pos.z), +d.yaw.toFixed(2), d.run] : 0); }
+function dogApply(L) {
+  (L || []).forEach((r, k) => { let d = DOGS[k]; if (!d) { d = { g: dogModel(), pos: new THREE.Vector3(), vy: 0, on: false }; d.g.userData.hb.userData = { dog: d }; DOGS.push(d); }
+    if (!r) { d.on = false; d.g.visible = false; return; } if (!d.on) d.pos.set(r[0], r[1], r[2]); d.on = true; d.g.visible = true; d.tx = r[0]; d.ty = r[1]; d.tz = r[2]; d.yaw = r[3]; d.run = r[4]; });
+  for (let k = (L || []).length; k < DOGS.length; k++) { DOGS[k].on = false; DOGS[k].g.visible = false; }
+}
+function dogClient(dt) { const k = Math.min(1, dt * 12); DOGS.forEach(d => { if (d.on && d.tx !== undefined) { d.pos.x += (d.tx - d.pos.x) * k; d.pos.y += (d.ty - d.pos.y) * k; d.pos.z += (d.tz - d.pos.z) * k; } }); }
+
+/* ================= REPLAY DO ÚLTIMO ABATE (online) ================= */
+const KREC = [], KC = { on: false };
+let krecT = 0;
+function kcRecord(dt) {
+  if (ROLE === 'tv' || !(state === 'play')) return;
+  krecT -= dt; if (krecT > 0) return; krecT = 1 / 30;
+  KREC.push([performance.now(), AG.map(a => a.active ? [a.pos.x, a.pos.y, a.pos.z, a.yaw, a.pitch, a.alive ? 1 : 0, a.crouch ? 1 : 0] : 0)]);
+  while (KREC.length && KREC[0][0] < performance.now() - 6000) KREC.shift();
+}
+function killcamStart(ki) {
+  if (ROLE === 'tv' || ki === undefined || ki < 0 || !AG[ki] || ki === ME) return;
+  KC.on = true; KC.ki = ki; KC.t0 = performance.now(); KC.from = KC.t0 - 3800; KC.dur = 3300;
+  let el = document.getElementById('kcam'); if (!el) { el = document.createElement('div'); el.id = 'kcam'; el.style.cssText = 'position:fixed;top:8%;left:50%;transform:translateX(-50%);z-index:9;font:700 20px Oswald,sans-serif;letter-spacing:2px;color:#fff;background:rgba(160,20,20,.75);padding:6px 16px;border-radius:8px;pointer-events:none'; document.body.appendChild(el); }
+  el.textContent = `🎥 REPLAY · ABATIDO POR ${AG[ki].name.toUpperCase()}`; el.style.display = '';
+}
+function killcamFrame(p) { // devolve true se a câmera foi posta no replay
+  if (!KC.on) return false;
+  const now = performance.now(), el = now - KC.t0;
+  if (el > KC.dur || p.alive) { KC.on = false; const e = document.getElementById('kcam'); if (e) e.style.display = 'none'; AG.forEach(a => { if (a.active) placeBody(a, now / 1000); }); return false; }
+  const tt = KC.from + el; let f = KREC[0]; for (const r of KREC) { if (r[0] > tt) break; f = r; }
+  if (!f) return false;
+  f[1].forEach((r, i) => { const a = AG[i]; if (!r || !a || !a.active) return; a.body.position.set(r[0], r[1], r[2]); a.body.rotation.y = r[3]; });
+  const r = f[1][KC.ki]; if (!r) return false;
+  const cam = p.cam; cam.position.set(r[0] - Math.sin(r[3]) * .35, r[1] + (r[6] ? 1.05 : 1.6), r[2] - Math.cos(r[3]) * .35); cam.rotation.set(r[4], r[3], 0);
+  Object.values(p.vm).forEach(v => v.visible = false);
+  return true;
+}
 
 /* ================= moradores e bonde (favela) =================
    Moradores andam pela favela e fogem do tiroteio: matar um custa R$ 50.
@@ -4537,7 +4912,7 @@ function loadMap(id) {
   for (const [cx, cz] of D.coop.slice()) for (const [dx, dz] of [[-2, 0], [2, 0], [0, 2], [0, -2], [-2, 2], [2, -2], [2, 2], [-2, -2]]) if (COOP_SPAWN.length < 12 && freeSpot(cx + dx, cz + dz, .5)) COOP_SPAWN.push([cx + dx, cz + dz]);
   D.picks(); BASEPICK = PICK.length;
   buildHorses(D.horses, D.motos);
-  drawMiniBase(D); objBuild();
+  drawMiniBase(D); objBuild(); mxBuild();
   gfxEnv(); shadowFlags();
   if (ROLE !== 'client' && state === 'lobby') AG.forEach(a => { if (a.active && a.alive) spawn(a, true); });
   if (typeof tvLayout === 'function' && ROLE === 'tv') { tvLayout.key = ''; }
@@ -4550,7 +4925,7 @@ function warmShaders() {
   hid.forEach(o => o.visible = false);
 }
 loadMap(SET.map); applyGfx(true); setTimeout(warmShaders, 300);
-window.__AS = { hurtDrone, OB, get teamS() { return teamS; }, scene, NPC, hurtNpc, onIncoming, get VIEWS() { return VIEWS; }, giveWeapon, setWeapon, streakReward, supplyDrop, endMatch, mount, fire, THR, PICK, applyGfx, HORSES, planVault, renderer, RAYOBJ, MAPG, MAPS, loadMap, get map() { return MAPID; }, OBS, PICK, balanceSim, AG, H, ZOMB, get state() { return state; }, get countT() { return countT; }, get frames() { return FRAMES; }, get ROLE() { return ROLE; }, get ME() { return ME; }, SET, setMode: m => setMode(m), matchStart: () => matchStart(), hostStart, LOCAL };
+window.__AS = { DOGS, spawnDog, KC, get matchT() { return matchT; }, set matchT(v) { matchT = v; }, MX, get modeWin() { return modeWin; }, damage, hurtDrone, OB, get teamS() { return teamS; }, scene, NPC, hurtNpc, onIncoming, get VIEWS() { return VIEWS; }, giveWeapon, setWeapon, streakReward, supplyDrop, endMatch, mount, fire, THR, PICK, applyGfx, HORSES, planVault, renderer, RAYOBJ, MAPG, MAPS, loadMap, get map() { return MAPID; }, OBS, PICK, balanceSim, AG, H, ZOMB, get state() { return state; }, get countT() { return countT; }, get frames() { return FRAMES; }, get ROLE() { return ROLE; }, get ME() { return ME; }, SET, setMode: m => setMode(m), matchStart: () => matchStart(), hostStart, LOCAL };
 renderer.setScissorTest(true);
 if (TVM) tvStart();
 requestAnimationFrame(frame);
