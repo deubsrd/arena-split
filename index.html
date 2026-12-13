@@ -48,7 +48,7 @@ button{font-family:inherit;cursor:pointer}
 .heal{position:absolute;left:50%;top:64%;transform:translateX(-50%);width:220px;height:10px;border-radius:6px;background:rgba(0,0,0,.5);display:none}
 .heal.on{display:block}.heal b{display:block;height:100%;width:0;background:#7ee06a;border-radius:6px}
 .heal span{position:absolute;left:0;right:0;top:-24px;text-align:center;font:700 15px Oswald;letter-spacing:2px;color:#7ee06a;text-shadow:0 2px 3px #000}
-.msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 52px Oswald,sans-serif;text-shadow:0 3px 10px #000;text-align:center;opacity:0;transition:opacity .2s}
+.msg{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 52px Oswald,sans-serif;text-shadow:0 3px 10px #000;text-align:center;opacity:0;transition:opacity .2s}
 .msg small{font:500 20px Inter,sans-serif;margin-top:6px}
 .msg.on{opacity:1}
 .msg.dead{background:rgba(120,0,0,.3);justify-content:flex-start;padding-top:18vh}
@@ -109,6 +109,7 @@ table.rank tr.me td{background:rgba(217,196,143,.14)}
 </style>
 </head>
 <body>
+<div id="vig" style="position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse at center,transparent 58%,rgba(0,0,0,.36) 100%)"></div>
 <div class="vp hide" id="vp0"></div><div class="vp hide" id="vp1"></div><div class="vp hide" id="vp2"></div><div class="vp hide" id="vp3"></div><div class="vp hide" id="vp4"></div><div class="vp hide" id="vp5"></div>
 <div id="score" class="hide"></div>
 <div id="feed"></div>
@@ -121,7 +122,7 @@ table.rank tr.me td{background:rgba(217,196,143,.14)}
     <div class="box"><h3>JOGADORES · leia o QR com o celular</h3><div class="cards"><div class="card" id="c1" style="--c:#3d8bff"><h2>JOGADOR 1</h2><div class="qr" id="q1">…</div><img alt=""><div class="st" id="st1">CONECTANDO…</div></div><div class="card" id="c2" style="--c:#ff4b3e"><h2>JOGADOR 2</h2><div class="qr" id="q2">…</div><img alt=""><div class="st" id="st2">CONECTANDO…</div></div><div class="card" id="c3" style="--c:#4fc94a"><h2>JOGADOR 3</h2><div class="qr" id="q3">…</div><img alt=""><div class="st" id="st3">CONECTANDO…</div></div><div class="card" id="c4" style="--c:#ffcc33"><h2>JOGADOR 4</h2><div class="qr" id="q4">…</div><img alt=""><div class="st" id="st4">CONECTANDO…</div></div><div class="card" id="c5" style="--c:#b46bff"><h2>JOGADOR 5</h2><div class="qr" id="q5">…</div><img alt=""><div class="st" id="st5">CONECTANDO…</div></div><div class="card" id="c6" style="--c:#ff8a2a"><h2>JOGADOR 6</h2><div class="qr" id="q6">…</div><img alt=""><div class="st" id="st6">CONECTANDO…</div></div></div></div>
   </div>
   <div id="limit"></div>
-  <div class="lrow"><span class="code" id="code"></span><button class="tbtn" id="fsBtn">⛶ TELA CHEIA</button><button class="tbtn" id="goBtn">▶ COMEÇAR</button><a class="tbtn" href="online.html" style="background:#3d8bff;border-color:#3d8bff">🌐 JOGAR ONLINE</a></div>
+  <div class="lrow"><span class="code" id="code"></span><button class="tbtn" id="fsBtn">⛶ TELA CHEIA</button><button class="tbtn" id="gfxBtn">🎨 GRÁFICOS</button><button class="tbtn" id="goBtn">▶ COMEÇAR</button><a class="tbtn" href="online.html" style="background:#3d8bff;border-color:#3d8bff">🌐 JOGAR ONLINE</a></div>
   <div class="how">Cada um lê o QR do seu jogador, escolhe personagem e kit no celular e toca em <b>PRONTO</b>. O primeiro celular conectado escolhe o modo e os ajustes.<br>
   Teclado: <b>OK/Enter</b> começa · <b>F</b> tela cheia · <b>Shift+T</b> teste sem celular (WASD, setas, J atira)</div>
 </div>

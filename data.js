@@ -29,8 +29,18 @@ AS.WEAP = {
   revolver: { name: 'REVÓLVER',     slot: 'sec', dmg: 48, rate: 0.5,   mag: 6,  res: 36,  spread: 0.012, pel: 1, reload: 2.4, range: 80,  auto: false, kick: 0.055, zoom: 40, adsT: .18, snd: 2, push: 1 },
   knife:    { name: 'FACA',         slot: 'sec', dmg: 55, rate: 0.55,  mag: 1,  res: 0,   spread: 0,     pel: 1, reload: 0,   range: 2.3, auto: false, kick: 0.0,   zoom: 50, adsT: .1,  snd: -1, push: 1.5, melee: true }
 };
-AS.PRI = ['rifle', 'smg', 'shotgun', 'sniper', 'lmg', 'dmr'];
-AS.SEC = ['pistol', 'revolver', 'knife'];
+// v5: armas novas (as 4 primeiras se compram na loja; o RPG só aparece na caixa de suprimentos)
+Object.assign(AS.WEAP, {
+  ak:       { name: 'AK',             slot: 'pri', dmg: 25, rate: 0.115, mag: 30, res: 120, spread: 0.021, pel: 1, reload: 2.1, range: 140, auto: true,  kick: 0.016, zoom: 36, adsT: .3,  snd: 5, push: .7, pen: .6 },
+  burst:    { name: 'M16 RAJADA',     slot: 'pri', dmg: 22, rate: 0.065, burst: 3, bcd: .34, mag: 30, res: 120, spread: 0.012, ads: 0.004, pel: 1, reload: 1.9, range: 170, auto: false, kick: 0.008, zoom: 32, adsT: .26, snd: 0, push: .5, pen: .5 },
+  launcher: { name: 'LANÇA-GRANADAS', slot: 'pri', dmg: 110, proj: 'lgren', rate: 0.9, mag: 1, res: 8, spread: 0.008, pel: 1, reload: 1.5, range: 60, auto: false, kick: 0.07, zoom: 44, adsT: .3, snd: 6, push: 0 },
+  mpistol:  { name: 'PISTOLA AUTO',   slot: 'sec', dmg: 13, rate: 0.075, mag: 20, res: 100, spread: 0.034, pel: 1, reload: 1.5, range: 55,  auto: true,  kick: 0.012, zoom: 44, adsT: .13, snd: 3, push: .3 },
+  rpg:      { name: 'RPG',            slot: 'pri', dmg: 150, proj: 'rocket', rate: 1, mag: 1, res: 2, spread: 0.004, pel: 1, reload: 2.8, range: 200, auto: false, kick: 0.09, zoom: 40, adsT: .4, snd: 6, push: 0, power: true }
+});
+// atravessar parede fina (fração do dano que passa)
+Object.assign(AS.WEAP.rifle, { pen: .5 }); Object.assign(AS.WEAP.lmg, { pen: .7 }); Object.assign(AS.WEAP.dmr, { pen: .7 }); Object.assign(AS.WEAP.sniper, { pen: .8 }); Object.assign(AS.WEAP.smg, { pen: .3 }); Object.assign(AS.WEAP.revolver, { pen: .4 });
+AS.PRI = ['rifle', 'smg', 'shotgun', 'sniper', 'lmg', 'dmr', 'ak', 'burst', 'launcher'];
+AS.SEC = ['pistol', 'revolver', 'knife', 'mpistol'];
 
 /* ---------------- peças ---------------- */
 AS.PARTS = {
@@ -55,7 +65,15 @@ AS.PARTS = {
     { id: 'oliva',  nome: 'Oliva',     c: 0x4e5a30 },
     { id: 'areia',  nome: 'Areia',     c: 0xb39b6a },
     { id: 'cinza',  nome: 'Cinza',     c: 0x6b6f73 },
-    { id: 'dourado', nome: 'Dourado',  c: 0xc99a3a }] }
+    { id: 'dourado', nome: 'Dourado',  c: 0xc99a3a },
+    { id: 'mata',    nome: 'Verde mata', c: 0x2f4a26, p: 300 },
+    { id: 'deserto', nome: 'Deserto',   c: 0xc8a76e, p: 300 },
+    { id: 'urbano',  nome: 'Urbano',    c: 0x8a9098, p: 400 },
+    { id: 'sangue',  nome: 'Vermelho',  c: 0x8a1f1a, p: 600 },
+    { id: 'cobalto', nome: 'Cobalto',   c: 0x2a4fa8, p: 600 },
+    { id: 'neon',    nome: 'Neon',      c: 0x23d6a0, p: 900 },
+    { id: 'rosa',    nome: 'Rosa',      c: 0xe26aa8, p: 900 },
+    { id: 'ouro',    nome: 'Ouro puro', c: 0xf2c94c, p: 3000 }] }
 };
 AS.partAllowed = (wid, part) => {
   const W = AS.WEAP[wid]; if (!W || W.melee) return false;
@@ -145,6 +163,7 @@ AS.defProfile = () => ({
   v: 1, nome: 'Soldado', char: 'rainha', kit: 0, kits: [AS.defKit(0), AS.defKit(1), AS.defKit(2)],
   cross: Object.assign({}, AS.CROSS_DEF), equipe: 'auto',
   stats: { partidas: 0, vitorias: 0, abates: 0, mortes: 0, tiros: 0, acertos: 0, cabeca: 0 },
+  dinheiro: 500, gear: { cap: 0, vest: 0, bag: 0, med: 0, boots: 0 }, own: [], ultimoGanho: 0,
   atualizado: 0
 });
 AS.fixProfile = (p) => {
@@ -165,11 +184,100 @@ AS.fixProfile = (p) => {
   o.kit = Math.max(0, Math.min(2, o.kit | 0));
   o.cross = Object.assign({}, AS.CROSS_DEF, o.cross || {});
   o.stats = Object.assign({}, d.stats, o.stats || {});
+  o.dinheiro = Math.max(0, Math.floor(+o.dinheiro || 0));
+  o.gear = Object.assign({}, d.gear, o.gear || {});
+  Object.keys(o.gear).forEach(k => { const G = AS.SHOP.gear.find(g => g.id === k); o.gear[k] = G ? Math.max(0, Math.min(G.lv.length, o.gear[k] | 0)) : 0; });
+  o.own = Array.isArray(o.own) ? o.own.filter(x => typeof x === 'string').slice(0, 80) : [];
+  // arma ou cor que ainda não foi comprada volta para a padrão
+  o.kits.forEach((k, i) => { const dk = AS.defKit(i);
+    if (!AS.owns(o, k.pri.id)) k.pri.id = dk.pri.id; if (!AS.owns(o, k.sec.id)) k.sec.id = dk.sec.id;
+    ['pri', 'sec'].forEach(s => { if (k[s].skin && !AS.owns(o, 'skin:' + k[s].skin)) k[s].skin = 'preto'; }); });
   o.nome = String(o.nome || 'Soldado').slice(0, 16);
   return o;
 };
 AS.loadProfile = () => { try { return AS.fixProfile(JSON.parse(localStorage.getItem('as-profile'))); } catch (e) { return AS.defProfile(); } };
 AS.saveProfile = (p) => { p.atualizado = Date.now(); try { localStorage.setItem('as-profile', JSON.stringify(p)); } catch (e) { } if (AS.conta && AS.conta.sync) AS.conta.sync(p); };
+
+/* ---------------- loja, dinheiro e equipamentos (v5) ---------------- */
+AS.SHOP = {
+  gear: [
+    { id: 'cap',   nome: 'Capacete',      icon: '⛑', lv: [[700, 'Tiro na cabeça tira 20% menos'], [1600, 'Tiro na cabeça tira 35% menos'], [3200, 'Tiro na cabeça tira 50% menos']] },
+    { id: 'vest',  nome: 'Colete',        icon: '🦺', lv: [[800, 'Começa cada vida com 25 de colete'], [1800, 'Começa com 50 de colete'], [3600, 'Começa com 75 de colete']] },
+    { id: 'bag',   nome: 'Mochila',       icon: '🎒', lv: [[700, '+1 explosivo e +1 complementar'], [2000, '+2 explosivos, +2 complementares e +30% de munição']] },
+    { id: 'med',   nome: 'Bolsa médica',  icon: '✚', lv: [[500, 'Começa com 2 kits de saúde'], [1400, 'Começa com 3 kits e cura 30% mais rápido']] },
+    { id: 'boots', nome: 'Botas táticas', icon: '🥾', lv: [[900, '+5% de velocidade e metade do dano de queda'], [2200, '+9% de velocidade e passos silenciosos']] }
+  ],
+  weapons: { ak: 1200, burst: 1500, mpistol: 900, launcher: 2800 }
+};
+AS.owns = (P, id) => {
+  if (!id) return true;
+  if (id.startsWith('skin:')) { const o = AS.PARTS.skin.ops.find(x => x.id === id.slice(5)); return !o || !o.p || (P.own || []).includes(id); }
+  if (AS.SHOP.weapons[id] === undefined) return true;
+  return (P.own || []).includes(id);
+};
+// efeitos dos equipamentos comprados (usados pela TV/anfitrião ao surgir)
+AS.gearFx = (P) => {
+  const g = (P && P.gear) || {};
+  return {
+    head: [1, .8, .65, .5][g.cap | 0] || 1,
+    armor: [0, 25, 50, 75][g.vest | 0] || 0,
+    exp: [0, 1, 2][g.bag | 0] || 0, tac: [0, 1, 2][g.bag | 0] || 0, ammo: (g.bag | 0) >= 2 ? 1.3 : 1,
+    med: [1, 2, 3][g.med | 0] || 1, heal: (g.med | 0) >= 2 ? .7 : 1,
+    speed: [1, 1.05, 1.09][g.boots | 0] || 1, fall: (g.boots | 0) >= 1 ? .5 : 1, quiet: (g.boots | 0) >= 2
+  };
+};
+// dinheiro ganho numa partida
+AS.reward = (r) => {
+  if (!r) return 0;
+  if (r.modo === 'coop') return 50 + (r.abates | 0) * 25 + (r.onda | 0) * 60 + (r.cabeca | 0) * 10;
+  return 50 + (r.abates | 0) * 100 + (r.cabeca | 0) * 30 + (r.vitoria ? 400 : 0) + Math.min(300, (r.serie | 0) * 50);
+};
+AS.applyResult = (P, r) => {
+  const S = P.stats; S.partidas++; S.vitorias += r.vitoria | 0; S.abates += r.abates | 0; S.mortes += r.mortes | 0; S.tiros += r.tiros | 0; S.acertos += r.acertos | 0; S.cabeca += r.cabeca | 0;
+  const g = AS.reward(r); P.dinheiro = (P.dinheiro | 0) + g; P.ultimoGanho = g; return g;
+};
+AS.money = v => 'R$ ' + Math.round(v || 0).toLocaleString('pt-BR');
+// tela da loja (usada no Meu Soldado do online e no celular do modo TV)
+AS.shopCSS = () => {
+  if (typeof document === 'undefined' || document.getElementById('shopcss')) return;
+  const st = document.createElement('style'); st.id = 'shopcss';
+  st.textContent = `.shop{display:flex;flex-direction:column;gap:12px;text-align:left}.shop .saldo{font:700 26px Oswald,sans-serif;color:#7ee06a;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.shop .saldo small{font:500 13px Inter,sans-serif;color:#cfd6c4;opacity:.8}.shop h4{margin:6px 0 0;font:700 15px Oswald,sans-serif;letter-spacing:1px;color:#d9c48f}
+.shop .it{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;background:rgba(255,255,255,.06);border-radius:10px;padding:9px 10px}
+.shop .ic{font-size:22px;text-align:center}.shop .it b{display:block;font:700 15px Oswald,sans-serif;letter-spacing:.5px}.shop .it small{display:block;opacity:.75;font-size:12px;line-height:1.35}
+.shop .lv{display:flex;gap:3px;margin-top:4px}.shop .lv i{width:16px;height:5px;border-radius:2px;background:rgba(255,255,255,.18)}.shop .lv i.on{background:#7ee06a}
+.shop button.buy{font:700 13px Oswald,sans-serif;letter-spacing:1px;padding:9px 12px;border-radius:9px;border:0;background:#3a9d3a;color:#fff;min-height:40px;white-space:nowrap;cursor:pointer}
+.shop button.buy:disabled{background:rgba(255,255,255,.12);color:rgba(255,255,255,.5)}.shop button.buy.ok{background:transparent;border:1px solid rgba(126,224,106,.5);color:#7ee06a}
+.shop .sw{width:22px;height:22px;border-radius:6px;display:inline-block;border:2px solid rgba(255,255,255,.3)}.shop .msg{min-height:18px;font-size:13px;color:#ffd36b}`;
+  document.head.appendChild(st);
+};
+AS.shopUI = (el, P, onChange) => {
+  AS.shopCSS();
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const btn = (key, price, owned) => owned ? `<button class="buy ok" disabled>✓ COMPRADO</button>` : `<button class="buy" data-buy="${key}" ${P.dinheiro < price ? 'disabled' : ''}>${AS.money(price)}</button>`;
+  const draw = (msg) => {
+    let h = `<div class="shop"><div class="saldo"><span>${AS.money(P.dinheiro)}</span><small>Ganhe dinheiro a cada partida:<br>R$ 100 por abate · R$ 400 pela vitória</small></div><div class="msg">${esc(msg || '')}</div><h4>EQUIPAMENTOS</h4>`;
+    AS.SHOP.gear.forEach(G => {
+      const lv = P.gear[G.id] | 0, nx = G.lv[lv];
+      h += `<div class="it"><span class="ic">${G.icon}</span><div><b>${G.nome}${lv ? ' · nível ' + lv : ''}</b><small>${esc(nx ? 'Próximo: ' + nx[1] : G.lv[G.lv.length - 1][1])}</small><span class="lv">${G.lv.map((_, k) => `<i class="${k < lv ? 'on' : ''}"></i>`).join('')}</span></div>${nx ? btn('gear:' + G.id, nx[0], false) : '<button class="buy ok" disabled>MÁXIMO</button>'}</div>`;
+    });
+    h += `<h4>ARMAS</h4>`;
+    Object.entries(AS.SHOP.weapons).forEach(([id, p]) => { const W = AS.WEAP[id]; h += `<div class="it"><span class="ic">${W.slot === 'pri' ? '🔫' : '🔫'}</span><div><b>${W.name}</b><small>${esc({ ak: 'Fuzil pesado: mais dano, mais recuo.', burst: 'Rajada de 3 tiros, muito precisa.', mpistol: 'Secundária automática para combate de perto.', launcher: 'Granada explosiva que estoura no impacto.' }[id] || '')}</small></div>${btn('w:' + id, p, AS.owns(P, id))}</div>`; });
+    h += `<h4>CORES DE ARMA</h4>`;
+    AS.PARTS.skin.ops.filter(o => o.p).forEach(o => { h += `<div class="it"><span class="ic"><span class="sw" style="background:#${o.c.toString(16).padStart(6, '0')}"></span></span><div><b>${esc(o.nome)}</b><small>Aplica em qualquer arma no editor de kits.</small></div>${btn('s:' + o.id, o.p, AS.owns(P, 'skin:' + o.id))}</div>`; });
+    el.innerHTML = h + '</div>';
+  };
+  el.onclick = e => {
+    const b = e.target.closest('[data-buy]'); if (!b) return;
+    const [k, id] = b.dataset.buy.split(':'); let price = 0, ok = false, nome = '';
+    if (k === 'gear') { const G = AS.SHOP.gear.find(g => g.id === id), lv = P.gear[id] | 0; if (!G || !G.lv[lv]) return; price = G.lv[lv][0]; nome = G.nome + ' nível ' + (lv + 1); if (P.dinheiro >= price) { P.gear[id] = lv + 1; ok = true; } }
+    else if (k === 'w') { price = AS.SHOP.weapons[id]; nome = AS.WEAP[id].name; if (P.dinheiro >= price && !AS.owns(P, id)) { P.own.push(id); ok = true; } }
+    else if (k === 's') { const o = AS.PARTS.skin.ops.find(x => x.id === id); price = o.p; nome = 'Cor ' + o.nome; if (P.dinheiro >= price && !AS.owns(P, 'skin:' + id)) { P.own.push('skin:' + id); ok = true; } }
+    if (ok) { P.dinheiro -= price; AS.saveProfile(P); if (onChange) onChange(); draw('Comprado: ' + nome); }
+    else draw('Dinheiro insuficiente.');
+  };
+  draw();
+};
 
 /* ---------------- cores dos jogadores e das equipes ---------------- */
 AS.PCOL = ['#3d8bff', '#ff4b3e', '#4fc94a', '#ffcc33', '#b46bff', '#ff8a2a'];

@@ -53,7 +53,7 @@ button{font-family:inherit;cursor:pointer}
 .heal{position:absolute;left:50%;top:64%;transform:translateX(-50%);width:220px;height:10px;border-radius:6px;background:rgba(0,0,0,.5);display:none}
 .heal.on{display:block}.heal b{display:block;height:100%;width:0;background:#7ee06a;border-radius:6px}
 .heal span{position:absolute;left:0;right:0;top:-24px;text-align:center;font:700 15px Oswald;letter-spacing:2px;color:#7ee06a;text-shadow:0 2px 3px #000}
-.msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 52px Oswald,sans-serif;text-shadow:0 3px 10px #000;text-align:center;opacity:0;transition:opacity .2s}
+.msg{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;font:700 52px Oswald,sans-serif;text-shadow:0 3px 10px #000;text-align:center;opacity:0;transition:opacity .2s}
 .msg small{font:500 20px Inter,sans-serif;margin-top:6px}
 .msg.on{opacity:1}
 .msg.dead{background:rgba(120,0,0,.3);justify-content:flex-start;padding-top:18vh}
@@ -216,6 +216,7 @@ input[type=color]{width:44px;height:32px;border:0;background:none}
 </style>
 </head>
 <body>
+<div id="vig" style="position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse at center,transparent 58%,rgba(0,0,0,.36) 100%)"></div>
 <div class="vp hide" id="vp0"></div>
 <div id="score" class="hide"></div>
 <div id="feed"></div>
@@ -254,6 +255,7 @@ input[type=color]{width:44px;height:32px;border:0;background:none}
 <div class="scr hide" id="endS">
   <div class="bigt" id="winT">FIM</div>
   <div class="box" id="stats"></div>
+  <p id="ganho" style="font:700 22px Oswald,sans-serif;color:#7ee06a;margin:4px 0"></p>
   <div class="row" id="endHost"><button class="big" id="again">REVANCHE</button><button class="big ghost" id="back">VOLTAR À SALA</button></div>
   <p class="sub" id="endGuest">Aguardando o anfitrião escolher revanche ou voltar à sala.</p>
 </div>
@@ -262,7 +264,7 @@ input[type=color]{width:44px;height:32px;border:0;background:none}
   <div class="msw">
     <div class="msl"><canvas id="msView"></canvas><div class="row msb"><button class="big ghost" id="msAnim">POSE</button><span class="obs">arraste para girar · pinça ou roda para aproximar</span></div></div>
     <div class="msr"><div class="row" style="justify-content:space-between"><div class="logo" style="font-size:26px;margin:0">MEU SOLDADO</div><button class="big" id="msClose">PRONTO</button></div>
-      <div class="seg" id="msTabs"><button data-t="pers">PERSONAGEM</button><button data-t="kits">KITS</button><button data-t="cross">RETÍCULO</button></div>
+      <div class="seg" id="msTabs"><button data-t="pers">PERSONAGEM</button><button data-t="kits">KITS</button><button data-t="cross">RETÍCULO</button><button data-t="loja">🛒 LOJA</button></div>
       <div id="msBody"></div></div>
   </div>
 </div>
@@ -289,6 +291,7 @@ input[type=color]{width:44px;height:32px;border:0;background:none}
     <label>Sensibilidade do mouse<input type="range" id="msens" min="0.2" max="3" step="0.05"></label>
     <label>Sensibilidade mirando<input type="range" id="adsS" min="0.3" max="1.5" step="0.05"></label>
     <label>Mira assistida (toque)<input type="range" id="aa" min="0" max="1" step="0.05"></label>
+    <label>Gráficos<select id="gfxSel" style="font:600 15px Inter,sans-serif;padding:8px;border-radius:8px;background:#1f251a;color:#fff;border:1px solid rgba(255,255,255,.3)"></select></label>
     <label class="ck"><input type="checkbox" id="inv"> Inverter mira vertical</label>
     <label class="ck"><input type="checkbox" id="vibOn"> Vibração</label>
     <label class="ck"><input type="checkbox" id="adsHold"> Mirar só enquanto segura</label>

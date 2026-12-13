@@ -4,6 +4,14 @@ Jogo de tiro 3D em primeira pessoa com **tela dividida para até 6 jogadores**, 
 
 Ao vivo: https://arena-split.pages.dev
 
+## Novidades v5
+- **Mapa Favela**: combate em localidade, vielas, becos, lajes em 3 níveis, escadarias, casas com porta e janela, prédio de 3 andares com laje de sniper, birosca, campinho e rua com motos.
+- **Dinheiro e loja**: cada partida paga R$ 50 + R$ 100 por abate + R$ 30 por tiro na cabeça + R$ 400 pela vitória + bônus de sequência (no coop: por abate e por onda). Com o dinheiro se compra capacete, colete, mochila, bolsa médica, botas, armas e camuflagens (loja no celular e no Meu Soldado).
+- **Armas novas**: AK, M16 rajada (3 tiros), lança-granadas, pistola automática e RPG (só na caixa de suprimentos). Balas atravessam paredes finas.
+- **Sequências**: 3 abates = radar, 5 = ataque aéreo, 7 = caixa com RPG. Caixa de suprimentos cai no mapa de tempos em tempos.
+- **Motos**: suba com V (ou MONTAR); atropelar causa dano.
+- **Gráficos**: céu com nuvens, sombras reais, vinheta e cor. Botão 🎨 GRÁFICOS (auto, baixo, médio, alto, ultra). Na TV o automático usa “baixo” para não travar.
+
 ## Modos
 - **1 contra 1** — mata-mata: primeiro a 10 abates ou mais abates em 6 minutos.
 - **Nós × Zumbis** — cooperativo em ondas; dá para jogar sozinho e o 2º jogador entra no meio pelo QR.

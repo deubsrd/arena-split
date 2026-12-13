@@ -123,10 +123,12 @@ input.code{font:700 26px Oswald;letter-spacing:6px;text-transform:uppercase;widt
   <div class="kts" id="kts"></div>
   <button class="big ghost" id="teamB" style="display:none">TROCAR EQUIPE</button>
   <button class="big" id="readyB">ESTOU PRONTO</button>
-  <div class="row"><button class="big ghost" id="hudB">AJUSTAR HUD</button><button class="big ghost" id="cfgB">SENSIBILIDADE</button><button class="big ghost" id="fsB">TELA CHEIA</button></div>
+  <div class="row"><button class="big ghost" id="hudB">AJUSTAR HUD</button><button class="big ghost" id="cfgB">SENSIBILIDADE</button><button class="big ghost" id="fsB">TELA CHEIA</button><button class="big ghost" id="shopB">🛒 LOJA <span class="cash"></span></button></div>
 </div>
 <div class="ov" id="endOv"><h1 id="endT">VITÓRIA</h1><p id="endP"></p>
-  <div class="row"><button class="big" id="againB">REVANCHE</button><button class="big ghost" id="lobbyB">TROCAR MODO</button></div></div>
+  <p id="endCash" style="font:700 22px Oswald,sans-serif;color:#7ee06a;margin:0"></p>
+  <div class="row"><button class="big" id="againB">REVANCHE</button><button class="big ghost" id="lobbyB">TROCAR MODO</button><button class="big ghost" id="shopB2">🛒 LOJA</button></div></div>
+<div class="ov" id="shopOv" style="justify-content:flex-start;z-index:8;background:#0b0f0b;overflow-y:auto"><div style="width:min(720px,96vw)"><div class="row" style="justify-content:space-between;align-items:center"><h1 style="font-size:30px">LOJA</h1><button class="big" id="shopX">FECHAR</button></div><div id="shopBody"></div></div></div>
 <div class="ov" id="dead"><h1>ABATIDO</h1><p id="deadP">renascendo…</p><p>Kit para renascer:</p><div class="kts" id="dkts"></div></div>
 <div class="ov" id="cfg"><h1>AJUSTES</h1>
   <div class="cfg">
@@ -446,12 +448,15 @@ function onMsg(m) {
   if (!m) return;
   if (m.t === 'p') { sendMsg({ t: 'P', ts: m.ts }); return; }
   if (m.t === 'v') vib(m.p);
-  else if (m.t === 'fim') { const S = PROF.stats; S.partidas++; S.vitorias += m.vitoria; S.abates += m.abates; S.mortes += m.mortes; S.tiros += m.tiros; S.acertos += m.acertos; S.cabeca += m.cabeca; AS.saveProfile(PROF); }
+  else if (m.t === 'fim') { const g = AS.applyResult(PROF, m); AS.saveProfile(PROF); $('endCash').textContent = `+ ${AS.money(g)} nesta partida · saldo ${AS.money(PROF.dinheiro)}`; showCash(); vib([40, 30, 40]); }
   else if (m.t === 'full') { info('TELA CHEIA', `Esta TV aceita até ${m.limit} jogadores.`); }
   else if (m.t === 's') { if (st && m.n && st.n && m.n < st.n && st.n - m.n < 1000) return; st = m; render(); }
 }
 let PROF = AS.loadProfile();
 function sendProf() { sendMsg({ t: 'prof', prof: PROF }); }
+function showCash() { document.querySelectorAll('.cash').forEach(e => e.textContent = AS.money(PROF.dinheiro)); }
+function openShop() { $('shopOv').classList.add('on'); AS.shopUI($('shopBody'), PROF, () => { showCash(); buildPick(); sendProf(); }); }
+setTimeout(() => { $('shopB').onclick = openShop; $('shopB2').onclick = openShop; $('shopX').onclick = () => $('shopOv').classList.remove('on'); showCash(); }, 0);
 function buildPick() {
   $('chs').innerHTML = AS.CHARS.map(c => `<button data-c="${c.id}" class="${c.id === PROF.char ? 'sel' : ''}"><img src="assets/chars/${c.id}.webp" alt="">${c.nome}</button>`).join('');
   const kts = k => PROF.kits.map((K, i) => `<button data-k="${i}" class="${i === k ? 'sel' : ''}">${K.nome}<small>${AS.WEAP[K.pri.id].name} · ${AS.WEAP[K.sec.id].name}</small></button>`).join('');
@@ -461,7 +466,7 @@ $('chs').onclick = e => { const b = e.target.closest('button'); if (!b) return; 
 $('kts').onclick = e => { const b = e.target.closest('button'); if (!b) return; PROF.kit = +b.dataset.k; AS.saveProfile(PROF); buildPick(); sendProf(); sendMsg({ t: 'kit', i: PROF.kit }); vib(10); };
 $('dkts').onclick = e => { const b = e.target.closest('button'); if (!b) return; sendMsg({ t: 'kit', i: +b.dataset.k }); $('dkts').querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b)); vib(10); };
 $('teamB').onclick = () => { sendMsg({ t: 'team', v: st && st.team ? 0 : 1 }); vib(10); };
-const SETS = [['map', 'Mapa', ['campo', 'porto', 'galpao', 'selva'], v => ({ campo: 'CAMPO DE TREINO', porto: 'PORTO', galpao: 'GALPÃO (noite)', selva: 'SELVA' })[v] || v], ['time', 'Tempo', [180, 300, 360, 480, 600, 900], v => v / 60 + ' min'], ['kills', 'Abates', [10, 20, 30, 50], v => v], ['bots', 'Bots', [0, 1, 2, 3, 4, 5], v => v || 'nenhum'], ['diff', 'Bots', ['facil', 'medio', 'dificil'], v => ({ facil: 'FÁCIL', medio: 'MÉDIO', dificil: 'DIFÍCIL' })[v]]];
+const SETS = [['map', 'Mapa', ['campo', 'porto', 'galpao', 'selva', 'favela'], v => ({ campo: 'CAMPO DE TREINO', porto: 'PORTO', galpao: 'GALPÃO (noite)', selva: 'SELVA', favela: 'FAVELA (combate em localidade)' })[v] || v], ['time', 'Tempo', [180, 300, 360, 480, 600, 900], v => v / 60 + ' min'], ['kills', 'Abates', [10, 20, 30, 50], v => v], ['bots', 'Bots', [0, 1, 2, 3, 4, 5], v => v || 'nenhum'], ['diff', 'Bots', ['facil', 'medio', 'dificil'], v => ({ facil: 'FÁCIL', medio: 'MÉDIO', dificil: 'DIFÍCIL' })[v]]];
 $('sets').onclick = e => { const b = e.target.closest('button'); if (!b || !st || !st.set) return; const [k, , ops] = SETS.find(x => x[0] === b.dataset.k); const i = ops.indexOf(st.set[k]); sendMsg({ t: 'set', k, v: ops[(i + +b.dataset.d + ops.length) % ops.length] }); vib(10); };
 buildPick();
 const MODE_N = AS.MODES;
