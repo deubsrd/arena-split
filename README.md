@@ -4,6 +4,12 @@ Jogo de tiro 3D em primeira pessoa com **tela dividida para até 6 jogadores**, 
 
 Ao vivo: https://arena-split.pages.dev
 
+## Revisão v9
+- Replay do abate removido.
+- Bots com mapa de caminhos: contornam paredes, usam rampas, escadarias e escadas, sobem muretas e descem de lajes; nos modos com objetivo eles chegam aos pontos, bandeiras, caminhão e refém.
+- Favela: fechada a fresta entre o 1º e o 2º nível do morro, onde dava para ficar preso.
+- Celular: telas do controle da TV e do jogo online rolam desde o topo; a fileira de escolha de modo do dono da sala não fica mais espremida.
+
 ## Novidades v8
 - **Rede mais rápida para quem entra na sala**: o celular do convidado prevê o próprio movimento e corrige só o erro real (antes ele era puxado para trás o tempo todo); os outros jogadores são desenhados à frente pela velocidade; 20 atualizações por segundo; o anfitrião confere o tiro do convidado onde ele viu o alvo; ping e tipo de conexão (direto ou via servidor) no canto da tela; `?lag=200` na URL simula atraso para testes.
 - **TURN da Cloudflare** (opcional, recomendado): `functions/api/turn.js` gera credenciais de retransmissão perto dos jogadores. No Cloudflare: Realtime → TURN Server → criar chave; no projeto Pages, Settings → Variables and Secrets: `TURN_KEY_ID` e `TURN_KEY_API_TOKEN`.
@@ -11,7 +17,7 @@ Ao vivo: https://arena-split.pages.dev
 - **Dia e noite**: noite a cada 5 minutos, com lanterna e feixe de luz dos outros (desligável em Configurações).
 - **Cão de guerra**: 4 abates seguidos soltam um cão que caça o inimigo mais próximo por 40 s.
 - **Missões diárias e patentes**: 3 missões por dia com prêmio em dinheiro; XP por partida sobe de Recruta a General; cores Neon e Ouro exigem patente.
-- **Replay do abate**: ao morrer (jogo online), mostra os últimos segundos pela visão de quem te matou.
+
 - Sequências: 3 radar · 4 cão · 5 drone · 7 ataque aéreo · 9 RPG.
 
 ## Novidades v7

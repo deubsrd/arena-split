@@ -1553,7 +1553,8 @@ function resetMatch() {
   autoTeams();
   if (TM() && SET.split === 'manual') BOTS.forEach(b => { if (!b.active) return; const n0 = AG.filter(a => a.active && a.team === 0).length, n1 = AG.filter(a => a.active && a.team === 1).length; b.team = n0 <= n1 ? 0 : 1; });
   if (mode === 'coop') AG.forEach(a => a.team = 0);
-  matchId++; supplyT = 75; DOGS.forEach(d => { d.on = false; d.g.visible = false; }); KC.on = false; KREC.length = 0; npcReset(); objReset(); mxReset(); AG.forEach(a => { if (a.drone) endDrone(a, ''); a.droneReady = false; a.droneC = null; a.civK = a.facK = 0; a.kills = a.deaths = a.shots = a.hits = a.heads = a.zk = 0; a.streak = a.bestStreak = a.zs = 0; a.med = 1; a.markT = 0; a.won = false; if (a.char) a.char.setColor(agColor(a)); a.mk.material.color.set(agColor(a)); if (a.active) spawn(a, true); else { a.alive = false; a.body.visible = false; } });
+  if (NAV.map !== MAPID) { try { navBuild(); } catch (e) { NAV.cells = null; } }
+  matchId++; supplyT = 75; DOGS.forEach(d => { d.on = false; d.g.visible = false; }); npcReset(); objReset(); mxReset(); AG.forEach(a => { if (a.drone) endDrone(a, ''); a.droneReady = false; a.droneC = null; a.civK = a.facK = 0; a.kills = a.deaths = a.shots = a.hits = a.heads = a.zk = 0; a.streak = a.bestStreak = a.zs = 0; a.med = 1; a.markT = 0; a.won = false; if (a.char) a.char.setColor(agColor(a)); a.mk.material.color.set(agColor(a)); if (a.active) spawn(a, true); else { a.alive = false; a.body.visible = false; } });
   PICK.forEach(k => { if (k.drop !== undefined) { k.active = false; k.mesh.visible = k.ring.visible = false; k.dead = true; } else { k.active = true; k.mesh.visible = k.ring.visible = true; } });
   BARRELS.forEach(b => { b.alive = true; b.m.visible = true; b.o.off = false; b.hp = 30; });
   CRATES.forEach(c => { c.alive = true; c.m.visible = true; c.o.off = false; c.hp = 55; });
@@ -1786,7 +1787,6 @@ function damage(v, d, a, what, from, quiet) {
     a.streak = (a.streak | 0) + 1; a.bestStreak = Math.max(a.bestStreak | 0, a.streak); streakReward(a, a.streak);
     vib(a, [30, 40, 60]); note(a, 'ABATE  +1');
     feed(`${agLabel(a)} ✕ ${agLabel(v)} · ${what}`);
-    if (!v.bot) { if (v.i === ME && ROLE === 'host') killcamStart(a.i); else PEV(v, ['kc', a.i]); }
     const lim = SET.kills;
     if (!NOKL() && (TM() ? teamK[a.team] : a.kills) >= lim) setTimeout(() => { if (state === 'play') endMatch(); }, 900);
   } else if (what === NPCW) { feed(`${agLabel(v)} foi abatido pelo bonde`); } else { v.kills = Math.max(0, v.kills - 1); feed(`${agLabel(v)} ${what === 'QUEDA' ? 'caiu de muito alto' : 'se explodiu'} · −1`); }
@@ -1983,6 +1983,7 @@ function updateBot(b, dt) {
     goal = A.wp;
     b.pitch *= Math.exp(-dt * 3);
   }
+  if (goal) goal = navStep(b, goal);
   if (goal) {
     const dx = goal.x - b.pos.x, dz = goal.z - b.pos.z, d = Math.hypot(dx, dz);
     if (d > .8) {
@@ -1995,7 +1996,7 @@ function updateBot(b, dt) {
   }
   // preso: pula ou desvia
   const moved = Math.hypot(b.pos.x - A.prevPos.x, b.pos.z - A.prevPos.z); A.prevPos.copy(b.pos);
-  if ((Math.abs(b.inp.mx) + Math.abs(b.inp.my)) > .5 && moved < dt * 1.2) { A.stuck += dt; if (A.stuck > .35 && A.jumpCd <= 0) { b.ctr.j++; A.jumpCd = 1; } if (A.stuck > 1.2) { A.wp = botWaypoint(b); A.wpT = 4; A.strafe *= -1; A.stuck = 0; } } else A.stuck = Math.max(0, A.stuck - dt);
+  if ((Math.abs(b.inp.mx) + Math.abs(b.inp.my)) > .5 && moved < dt * 1.2) { A.stuck += dt; if (A.stuck > .35 && A.jumpCd <= 0) { b.ctr.j++; A.jumpCd = 1; } if (A.stuck > 1.2) { if (A.path && !A.repathN) { A.repath = true; A.repathN = 1; A.stuck = 0; } else { A.wp = botWaypoint(b); A.wpT = 4; A.strafe *= -1; A.stuck = 0; A.repathN = 0; A.path = null; } } } else A.stuck = Math.max(0, A.stuck - dt);
 }
 
 
@@ -2496,7 +2497,6 @@ let zLeft = 0;
 function runEvent(e, mine) {
   const me = H[ME];
   switch (e[0]) {
-    case 'kc': if (mine) killcamStart(e[1]); break;
     case 'tr': tracer(new THREE.Vector3(e[1], e[2], e[3]), new THREE.Vector3(e[4], e[5], e[6])); break;
     case 'sp': spark(new THREE.Vector3(e[1], e[2], e[3]), e[4]); break;
     case 'db': debris(new THREE.Vector3(e[1], e[2], e[3]), e[4], e[5], e[6], e[7]); break;
@@ -2671,7 +2671,6 @@ function localInput(dt) {
 let camT = 0;
 const menuCam = new THREE.PerspectiveCamera(55, 2, .1, 200);
 function syncLocalCam(p, t, dt) {
-  if (!p.alive && killcamFrame(p)) return;
   const W = p.st[p.cur] || WEAP.rifle, cam = p.cam;
   if (ROLE === 'client') { p.ads += ((p.adsServer || 0) - p.ads) * Math.min(1, dt * 14); }
   const rec = ROLE === 'client' ? LOCAL.rec : p.rec;
@@ -2915,7 +2914,7 @@ function frame(now) { FRAMES++;
   MINES.forEach(M => { if (M.on && M.g.userData.led) M.g.userData.led.visible = M.arm > 0 || Math.sin(t * 6) > 0; });
   const inMatch = (ROLE === 'host' || ROLE === 'client' || ROLE === 'tv') && state !== 'lobby' && state !== 'menu';
   const nearV = ROLE === 'tv' ? null : (me && me.active ? me : null);
-  updSnow(dt); objAnim(dt, performance.now() / 1000); mxAnim(dt, performance.now() / 1000); dayNight(dt); dogAnim(dt); kcRecord(dt); if (ROLE === 'tv') flashUpd(null); droneVis(performance.now() / 1000);
+  updSnow(dt); objAnim(dt, performance.now() / 1000); mxAnim(dt, performance.now() / 1000); dayNight(dt); dogAnim(dt); if (ROLE === 'tv') flashUpd(null); droneVis(performance.now() / 1000);
   AG.forEach(a => { if (!a.active) return; placeBody(a, t); if (ROLE === 'tv') { let v = null, bd = 1e9; VIEWS.forEach(w => { const d = w.p.pos.distanceTo(a.pos); if (d < bd) { bd = d; v = w.p; } }); syncChar(a, dt, v); return; } if (a !== me || !inMatch) syncChar(a, dt, me && me.active ? me : null); else if (a.char) { a.char.update(dt); syncGun3(a); } });
   let cam = menuCam;
   if (ROLE === 'tv') {
@@ -3818,7 +3817,7 @@ function buildFavela() {
   // contorno: prédios altos de tijolo fechando o morro
   [[0, -H - .5, H * 2 + 2, 1, 12], [0, H + .5, H * 2 + 2, 1, 7], [-H - .5, 0, 1, H * 2, 10], [H + .5, 0, 1, H * 2, 10]].forEach(([x, z, w, d, h]) => box(x, z, w, d, h, MM('brick')));
   // níveis do morro (o topo deles é o chão): nível 1 em y=3, nível 2 em y=6
-  const T1 = box(0, .5, H * 2, 23, 3, MM('laje')), T2 = box(0, -(11 + H) / 2, H * 2, H - 11, 6, MM('laje'));
+  const T1 = box(0, .5, H * 2, 23, 3, MM('laje')), T2 = box(0, -(10.8 + H) / 2, H * 2, H - 10.8, 6, MM('laje')); // sobrepõe um pouco o nível 1 para não abrir fresta entre os dois
   T1.userData.o.terrain = T2.userData.o.terrain = true;
   // escadarias entre os níveis
   [[-26, -23], [-1.6, 1.6], [22, 25], [-37, -34], [34, 37]].forEach(([a, b]) => ramp(a, b, 12, 19, 'z', 3, 0, MM('laje')));
@@ -4635,32 +4634,84 @@ function dogApply(L) {
 }
 function dogClient(dt) { const k = Math.min(1, dt * 12); DOGS.forEach(d => { if (d.on && d.tx !== undefined) { d.pos.x += (d.tx - d.pos.x) * k; d.pos.y += (d.ty - d.pos.y) * k; d.pos.z += (d.tz - d.pos.z) * k; } }); }
 
-/* ================= REPLAY DO ÚLTIMO ABATE (online) ================= */
-const KREC = [], KC = { on: false };
-let krecT = 0;
-function kcRecord(dt) {
-  if (ROLE === 'tv' || !(state === 'play')) return;
-  krecT -= dt; if (krecT > 0) return; krecT = 1 / 30;
-  KREC.push([performance.now(), AG.map(a => a.active ? [a.pos.x, a.pos.y, a.pos.z, a.yaw, a.pitch, a.alive ? 1 : 0, a.crouch ? 1 : 0] : 0)]);
-  while (KREC.length && KREC[0][0] < performance.now() - 6000) KREC.shift();
+
+/* ================= NAVEGAÇÃO DOS BOTS =================
+   Grade de pontos andáveis (vários andares por célula) ligada aos vizinhos.
+   O bot pede um caminho (A*) até o objetivo e segue ponto a ponto: contorna paredes,
+   usa rampas, escadarias e pula de lajes baixas. */
+const NAV = { C: 2, N: 0, cells: null, nodes: [] };
+const NV_A = new THREE.Vector3(), NV_B = new THREE.Vector3();
+function navBuild() {
+  const C = NAV.C, H = CFG.half - .8, N = Math.ceil(H * 2 / C), cells = new Array(N * N), nodes = [];
+  NAV.N = N; NAV.H = H; NAV.cells = cells; NAV.nodes = nodes; NAV.map = MAPID;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = -H + C * (i + .5), z = -H + C * (j + .5), list = [];
+    let y = 60, guard = 0;
+    while (guard++ < 8) {
+      const h = groundAt(x, y, z);
+      if (colFree(x, z, .38, h + .35, h + 1.75) && !list.some(n => Math.abs(n.h - h) < .5)) { const n = { k: nodes.length, x, z, h, i, j, e: [] }; nodes.push(n); list.push(n); }
+      if (h <= 0.01) break; y = h - .6;
+    }
+    cells[j * N + i] = list;
+  }
+  const pass = (a, b) => { // caminho reto entre dois pontos vizinhos está livre?
+    const top = Math.max(a.h, b.h);
+    for (const t of [.33, .66]) { const x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t, g = groundAt(x, top + .3, z); if (g < Math.min(a.h, b.h) - 3.6) return false; if (!colFree(x, z, .3, Math.max(g, Math.min(a.h, b.h)) + .4, top + 1.6)) return false; }
+    return true;
+  };
+  for (const n of nodes) for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
+    if (!di && !dj) continue; const i = n.i + di, j = n.j + dj; if (i < 0 || j < 0 || i >= N || j >= N) continue;
+    for (const m of cells[j * N + i]) {
+      const dh = m.h - n.h;
+      if (dh > 1.55 || dh < -3.6) continue; // sobe até 1,55 m (pulo ou escalada de mureta); desce até 3,6 m
+      if (di && dj && !(pass(n, cells[n.j * N + i].find(q => Math.abs(q.h - n.h) < 1.3) || n) && pass(n, cells[j * N + n.i].find(q => Math.abs(q.h - n.h) < 1.3) || n))) continue;
+      if (!pass(n, m)) continue;
+      n.e.push([m.k, Math.hypot(m.x - n.x, m.z - n.z) + Math.max(0, dh) * 1.5]);
+    }
+  }
+  // escadas de mão: liga a base ao topo
+  for (const l of LADDERS) { const cx = (l.x0 + l.x1) / 2, cz = (l.z0 + l.z1) / 2, lo = navNear(cx, l.y0 || 0, cz, 3), hi = navNear(cx, l.top, cz, 3.2); if (lo && hi && lo !== hi && hi.h > lo.h) { lo.e.push([hi.k, 6]); hi.e.push([lo.k, 4]); } }
 }
-function killcamStart(ki) {
-  if (ROLE === 'tv' || ki === undefined || ki < 0 || !AG[ki] || ki === ME) return;
-  KC.on = true; KC.ki = ki; KC.t0 = performance.now(); KC.from = KC.t0 - 3800; KC.dur = 3300;
-  let el = document.getElementById('kcam'); if (!el) { el = document.createElement('div'); el.id = 'kcam'; el.style.cssText = 'position:fixed;top:8%;left:50%;transform:translateX(-50%);z-index:9;font:700 20px Oswald,sans-serif;letter-spacing:2px;color:#fff;background:rgba(160,20,20,.75);padding:6px 16px;border-radius:8px;pointer-events:none'; document.body.appendChild(el); }
-  el.textContent = `🎥 REPLAY · ABATIDO POR ${AG[ki].name.toUpperCase()}`; el.style.display = '';
+function navNear(x, y, z, maxD = 4) {
+  if (!NAV.cells) return null;
+  const C = NAV.C, N = NAV.N, ci = Math.floor((x + NAV.H) / C), cj = Math.floor((z + NAV.H) / C); let best = null, bd = 1e9;
+  for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= N || j >= N) continue;
+    for (const n of NAV.cells[j * N + i]) { const d = Math.hypot(n.x - x, n.z - z) + Math.abs(n.h - y) * 3; if (d < bd && (n.e.length || d < 1)) { bd = d; best = n; } } }
+  return bd <= maxD * 3 ? best : null;
 }
-function killcamFrame(p) { // devolve true se a câmera foi posta no replay
-  if (!KC.on) return false;
-  const now = performance.now(), el = now - KC.t0;
-  if (el > KC.dur || p.alive) { KC.on = false; const e = document.getElementById('kcam'); if (e) e.style.display = 'none'; AG.forEach(a => { if (a.active) placeBody(a, now / 1000); }); return false; }
-  const tt = KC.from + el; let f = KREC[0]; for (const r of KREC) { if (r[0] > tt) break; f = r; }
-  if (!f) return false;
-  f[1].forEach((r, i) => { const a = AG[i]; if (!r || !a || !a.active) return; a.body.position.set(r[0], r[1], r[2]); a.body.rotation.y = r[3]; });
-  const r = f[1][KC.ki]; if (!r) return false;
-  const cam = p.cam; cam.position.set(r[0] - Math.sin(r[3]) * .35, r[1] + (r[6] ? 1.05 : 1.6), r[2] - Math.cos(r[3]) * .35); cam.rotation.set(r[4], r[3], 0);
-  Object.values(p.vm).forEach(v => v.visible = false);
-  return true;
+function navPath(a, b) { // A*
+  const nodes = NAV.nodes, open = [a.k], g = new Map([[a.k, 0]]), from = new Map(), hz = n => Math.hypot(n.x - b.x, n.z - b.z) + Math.abs(n.h - b.h);
+  const f = new Map([[a.k, hz(a)]]), closed = new Set(); let it = 0;
+  while (open.length && it++ < 4000) {
+    let bi = 0; for (let k = 1; k < open.length; k++) if (f.get(open[k]) < f.get(open[bi])) bi = k;
+    const cur = open[bi]; open.splice(bi, 1);
+    if (cur === b.k) { const out = [nodes[cur]]; let c = cur; while (from.has(c)) { c = from.get(c); out.push(nodes[c]); } return out.reverse(); }
+    closed.add(cur);
+    for (const [m, w] of nodes[cur].e) { if (closed.has(m)) continue; const ng = g.get(cur) + w; if (ng < (g.has(m) ? g.get(m) : 1e9)) { from.set(m, cur); g.set(m, ng); f.set(m, ng + hz(nodes[m])); if (!open.includes(m)) open.push(m); } }
+  }
+  return null;
+}
+// devolve o próximo ponto que o bot deve buscar para chegar em "goal"
+function navStep(b, goal) {
+  if (!NAV.cells || !NAV.nodes.length || NAV.map !== MAPID) return goal;
+  const A = b.ai, now = performance.now();
+  // perto e no mesmo nível com visão livre: vai direto
+  const dd = Math.hypot(goal.x - b.pos.x, goal.z - b.pos.z), gy = goal.y || 0;
+  if (dd < 7 && Math.abs(gy - b.pos.y) < .8) { NV_A.set(b.pos.x, b.pos.y + 1, b.pos.z); NV_B.set(goal.x, gy + 1, goal.z); if (!losBlocked(NV_A, NV_B)) { A.path = null; return goal; } }
+  const moved = A.pGoal ? Math.hypot(A.pGoal.x - goal.x, A.pGoal.z - goal.z) : 99;
+  if (!A.path || moved > 3 || now - (A.pT || 0) > 5000 || A.repath) {
+    A.repath = false; A.pT = now; A.pGoal = { x: goal.x, z: goal.z };
+    const s = navNear(b.pos.x, b.pos.y, b.pos.z), e = navNear(goal.x, gy, goal.z, 6);
+    A.path = s && e ? navPath(s, e) : null; A.pi = 1;
+    if (!A.path) return goal;
+  }
+  const P = A.path; if (!P || A.pi >= P.length) { A.path = null; return goal; }
+  let n = P[A.pi];
+  // já passou? avança (aceita pular pontos se o próximo está à vista)
+  while (A.pi < P.length - 1 && Math.hypot(n.x - b.pos.x, n.z - b.pos.z) < 1.3 && Math.abs(n.h - b.pos.y) < 1.4) { A.pi++; n = P[A.pi]; }
+  if (A.pi < P.length - 1) { const m = P[A.pi + 1]; if (Math.abs(m.h - b.pos.y) < .4 && Math.abs(n.h - b.pos.y) < .4) { NV_A.set(b.pos.x, b.pos.y + .9, b.pos.z); NV_B.set(m.x, m.h + .9, m.z); if (!losBlocked(NV_A, NV_B)) { A.pi++; n = m; } } }
+  if (n.h > b.pos.y + .5 && Math.hypot(n.x - b.pos.x, n.z - b.pos.z) < 2.2 && A.jumpCd <= 0) { b.ctr.j++; A.jumpCd = .8; } // degrau alto: pula
+  return { x: n.x, y: n.h, z: n.z };
 }
 
 /* ================= moradores e bonde (favela) =================
@@ -4925,7 +4976,7 @@ function warmShaders() {
   hid.forEach(o => o.visible = false);
 }
 loadMap(SET.map); applyGfx(true); setTimeout(warmShaders, 300);
-window.__AS = { DOGS, spawnDog, KC, get matchT() { return matchT; }, set matchT(v) { matchT = v; }, MX, get modeWin() { return modeWin; }, damage, hurtDrone, OB, get teamS() { return teamS; }, scene, NPC, hurtNpc, onIncoming, get VIEWS() { return VIEWS; }, giveWeapon, setWeapon, streakReward, supplyDrop, endMatch, mount, fire, THR, PICK, applyGfx, HORSES, planVault, renderer, RAYOBJ, MAPG, MAPS, loadMap, get map() { return MAPID; }, OBS, PICK, balanceSim, AG, H, ZOMB, get state() { return state; }, get countT() { return countT; }, get frames() { return FRAMES; }, get ROLE() { return ROLE; }, get ME() { return ME; }, SET, setMode: m => setMode(m), matchStart: () => matchStart(), hostStart, LOCAL };
+window.__AS = { NAV, navPath, navNear, DOGS, spawnDog, get matchT() { return matchT; }, set matchT(v) { matchT = v; }, MX, get modeWin() { return modeWin; }, damage, hurtDrone, OB, get teamS() { return teamS; }, scene, NPC, hurtNpc, onIncoming, get VIEWS() { return VIEWS; }, giveWeapon, setWeapon, streakReward, supplyDrop, endMatch, mount, fire, THR, PICK, applyGfx, HORSES, planVault, renderer, RAYOBJ, MAPG, MAPS, loadMap, get map() { return MAPID; }, OBS, PICK, balanceSim, AG, H, ZOMB, get state() { return state; }, get countT() { return countT; }, get frames() { return FRAMES; }, get ROLE() { return ROLE; }, get ME() { return ME; }, SET, setMode: m => setMode(m), matchStart: () => matchStart(), hostStart, LOCAL };
 renderer.setScissorTest(true);
 if (TVM) tvStart();
 requestAnimationFrame(frame);

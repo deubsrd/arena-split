@@ -49,7 +49,7 @@ body{background:radial-gradient(ellipse at 70% 60%,#252d1d,#0e110b 70%)}
 #dead{pointer-events:auto!important}
 .icon{position:fixed;top:calc(6px + env(safe-area-inset-top));width:44px;height:44px;border-radius:10px;font-size:20px;border:0;color:#fff;background:rgba(255,255,255,.1);z-index:3;display:flex;align-items:center;justify-content:center}
 #gear{left:calc(10px + env(safe-area-inset-left))}#fs{left:calc(60px + env(safe-area-inset-left))}
-.ov{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;background:rgba(10,13,8,.94);padding:18px;z-index:6;overflow:auto;touch-action:auto}
+.ov{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:flex-start;gap:14px;text-align:center;background:rgba(10,13,8,.94);padding:18px;z-index:6;overflow:auto;touch-action:auto}
 .ov.on{display:flex}
 .ov h1{margin:0;font:700 clamp(28px,8vh,52px) Oswald,sans-serif;letter-spacing:2px;line-height:1}
 .ov p{margin:0;opacity:.8;max-width:560px;line-height:1.45;font-size:15px}
@@ -94,6 +94,7 @@ input.code{font:700 26px Oswald;letter-spacing:6px;text-transform:uppercase;widt
 #ezone{position:fixed;top:0;bottom:0;width:44%;background:rgba(61,139,255,.08);border:2px dashed rgba(61,139,255,.5);pointer-events:none}
 #ezone span{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);font:700 14px Oswald;letter-spacing:2px;opacity:.6;white-space:nowrap}
 #etip{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);font-size:13px;opacity:.75;pointer-events:none;white-space:nowrap}
+.ov>*{flex-shrink:0}.ov>:first-child{margin-top:auto}.ov>:last-child{margin-bottom:auto}#modes{max-width:96vw;justify-content:center}#modes button{flex:0 0 auto}
 </style>
 </head>
 <body>

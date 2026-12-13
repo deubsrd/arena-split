@@ -196,7 +196,7 @@ h4{margin:6px 0 0;font:700 15px Oswald;letter-spacing:1px}h4 small{font:500 11px
 .swb{width:30px;height:30px;border-radius:8px;border:2px solid #0006}.swb.sel{outline:3px solid var(--sand)}
 input[type=color]{width:44px;height:32px;border:0;background:none}
 /* pausa */
-.ov{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(10,13,8,.94);padding:18px;z-index:8;overflow:auto;touch-action:auto}
+.ov{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:flex-start;gap:12px;background:rgba(10,13,8,.94);padding:18px;z-index:8;overflow:auto;touch-action:auto}
 .ov.on{display:flex}
 #cmds{z-index:9;justify-content:safe center}#cmds>*{flex-shrink:0}#cmds table{margin:0 auto}#cmds table{border-collapse:collapse;font-size:15px;min-width:min(460px,92vw)}#cmds td{padding:6px 12px;border-bottom:1px solid rgba(255,255,255,.1);text-align:left}#cmds td:first-child{text-align:right;white-space:nowrap}
 #cmds kbd{display:inline-block;min-width:24px;padding:2px 7px;border:1px solid rgba(255,255,255,.45);border-bottom-width:3px;border-radius:5px;background:rgba(255,255,255,.08);font:700 13px Oswald,sans-serif;text-align:center;margin:1px}
@@ -213,6 +213,7 @@ input[type=color]{width:44px;height:32px;border:0;background:none}
 #dkits button{background:rgba(0,0,0,.6);border:2px solid rgba(255,255,255,.3);border-radius:10px;color:#fff;font:700 15px Oswald;padding:8px 14px;display:flex;flex-direction:column}
 #dkits button small{font:500 11px Inter;opacity:.7}
 #dkits button.sel{border-color:var(--sand)}
+.ov>*{flex-shrink:0}.ov>:first-child{margin-top:auto}.ov>:last-child{margin-bottom:auto}
 </style>
 </head>
 <body>
