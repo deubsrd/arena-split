@@ -15,10 +15,13 @@ let turnReady = null;
 function loadTurn() {
   if (turnReady) return turnReady;
   const T = window.AS_TURN || {};
-  if (!T.app || !T.key) return (turnReady = Promise.resolve());
-  turnReady = fetch(`https://${T.app}.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(T.key)}`)
+  // 1º: TURN da Cloudflare (perto dos jogadores) gerado pelo próprio site; 2º: Metered, se configurado
+  const cf = fetch('/api/turn', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => { if (d && Array.isArray(d.iceServers) && d.iceServers.length) { ICE.iceServers = d.iceServers.concat(ICE.iceServers.filter(s => String(s.urls).includes('stun'))); ICE.cf = 1; } }).catch(() => { });
+  const to = new Promise(r => setTimeout(r, 2500));
+  if (!T.app || !T.key) return (turnReady = Promise.race([cf, to]));
+  turnReady = Promise.race([cf, to]).then(() => ICE.cf ? null : fetch(`https://${T.app}.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(T.key)}`)
     .then(r => r.json()).then(list => { if (Array.isArray(list) && list.length) ICE.iceServers = list.concat(ICE.iceServers.filter(s => String(s.urls).includes('stun'))); })
-    .catch(() => { });
+    .catch(() => { }));
   return turnReady;
 }
 loadTurn();
@@ -1459,7 +1462,7 @@ function drawHUD(p, dt) {
   setTxt(Hd, 'pose', Hd.pose, p.zip ? 'TIROLESA' : p.onLadder ? 'ESCADA' : p.slideT > 0 ? 'DESLIZANDO' : p.sprint ? 'CORRENDO' : p.crouch ? 'AGACHADO' : '');
   setTxt(Hd, 'hint', Hd.hint, p.hint || '');
   Hd.heal.classList.toggle('on', p.healT > 0); if (p.healT > 0) Hd.healb.style.width = (100 * (1 - p.healT / 2.5)).toFixed(0) + '%';
-  const net = p.connected ? (p.rtt ? `${p.rtt} ms` : '') : '';
+  const net = (p.connected || (ROLE === 'client' && p.i === ME)) ? (p.rtt ? `📶 ${p.rtt} ms${p.netk ? ' · ' + p.netk : ''}` : '') : '';
   setTxt(Hd, 'net', Hd.net, net); if (Hd.cache.netc !== (p.rtt > 120)) { Hd.cache.netc = p.rtt > 120; Hd.net.classList.toggle('bad', p.rtt > 120); }
   p.hitT -= dt; p.hurtT -= dt; p.noteT -= dt;
   Hd.hit.style.opacity = p.hitT > 0 ? 1 : 0; Hd.hit.classList.toggle('head', !!p.headHit);
@@ -1627,6 +1630,22 @@ function losBlocked(a, b) { // teste contra as caixas de colisão (rápido e sem
   }
   return false;
 }
+// histórico de posições no anfitrião: o tiro de um convidado é conferido onde ele VIU o alvo
+function lagRecord(now) { for (const a of AG) { if (!a.active || !a.alive) { if (a.lh) a.lh.length = 0; continue; } const L = a.lh || (a.lh = []); L.push([now, a.pos.x, a.pos.y, a.pos.z]); if (L.length > 40) L.shift(); } }
+function lagRewind(p) {
+  if (!(ROLE === 'host' || ROLE === 'tv') || !p.remote || !p.conn || !p.rtt) return null;
+  const back = Math.min(220, p.rtt / 2 + 60), at = performance.now() - back, moved = [];
+  for (const o of AG) {
+    if (o === p || !o.active || !o.alive || !o.lh || o.lh.length < 2) continue;
+    const L = o.lh; let j = L.length - 1; while (j > 0 && L[j][0] > at) j--;
+    const A = L[j], B = L[Math.min(L.length - 1, j + 1)], u = B[0] > A[0] ? clamp((at - A[0]) / (B[0] - A[0]), 0, 1) : 0;
+    const dx = A[1] + (B[1] - A[1]) * u - o.pos.x, dy = A[2] + (B[2] - A[2]) * u - o.pos.y, dz = A[3] + (B[3] - A[3]) * u - o.pos.z;
+    if (Math.abs(dx) + Math.abs(dy) + Math.abs(dz) < .02) continue;
+    o.body.position.x += dx; o.body.position.y += dy; o.body.position.z += dz; o.body.updateMatrixWorld(true); moved.push([o, dx, dy, dz]);
+  }
+  return moved;
+}
+function lagRestore(m) { if (m) for (const [o, dx, dy, dz] of m) { o.body.position.x -= dx; o.body.position.y -= dy; o.body.position.z -= dz; o.body.updateMatrixWorld(true); } }
 function fire(p) {
   const W = p.drone ? DGUN : p.st[p.cur], st = p.drone ? DST : p.w[p.cur];
   if (!W || !st) return;
@@ -1642,6 +1661,7 @@ function fire(p) {
   const moving = p.vel.length() > 1;
   let sp = W.spread * (p.ground ? 1 : 1.8) * (p.crouch ? .7 : 1) * (moving ? 1.25 : 1);
   if (p.ads > .5) sp = W.adsSp;
+  const rw = lagRewind(p);
   for (let k = 0; k < W.pel; k++) {
     aimDir(p, tmpD, (Math.random() - .5) * 2 * sp, (Math.random() - .5) * 2 * sp);
     const h = firstHit(p, eyeV, tmpD, W.range);
@@ -1675,6 +1695,7 @@ function fire(p) {
       }
     }
   }
+  lagRestore(rw);
   const kick = W.kick * (.7 + Math.random() * .6) * (p.crouch ? .7 : 1) * (p.ads > .5 ? .7 : 1);
   p.rec = Math.min(.2, p.rec + kick); PEV(p, ['kk', +kick.toFixed(4)]);
   if (!p.remote) p.yaw += (Math.random() - .5) * W.kick * .5;
@@ -2193,7 +2214,9 @@ function vib(p, pattern) {
   else if (p.remote) PEV(p, ['vb', pattern]);
 }
 function randCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += A[Math.random() * A.length | 0]; return s; }
-function send(p, m) { const c = p.conn || p; if (c && c.open) try { c.send(m); } catch (_) { } }
+// ?lag=200 na URL simula atraso de rede (metade na ida, metade na volta) para testar
+const NETLAG = +(new URLSearchParams(location.search).get('lag')) || 0;
+function send(p, m) { const c = p.conn || p; if (!c || !c.open) return; if (NETLAG) { setTimeout(() => { try { if (c.open) c.send(m); } catch (_) { } }, NETLAG / 2); return; } try { c.send(m); } catch (_) { } }
 function showWarn(t) { const w = $('warn'); if (!w) return; w.textContent = t; w.style.display = t ? 'block' : 'none'; }
 
 /* ---------- anfitrião ---------- */
@@ -2211,7 +2234,7 @@ function hostPeer() {
   clearTimeout(reopenT);
   if (!loadTurn.done) { loadTurn().then(() => { loadTurn.done = 1; hostPeer(); }); return; }
   if (peer && !peer.destroyed) try { peer.destroy(); } catch (_) { }
-  const pr = peer = new Peer(OPREFIX + room, { debug: 1, config: ICE, pingInterval: 4000 });
+  const pr = peer = new Peer(OPREFIX + room, Object.assign({ debug: 1, config: ICE, pingInterval: 4000 }, window.AS_PEER || {}));
   pr.on('open', () => { if (pr !== peer) return; idTries = 0; roomOpened = true; showWarn(''); showRoom(); hostRelay(); });
   setTimeout(() => { if (!roomOpened && ROLE === 'host') { roomOpened = true; showRoom(); hostRelay(); } }, 6000);
   pr.on('error', e => {
@@ -2307,11 +2330,11 @@ function snapFor(p) {
   const W = p.st[p.cur] || WEAP.rifle, w = p.w[p.cur] || { mag: 0, res: 0 };
   const me = { hp: Math.max(0, Math.round(p.hp)), ar: Math.round(p.ar), cur: p.cur, mag: w.mag, res: w.res, rl: r2(p.rl), med: p.med, et: p.expT, en: p.expN, tt: p.tacT, tn: p.tacN, he: r2(p.healT),
     al: p.alive ? 1 : 0, rt: r2(p.rt), k: p.kills, d: p.deaths, zk: p.zk, ads: r2(p.ads), sp: p.sprint ? 1 : 0, cr: p.crouch ? 1 : 0, zp: p.zip ? 1 : 0, ld: p.onLadder ? 1 : 0, sl: p.slideT > 0 ? 1 : 0,
-    bl: r2(p.blind), tm: p.team, kit: p.nextKit >= 0 ? p.nextKit : p.kitI, hi: p.hint || '', eh: r2(p.eyeH), inv: r2(p.inv),
+    q: p.lastQ, bl: r2(p.blind), tm: p.team, kit: p.nextKit >= 0 ? p.nextKit : p.kitI, hi: p.hint || '', eh: r2(p.eyeH), inv: r2(p.inv),
     sl2: p.slots.map(s => s ? [s, (p.w[s] && p.w[s].parts) || {}] : null), won: p.won ? 1 : 0, rec: 0 };
   const ev = EVQ.slice(), pev = p.pev || []; p.pev = [];
   const ho = HORSES.map(h => [r2(h.pos.x), r2(h.pos.y), r2(h.pos.z), +h.yaw.toFixed(2), h.rider ? h.rider.i : -1, +h.sp.toFixed(1)]);
-  return { t: 'w', n: ++snapN, mp: MAPID, ho, nc: npcOn() ? npcSnap() : 0, st: state, mode, tm: Math.ceil(matchT), cd: r2(countT), wave, zl: toSpawn + zAlive(), it: r2(interT), tk: teamK, ts: teamS, ob: objSnap(), dr: droneSnap(), me, a, z, pk, dr, bc, th, fi, sm, mi, fl: flareT > 0 ? [r2(flareB.position.x), r2(flareB.position.y), r2(flareB.position.z)] : 0, ev, pev };
+  return { t: 'w', n: ++snapN, mp: MAPID, ho, nc: npcOn() ? npcSnap() : 0, st: state, mode, tm: Math.ceil(matchT), cd: r2(countT), wave, zl: toSpawn + zAlive(), it: r2(interT), tk: teamK, ts: teamS, ob: objSnap(), dn: droneSnap(), me, a, z, pk, dr, bc, th, fi, sm, mi, fl: flareT > 0 ? [r2(flareB.position.x), r2(flareB.position.y), r2(flareB.position.z)] : 0, ev, pev };
 }
 let snapT = 0, rosterT = 0, pingT = 0;
 function hostNet(dt, now) {
@@ -2321,7 +2344,7 @@ function hostNet(dt, now) {
   // queda: 6 s sem nada
   H.forEach(p => { if (p.remote && p.conn && now - p.last > 6000) { p.connected = false; try { p.conn.close(); } catch (_) { } p.conn = null; if (ROLE === 'tv') tvConn(p, false); else onConnChange(p, false); sendRoster(); } });
   if (snapT > 0) return;
-  snapT = state === 'play' || state === 'countdown' ? (relayConns.size ? 1 / 12 : 1 / 15) : .25;
+  snapT = state === 'play' || state === 'countdown' ? (relayConns.size ? 1 / 12 : 1 / 20) : .25;
   H.forEach(p => { if (p.remote && p.conn && p.conn.open && (ROLE === 'tv' || p.i !== ME)) send(p, snapFor(p)); });
   EVQ.length = 0;
 }
@@ -2339,7 +2362,7 @@ function clientJoin(code) {
   const again = (ms, msg) => { joinFails++; if (!tries()) { $('joinMsg').textContent = `Sala ${room} não encontrada. Confira o código e se o anfitrião está com o jogo aberto na tela.`; return; } $('joinMsg').textContent = msg + ` (tentativa ${joinFails})`; joinT = setTimeout(() => clientJoin(room), ms); };
   if (!peer || peer.destroyed || peer.disconnected) {
     if (peer) try { peer.destroy(); } catch (_) { }
-    const pr = peer = new Peer({ debug: 1, config: ICE, pingInterval: 4000 });
+    const pr = peer = new Peer(Object.assign({ debug: 1, config: ICE, pingInterval: 4000 }, window.AS_PEER || {}));
     pr.on('open', () => { if (pr === peer) clientConnect(again); });
     pr.on('error', e => {
       if (pr !== peer) return;
@@ -2367,7 +2390,7 @@ function clientConnect(again) {
   }, 300);
   const to = setTimeout(() => { clearInterval(watch); if (hostConn !== c) { try { c.close(); } catch (_) { } relayJoin(again); } }, 12000);
   c.on('open', () => { hostConn = c; clearTimeout(to); clearInterval(watch); joinFails = 0; showWarn(''); });
-  c.on('data', clientData);
+  c.on('data', d => NETLAG ? setTimeout(() => clientData(d), NETLAG / 2) : clientData(d));
   c.on('close', () => { clearInterval(watch); if (hostConn === c) { hostConn = null; showWarn('Conexão com o anfitrião caiu. Reconectando…'); joinFails = 0; joinT = setTimeout(() => clientJoin(room), 1500); } });
   c.on('error', () => { });
 }
@@ -2379,7 +2402,7 @@ function clientData(d) {
   if (d.t === 'hi') { ME = d.slot; room = d.room; H[ME].connected = true; H[ME].remote = false; H[ME].prof = AS.loadProfile(); showRoom(); return; }
   if (d.t === 'cheia') { $('joinMsg').textContent = 'A sala está cheia (6 jogadores).'; return; }
   if (d.t === 'ro') { ROSTER = d.list; mode = d.mode; Object.assign(SET, d.set); if (SET.map !== MAPID) loadMap(SET.map); applyRoster(); onRoster(d.list); return; }
-  if (d.t === 'w') { if (lastSnap && d.n <= lastSnap.n && lastSnap.n - d.n < 5000) return; applySnap(d); lastSnap = d; }
+  if (d.t === 'w') { if (lastSnap && d.n <= lastSnap.n && lastSnap.n - d.n < 5000) { (d.ev || []).forEach(e => runEvent(e, false)); (d.pev || []).forEach(e => runEvent(e, true)); return; } applySnap(d); lastSnap = d; }
 }
 function applyRoster() {
   const seen = new Set();
@@ -2397,7 +2420,7 @@ function applySnap(S) {
   if (S.mp && S.mp !== MAPID) loadMap(S.mp);
   if (S.ho) { AG.forEach(a => a.mount = null); S.ho.forEach((r, k) => { const h = HORSES[k]; if (!h) return; h.tx = r[0]; h.ty = r[1]; h.tz = r[2]; h.tyaw = r[3]; h.sp = r[5]; h.rider = r[4] >= 0 ? AG[r[4]] || null : null; if (h.rider) h.rider.mount = h; }); }
   const prevState = state;
-  state = S.st; mode = S.mode; matchT = S.tm; countT = S.cd; wave = S.wave; teamK = S.tk; objApply(S.ob, S.ts); droneApply(S.dr); interT = S.it; zLeft = S.zl;
+  state = S.st; mode = S.mode; matchT = S.tm; countT = S.cd; wave = S.wave; teamK = S.tk; objApply(S.ob, S.ts); droneApply(S.dn); interT = S.it; zLeft = S.zl;
   if (prevState !== state) onStateChange(prevState, state);
   const me = H[ME], M = S.me;
   const seen = new Set();
@@ -2410,8 +2433,8 @@ function applySnap(S) {
     a.crouch = !!(fl & 4); a.flashT = fl & 8 ? .05 : 0; a.zip = fl & 16 ? {} : null; a.healT = fl & 32 ? 1 : 0; a.ads = fl & 64 ? 1 : 0; a.body.visible = !!(fl & 128); a.ground = !!(fl & 256); a.sprint = !!(fl & 512);
     a.vel.set(vx, vz); a.anim = ANIMS[an] || ''; a.markT = mk === 1 ? 1 : 0; a.loudT = mk === 2 ? 1 : 0;
     if (wi >= 0 && a.cur !== WIDS[wi]) { a.cur = WIDS[wi]; if (!a.st[a.cur]) a.st[a.cur] = AS.stats(a.cur, {}); }
-    if (a.i === ME) { if (state === 'countdown' || !a.alive || wasAlive !== a.alive) { a.pos.set(x, y, z); if (state === 'countdown' || (a.alive && !wasAlive)) { LOCAL.yaw = a.yaw = yaw; LOCAL.pitch = a.pitch = 0; } } target.set(a, { x, y, z }); return; }
-    target.set(a, { x, y, z, yaw, pitch });
+    if (a.i === ME) { PRED.ack = M && M.q || 0; PRED.newSnap = true; if (state === 'countdown' || !a.alive || wasAlive !== a.alive) { HIST.length = 0; a.pos.set(x, y, z); if (state === 'countdown' || (a.alive && !wasAlive)) { LOCAL.yaw = a.yaw = yaw; LOCAL.pitch = a.pitch = 0; } } target.set(a, { x, y, z }); return; }
+    target.set(a, { x, y, z, yaw, pitch, vx, vz, t: performance.now() });
     if (wasAlive && !a.alive && a.char) { a.char.curName = ''; a.char.play(Math.random() < .5 ? 'morrer_1' : 'morrer_2', .1); }
   });
   AG.forEach(a => { if (!seen.has(a) && a.active) { a.active = false; a.body.visible = false; } });
@@ -2833,13 +2856,14 @@ function frame(now) { FRAMES++;
     }
     updFires(dt, t); updSmokes(dt, t);
     flareT -= dt; if (flareT <= 0) { flareB.visible = false; flareL.intensity = 0; } else { flareL.intensity = 2 + Math.sin(t * 17) * .6; flareB.position.y -= dt * .3; }
+    lagRecord(now);
     if (ROLE === 'host') hostNet(dt, now); else { tvNet(dt, now); if (H.some(p => p.net && p.conn)) hostNet(dt, now); }
   } else if (ROLE === 'client') {
     // suaviza posições recebidas
-    const k = Math.min(1, dt * 14);
+    const k = Math.min(1, dt * 14), kp = Math.min(1, dt * 16), nowT = performance.now();
     target.forEach((T, a) => {
       if (a.i === ME) return;
-      else { a.pos.lerp(tmpV.set(T.x, T.y, T.z), k); let dy = T.yaw - a.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; a.yaw += dy * k; a.pitch += (T.pitch - a.pitch) * k; }
+      else { const ag = a.alive ? Math.min(.15, (nowT - (T.t || nowT)) / 1000) : 0; a.pos.lerp(tmpV.set(T.x + (T.vx || 0) * ag, T.y, T.z + (T.vz || 0) * ag), kp); let dy = T.yaw - a.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; a.yaw += dy * k; a.pitch += (T.pitch - a.pitch) * k; }
     });
     predictMe(dt);
     AG.forEach(a => { if (!a.active) return; if (!a.alive) a.deadT += dt; else a.deadT = 0; const sp = Math.hypot(a.vel.x, a.vel.y); a.bob += dt * (sp > .8 && a.ground ? (a.sprint ? 15 : 11) * (a.crouch ? .6 : 1) : 0); a.flashT -= dt; a.throwT -= dt; a.swapT -= dt; a.meleeT -= dt; });
@@ -3157,7 +3181,7 @@ function tvStart() {
   const saved = store('as-host-room'); if (!room) room = (saved && /^[A-Z0-9]{5}$/.test(saved)) ? saved : randCode();
   tvRender();
   if (typeof Peer === 'undefined') { showWarn('Sem internet: use Shift+T para testar no teclado.'); return; }
-  tvPeer = new Peer(TVPREFIX + room, { debug: 1, config: ICE, pingInterval: 4000 });
+  tvPeer = new Peer(TVPREFIX + room, Object.assign({ debug: 1, config: ICE, pingInterval: 4000 }, window.AS_PEER || {}));
   tvPeer.on('open', () => { tvBroker = true; store('as-host-room', room); tvOnlineOpen(); H.forEach(p => { const q = $('q' + (p.i + 1)); if (q) q.innerHTML = qrSVG(ctrlURL(p.i + 1)); }); $('code').textContent = 'CÓDIGO DA SALA: ' + room; showWarn(''); tvRender(); });
   tvPeer.on('error', e => {
     if (e.type === 'unavailable-id') { tvPeer.destroy(); room = randCode(); setTimeout(tvStart, 2500); return; }
@@ -3190,7 +3214,7 @@ function tvOnlineOpen() {
   if (typeof Peer === 'undefined') return;
   if (!loadTurn.done) { loadTurn().then(() => { loadTurn.done = 1; tvOnlineOpen(); }); return; }
   if (tvOnPeer && !tvOnPeer.destroyed) { if (tvOnPeer.disconnected) try { tvOnPeer.reconnect(); } catch (_) { } return; }
-  const pr = tvOnPeer = new Peer(OPREFIX + room, { debug: 1, config: ICE, pingInterval: 4000 });
+  const pr = tvOnPeer = new Peer(OPREFIX + room, Object.assign({ debug: 1, config: ICE, pingInterval: 4000 }, window.AS_PEER || {}));
   pr.on('open', () => { tvOnlineUI(true); });
   pr.on('connection', onIncoming);
   pr.on('error', e => { if (pr !== tvOnPeer) return; if (e.type === 'unavailable-id') { try { pr.destroy(); } catch (_) { } tvOnPeer = null; tvOnT = setTimeout(tvOnlineOpen, 3000); } });
@@ -3472,10 +3496,11 @@ function localSnap(dt) {
 /* ================= previsão do meu movimento (convidado) ================= */
 // o convidado anda na hora no próprio aparelho e vai corrigindo aos poucos para a posição do anfitrião
 const PRED = { vel: new THREE.Vector2(), vy: 0, ground: true, jumpSeen: 0, on: false, vault: null, after: 0 };
+const HIST = [];
 function predictMe(dt) {
   const me = H[ME], T = target.get(me);
   if (!me || !T || !me.alive || state !== 'play' || me.zip || me.onLadder || me.droneC) { PRED.on = false; if (T) me.pos.lerp(tmpV.set(T.x, T.y, T.z), Math.min(1, dt * 18)); PRED.jumpSeen = LOCAL.ctr.j; return; }
-  if (!PRED.on) { PRED.on = true; PRED.vel.copy(me.vel); PRED.vy = 0; PRED.ground = true; PRED.jumpSeen = LOCAL.ctr.j; }
+  if (!PRED.on) { PRED.on = true; HIST.length = 0; PRED.cx = PRED.cz = 0; PRED.vel.copy(me.vel); PRED.vy = 0; PRED.ground = true; PRED.jumpSeen = LOCAL.ctr.j; }
   if (me.mount) { // a cavalo: prevê o cavalo e corrige devagar para o anfitrião
     const h = me.mount; let mx = LOCAL.mx, my = LOCAL.my; const ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml; }
     if (h.kind === 'moto') { my = Math.max(my, -.4); mx *= .6; }
@@ -3507,13 +3532,19 @@ function predictMe(dt) {
   PRED.vy -= CFG.gravity * dt;
   const P = { pos: me.pos, vel: PRED.vel };
   me.pos.x += PRED.vel.x * dt; me.pos.z += PRED.vel.y * dt; me.pos.y += PRED.vy * dt;
+  if (PRED.newSnap) {
+    PRED.newSnap = false; let h = null;
+    for (let i = HIST.length - 1; i >= 0; i--) if (HIST[i][0] <= PRED.ack) { h = HIST[i]; break; }
+    if (h) { const ex = T.x - h[1], ez = T.z - h[2], e = Math.hypot(ex, ez); if (e > 3) { me.pos.x = T.x; me.pos.z = T.z; HIST.length = 0; PRED.cx = PRED.cz = 0; } else if (e > .18) { PRED.cx = ex; PRED.cz = ez; } else PRED.cx = PRED.cz = 0; }
+    else if (Math.hypot(T.x - me.pos.x, T.z - me.pos.z) > 3) { me.pos.x = T.x; me.pos.z = T.z; }
+  }
+  { const k = Math.min(1, dt * 8), cx = (PRED.cx || 0) * k, cz = (PRED.cz || 0) * k; me.pos.x += cx; me.pos.z += cz; PRED.cx = (PRED.cx || 0) - cx; PRED.cz = (PRED.cz || 0) - cz; for (const h of HIST) { h[1] += cx; h[2] += cz; } }
   const gh = collide(P, CFG.r, me.crouch ? 1.2 : 1.8);
   if (me.pos.y <= gh) { me.pos.y = gh; PRED.vy = 0; PRED.ground = true; } else if (PRED.ground && me.pos.y - gh < .5 && PRED.vy <= 0) { me.pos.y = gh; PRED.vy = 0; } else if (me.pos.y > gh + .05) PRED.ground = false;
-  // correção suave para a posição do anfitrião (ele está ~1 RTT atrás)
-  const err = Math.hypot(T.x - me.pos.x, T.z - me.pos.z), ey = Math.abs(T.y - me.pos.y);
-  if (PRED.after > 0 && err < 3) { /* acabou de pular: espera o anfitrião alcançar */ }
-  else if (err > 3 || ey > 2.5) me.pos.set(T.x, T.y, T.z);
-  else { const k = Math.min(1, dt * (err > 1 ? 4 : 1.6)); me.pos.x += (T.x - me.pos.x) * k; me.pos.z += (T.z - me.pos.z) * k; if (!PRED.ground || ey > .6) me.pos.y += (T.y - me.pos.y) * Math.min(1, dt * 6); }
+  // altura: só corrige quando muito diferente (rampas, quedas)
+  const ey = Math.abs(T.y - me.pos.y);
+  if (ey > 2.5) me.pos.y = T.y; else if (!PRED.ground && ey > .6 && PRED.after <= 0) me.pos.y += (T.y - me.pos.y) * Math.min(1, dt * 4);
+  HIST.push([LOCAL.seq, me.pos.x, me.pos.z]); if (HIST.length > 120) HIST.shift();
   me.vel.copy(PRED.vel); me.ground = PRED.ground;
 }
 
@@ -3624,10 +3655,26 @@ function relayJoin(again) {
     c.emit('data', m.d);
   });
   c.on('open', () => { hostConn = c; joinFails = 0; showWarn(''); relayMode = true; });
-  c.on('data', clientData);
+  c.on('data', d => NETLAG ? setTimeout(() => clientData(d), NETLAG / 2) : clientData(d));
   c.on('close', () => { if (hostConn === c) { hostConn = null; showWarn('Conexão com o anfitrião caiu. Reconectando…'); joinT = setTimeout(() => relayJoin(again), 1500); } });
 }
 let relayMode = false;
+// diagnóstico da conexão do convidado: atraso real e se passa direto ou por servidor de retransmissão
+setInterval(() => {
+  if (ROLE !== 'client' || !H[ME]) return;
+  const me = H[ME];
+  if (relayMode) { me.netk = 'relé MQTT (lento)'; return; }
+  const pc = hostConn && hostConn.peerConnection; if (!pc || !pc.getStats) return;
+  pc.getStats().then(st => {
+    let pair = null, loc = {}, rem = {};
+    st.forEach(r => { if (r.type === 'transport' && r.selectedCandidatePairId) pair = st.get(r.selectedCandidatePairId); });
+    if (!pair) st.forEach(r => { if (r.type === 'candidate-pair' && r.state === 'succeeded' && (r.nominated || r.selected)) pair = r; });
+    if (!pair) return;
+    loc = st.get(pair.localCandidateId) || {}; rem = st.get(pair.remoteCandidateId) || {};
+    if (pair.currentRoundTripTime) me.rtt = Math.round(pair.currentRoundTripTime * 1000);
+    me.netk = loc.candidateType === 'relay' || rem.candidateType === 'relay' ? 'via servidor' : 'direto';
+  }).catch(() => { });
+}, 2000);
 
 
 /* ================= gráficos: céu, sombras e qualidade (v5) ================= */

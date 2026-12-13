@@ -393,6 +393,7 @@ const ICE = { iceServers: [
   { urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302', 'stun:stun2.l.google.com:19302'] },
   { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }
 ] };
+fetch('/api/turn', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(d => { if (d && Array.isArray(d.iceServers) && d.iceServers.length) ICE.iceServers = d.iceServers.concat(ICE.iceServers.filter(x => String(x.urls).includes('stun'))); }).catch(() => { });
 (() => { const T = window.AS_TURN || {}; if (!T.app || !T.key) return; fetch(`https://${T.app}.metered.live/api/v1/turn/credentials?apiKey=${encodeURIComponent(T.key)}`).then(r => r.json()).then(l => { if (Array.isArray(l) && l.length) ICE.iceServers = l.concat(ICE.iceServers.filter(x => String(x.urls).includes('stun'))); }).catch(() => { }); })();
 let fails = 0, connT = 0, connecting = false;
 function newPeer() {
