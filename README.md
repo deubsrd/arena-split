@@ -4,6 +4,13 @@ Jogo de tiro 3D em primeira pessoa com **tela dividida para até 6 jogadores**, 
 
 Ao vivo: https://arena-split.pages.dev
 
+## Novidades v7
+- **Loja em todo lugar**: botão 🛒 LOJA com o saldo no menu, na sala, na pausa e no fim da partida (online), e no lobby, fim e tela de renascer (controle da TV).
+- **Captura de bandeira**: pegue a bandeira inimiga e leve até a sua base (a sua precisa estar em casa). Quem carrega anda 10% mais devagar. Bandeira caída volta sozinha em 25 s ou quando um aliado encosta. 3 capturas vencem.
+- **Conquista**: pontos A, B e C. Fique dentro do círculo para tomar; cada ponto seu soma 1 ponto a cada 1,5 s. 150 vence. Captura e conquista pagam R$ 150.
+- **Drone**: 5 abates sem morrer liberam o drone. Aperte MONTAR (V) para lançar: você pilota (anda para onde olha, pular sobe, agachar desce) e atira. Depois de 1 abate ele volta; também volta em 30 s, se for derrubado (40 de vida) ou se apertar MONTAR de novo. Seu corpo fica parado e pode ser morto.
+- Sequências agora: 3 radar · 5 drone · 7 ataque aéreo · 9 caixa com RPG.
+
 ## Novidades v6
 - **TV + online juntos**: o lobby da TV mostra o código da sala e um QR "Jogar de longe". Quem está em outro lugar abre `online.html`, toca em ENTRAR e digita o código: joga na tela do próprio celular, na mesma partida de quem está na TV.
 - **Favela maior**: topo do morro com prédios de 3 andares (rampa por dentro), baixada com prédio em obra, casas quebradas com laje caída e entulho, bandeirinhas do Brasil.

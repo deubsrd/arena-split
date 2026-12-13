@@ -117,7 +117,7 @@ input.code{font:700 26px Oswald;letter-spacing:6px;text-transform:uppercase;widt
 <div class="ov" id="lobby">
   <h1 id="lbT">CONECTADO</h1>
   <p id="lbP">Escolha o modo e toque em PRONTO.</p>
-  <div class="seg" id="modes"><button data-m="ffa">TODOS × TODOS</button><button data-m="teams">EQUIPES</button><button data-m="coop">ZUMBIS</button><button data-m="solo">SÓ BOTS</button></div>
+  <div class="seg" id="modes"><button data-m="ffa">TODOS × TODOS</button><button data-m="teams">EQUIPES</button><button data-m="ctf">BANDEIRA</button><button data-m="dom">CONQUISTA</button><button data-m="coop">ZUMBIS</button><button data-m="solo">SÓ BOTS</button></div>
   <div class="sets" id="sets"></div>
   <div class="chs" id="chs"></div>
   <div class="kts" id="kts"></div>
@@ -128,8 +128,8 @@ input.code{font:700 26px Oswald;letter-spacing:6px;text-transform:uppercase;widt
 <div class="ov" id="endOv"><h1 id="endT">VITÓRIA</h1><p id="endP"></p>
   <p id="endCash" style="font:700 22px Oswald,sans-serif;color:#7ee06a;margin:0"></p>
   <div class="row"><button class="big" id="againB">REVANCHE</button><button class="big ghost" id="lobbyB">TROCAR MODO</button><button class="big ghost" id="shopB2">🛒 LOJA</button></div></div>
-<div class="ov" id="shopOv" style="justify-content:flex-start;z-index:8;background:#0b0f0b;overflow-y:auto"><div style="width:min(720px,96vw)"><div class="row" style="justify-content:space-between;align-items:center"><h1 style="font-size:30px">LOJA</h1><button class="big" id="shopX">FECHAR</button></div><div id="shopBody"></div></div></div>
-<div class="ov" id="dead"><h1>ABATIDO</h1><p id="deadP">renascendo…</p><p>Kit para renascer:</p><div class="kts" id="dkts"></div></div>
+<div class="ov" id="shopOv" style="justify-content:flex-start;z-index:12;background:#0b0f0b;overflow-y:auto"><div style="width:min(720px,96vw)"><div class="row" style="justify-content:space-between;align-items:center"><h1 style="font-size:30px">LOJA</h1><button class="big" id="shopX">FECHAR</button></div><div id="shopBody"></div></div></div>
+<div class="ov" id="dead"><h1>ABATIDO</h1><p id="deadP">renascendo…</p><p>Kit para renascer:</p><div class="kts" id="dkts"></div><button class="big ghost" id="shopB3" style="margin-top:10px">🛒 LOJA <span class="cash"></span></button></div>
 <div class="ov" id="cfg"><h1>AJUSTES</h1>
   <div class="cfg">
     <label>Sensibilidade da mira <small class="v" id="v_sens"></small><input type="range" id="sens" min="0.3" max="3" step="0.05"></label>
@@ -456,7 +456,7 @@ let PROF = AS.loadProfile();
 function sendProf() { sendMsg({ t: 'prof', prof: PROF }); }
 function showCash() { document.querySelectorAll('.cash').forEach(e => e.textContent = AS.money(PROF.dinheiro)); }
 function openShop() { $('shopOv').classList.add('on'); AS.shopUI($('shopBody'), PROF, () => { showCash(); buildPick(); sendProf(); }); }
-setTimeout(() => { $('shopB').onclick = openShop; $('shopB2').onclick = openShop; $('shopX').onclick = () => $('shopOv').classList.remove('on'); showCash(); }, 0);
+setTimeout(() => { $('shopB').onclick = openShop; $('shopB2').onclick = openShop; $('shopB3').onclick = openShop; $('shopX').onclick = () => $('shopOv').classList.remove('on'); showCash(); }, 0);
 function buildPick() {
   $('chs').innerHTML = AS.CHARS.map(c => `<button data-c="${c.id}" class="${c.id === PROF.char ? 'sel' : ''}"><img src="assets/chars/${c.id}.webp" alt="">${c.nome}</button>`).join('');
   const kts = k => PROF.kits.map((K, i) => `<button data-k="${i}" class="${i === k ? 'sel' : ''}">${K.nome}<small>${AS.WEAP[K.pri.id].name} · ${AS.WEAP[K.sec.id].name}</small></button>`).join('');
@@ -488,9 +488,9 @@ function render() {
     $('modes').querySelectorAll('button').forEach(b => b.classList.toggle('sel', b.dataset.m === m.mode));
     $('readyB').textContent = ready ? 'PRONTO ✓ (toque p/ cancelar)' : 'ESTOU PRONTO'; $('readyB').classList.toggle('ready', ready);
     $('lbT').textContent = PROF.nome + ' · JOGADOR ' + slot;
-    $('sets').innerHTML = m.own && m.set ? SETS.filter(([k]) => !(k === 'diff' && !m.set.bots) && !((k === 'time' || k === 'kills') && m.mode === 'coop')).map(([k, n, , lab]) => `<span>${n}</span><button data-k="${k}" data-d="-1">◀</button><b>${lab(m.set[k])}</b><button data-k="${k}" data-d="1">▶</button>`).join('') : '';
+    $('sets').innerHTML = m.own && m.set ? SETS.filter(([k]) => !(k === 'diff' && !m.set.bots) && !((k === 'time' || k === 'kills') && m.mode === 'coop') && !(k === 'kills' && (m.mode === 'ctf' || m.mode === 'dom'))).map(([k, n, , lab]) => `<span>${n}</span><button data-k="${k}" data-d="-1">◀</button><b>${lab(m.set[k])}</b><button data-k="${k}" data-d="1">▶</button>`).join('') : '';
     $('modes').style.display = m.own ? '' : 'none';
-    $('teamB').style.display = m.mode === 'teams' ? '' : 'none'; $('teamB').textContent = 'EQUIPE ' + (m.team ? 'VERMELHA' : 'AZUL') + ' · TROCAR';
+    $('teamB').style.display = ['teams', 'ctf', 'dom'].includes(m.mode) ? '' : 'none'; $('teamB').textContent = 'EQUIPE ' + (m.team ? 'VERMELHA' : 'AZUL') + ' · TROCAR';
     $('lbP').textContent = (m.own ? 'Você escolhe o modo. ' : 'Modo: ' + (MODE_N[m.mode] ? MODE_N[m.mode].nome : '') + '. ') + (m.mode === 'coop'
       ? 'Zumbis: dá para começar sozinho; os outros entram no meio.'
       : (m.oc ? (m.ord ? 'Todos os outros estão prontos.' : 'Esperando os outros ficarem prontos.') : 'Aguardando outros jogadores (ou bots).')) + ` ${m.nh || 1} conectado(s).`;
