@@ -95,6 +95,7 @@ input.code{font:700 26px Oswald;letter-spacing:6px;text-transform:uppercase;widt
 #ezone span{position:absolute;left:50%;top:55%;transform:translate(-50%,-50%);font:700 14px Oswald;letter-spacing:2px;opacity:.6;white-space:nowrap}
 #etip{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);font-size:13px;opacity:.75;pointer-events:none;white-space:nowrap}
 .ov>*{flex-shrink:0}.ov>:first-child{margin-top:auto}.ov>:last-child{margin-bottom:auto}#modes{max-width:96vw;justify-content:center}#modes button{flex:0 0 auto}
+.btn[data-id=mount].dr{background:rgba(255,200,40,.6);border-color:#ffd24a;color:#1a1400;font-weight:800}
 </style>
 </head>
 <body>
@@ -476,6 +477,7 @@ function render() {
   const m = st; if (!m || !connected) return;
   adsOn = !!m.ads;
   $('hp').querySelector('b').style.width = m.hp + '%'; $('hp').classList.toggle('low', m.hp <= 30);
+  { const mb = document.querySelector('#touch [data-id=mount], .btn[data-id=mount]'); if (mb) { const lab = m.dk === 2 ? 'VOLTAR' : m.dk === 1 ? '🛸 DRONE' : 'MONTAR'; if (mb.textContent !== lab) mb.textContent = lab; mb.classList.toggle('dr', !!m.dk); } }
   $('score').textContent = m.mode === 'coop' ? `ONDA ${m.wave} · ${m.k} abates` : `${m.k} × ${m.ek}`;
   $('ammo').textContent = m.rl ? 'RECARREGANDO…' : `${m.w} ${m.mag}/${m.res}`;
   $('gren').textContent = '💣 ' + m.g + ' · ✚ ' + (m.med || 0);

@@ -1798,7 +1798,7 @@ function streakReward(a, n) {
   const nt = (txt) => note(a, txt, true);
   if (n === 3) { radar(a); nt('3 SEGUIDOS · RADAR ATIVO'); feed(`${agLabel(a)} ativou o RADAR`); }
   else if (n === 4) { spawnDog(a); nt('4 SEGUIDOS · CÃO DE GUERRA'); }
-  else if (n === 5 && !a.bot && mode !== 'coop') { a.droneReady = true; nt('5 SEGUIDOS · DRONE PRONTO: aperte MONTAR (V)'); feed(`${agLabel(a)} ganhou um DRONE`); vib(a, [40, 40, 40, 40, 80]); }
+  else if (n === 5 && !a.bot && mode !== 'coop') { a.droneReady = true; nt('5 SEGUIDOS · DRONE PRONTO: aperte 🛸 DRONE (V no PC)'); feed(`${agLabel(a)} ganhou um DRONE`); vib(a, [40, 40, 40, 40, 80]); }
   else if (n === 5 || n === 7) { if (airStrike(a)) { nt(n + ' SEGUIDOS · ATAQUE AÉREO'); feed(`${agLabel(a)} chamou um ATAQUE AÉREO`); } }
   else if (n === 9) { supplyDrop(a.pos.x, a.pos.z, a); nt('9 SEGUIDOS · RPG CHEGANDO'); feed(`${agLabel(a)} ganhou uma caixa com RPG`); }
 }
@@ -2152,7 +2152,7 @@ function updatePlayer(p, dt) {
   else if (p.pos.y > gh + .05) p.ground = false;
   if (p.ground) for (const pd of PADS) if (Math.hypot(p.pos.x - pd.x, p.pos.z - pd.z) < 1.05 && p.pos.y < .3) { p.vy = pd.v; p.ground = false; p.vel.x += pd.dx; p.vel.y += pd.dz; pd.t = .3; sfxAt('boing', p.pos, 1, p); vib(p, 40); p.crouch = false; }
   p.eyeH += ((p.crouch ? CFG.eyeC : CFG.eye) - p.eyeH) * Math.min(1, dt * 12);
-  p.hint = !p.zip && zipNear(p) ? 'PULAR = TIROLESA' : !p.bot && horseNear(p) ? (horseNear(p).kind === 'moto' ? 'SUBIR NA MOTO: V / MONTAR' : 'MONTAR NO CAVALO: V / MONTAR') : (!p.bot && p.ground && !p.crouch && (() => { const D = vaultDir(p, p.yaw, mx, my); return D && planVault(p, D[0], D[1]); })()) ? 'PULAR = PASSAR POR CIMA' : p.droneReady ? '🛸 DRONE PRONTO · aperte MONTAR (V)' : '';
+  p.hint = !p.zip && zipNear(p) ? 'PULAR = TIROLESA' : !p.bot && horseNear(p) ? (horseNear(p).kind === 'moto' ? 'SUBIR NA MOTO: V / MONTAR' : 'MONTAR NO CAVALO: V / MONTAR') : (!p.bot && p.ground && !p.crouch && (() => { const D = vaultDir(p, p.yaw, mx, my); return D && planVault(p, D[0], D[1]); })()) ? 'PULAR = PASSAR POR CIMA' : p.droneReady ? '🛸 DRONE PRONTO · aperte o botão DRONE (V no PC)' : '';
   autoFire(p, dt);
   firing(p, W, dt);
   doPickups(p);
@@ -2349,7 +2349,7 @@ function snapFor(p) {
   const W = p.st[p.cur] || WEAP.rifle, w = p.w[p.cur] || { mag: 0, res: 0 };
   const me = { hp: Math.max(0, Math.round(p.hp)), ar: Math.round(p.ar), cur: p.cur, mag: w.mag, res: w.res, rl: r2(p.rl), med: p.med, et: p.expT, en: p.expN, tt: p.tacT, tn: p.tacN, he: r2(p.healT),
     al: p.alive ? 1 : 0, rt: r2(p.rt), k: p.kills, d: p.deaths, zk: p.zk, ads: r2(p.ads), sp: p.sprint ? 1 : 0, cr: p.crouch ? 1 : 0, zp: p.zip ? 1 : 0, ld: p.onLadder ? 1 : 0, sl: p.slideT > 0 ? 1 : 0,
-    q: p.lastQ, bl: r2(p.blind), tm: p.team, kit: p.nextKit >= 0 ? p.nextKit : p.kitI, hi: p.hint || '', eh: r2(p.eyeH), inv: r2(p.inv),
+    q: p.lastQ, dk: p.droneReady ? 1 : 0, bl: r2(p.blind), tm: p.team, kit: p.nextKit >= 0 ? p.nextKit : p.kitI, hi: p.hint || '', eh: r2(p.eyeH), inv: r2(p.inv),
     sl2: p.slots.map(s => s ? [s, (p.w[s] && p.w[s].parts) || {}] : null), won: p.won ? 1 : 0, rec: 0 };
   const ev = EVQ.slice(), pev = p.pev || []; p.pev = [];
   const ho = HORSES.map(h => [r2(h.pos.x), r2(h.pos.y), r2(h.pos.z), +h.yaw.toFixed(2), h.rider ? h.rider.i : -1, +h.sp.toFixed(1)]);
@@ -2461,7 +2461,7 @@ function applySnap(S) {
   if (M) {
     me.hp = M.hp; me.ar = M.ar; me.med = M.med; me.expT = M.et; me.expN = M.en; me.tacT = M.tt; me.tacN = M.tn; me.healT = M.he; me.rl = M.rl;
     const was = me.alive; me.alive = !!M.al; me.rt = M.rt; me.kills = M.k; me.deaths = M.d; me.zk = M.zk; me.sprint = !!M.sp; me.crouch = !!M.cr; me.zip = M.zp ? {} : null; me.onLadder = !!M.ld; me.slideT = M.sl ? 1 : 0;
-    me.blind = Math.max(me.blind, M.bl); me.team = M.tm; me.kitI = M.kit; me.hint = M.hi; me.eyeH = M.eh; me.inv = M.inv; me.won = !!M.won; me.adsServer = M.ads;
+    me.blind = Math.max(me.blind, M.bl); me.droneReady = !!M.dk; me.team = M.tm; me.kitI = M.kit; me.hint = M.hi; me.eyeH = M.eh; me.inv = M.inv; me.won = !!M.won; me.adsServer = M.ads;
     (M.sl2 || []).forEach((s, k) => { if (!s) return; const [wid, parts] = s; const key = wid + JSON.stringify(parts); if (me.slotKey && me.slotKey[k] === key) return; (me.slotKey || (me.slotKey = []))[k] = key; me.st[wid] = AS.stats(wid, parts); me.w[wid] = { mag: 0, res: 0, parts }; me.slots[k] = wid; });
     if (me.cur !== M.cur || !me.vm[M.cur]) { me.cur = M.cur; if (!me.st[me.cur]) me.st[me.cur] = AS.stats(me.cur, {}); setWeapon(me, me.cur); }
     if (me.w[me.cur]) { me.w[me.cur].mag = M.mag; me.w[me.cur].res = M.res; }
@@ -2931,7 +2931,7 @@ function frame(now) { FRAMES++;
     drawScore(); boardT -= dt; if (boardT <= 0) { boardT = .5; drawBoard(); }
     $('vp0').classList.remove('hide'); $('score').classList.toggle('hide', !inMatch);
   } else { $('vp0').classList.add('hide'); $('score').classList.add('hide'); }
-  if (TOUCH && me) { const mb = $('touch').querySelector('[data-id=mount]'); if (mb) mb.classList.toggle('off', !editing && !(me.mount || (me.alive && horseNear(me)))); }
+  if (TOUCH && me) { const mb = $('touch').querySelector('[data-id=mount]'); if (mb) { const dr = me.alive && (me.droneReady || me.drone || me.droneC) && !me.mount && !horseNear(me); mb.classList.toggle('off', !editing && !(me.mount || dr || (me.alive && horseNear(me)))); const lab = dr ? (me.drone || me.droneC ? 'VOLTAR' : '🛸 DRONE') : 'MONTAR'; if (mb.textContent !== lab) mb.textContent = lab; mb.style.background = dr ? 'rgba(255,200,40,.6)' : ''; } }
   $('touch').classList.toggle('on', editing || (inMatch && TOUCH && !$('pause').classList.contains('on')));
   renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.setScissor(0, 0, innerWidth, innerHeight);
   renderer.render(scene, cam);
@@ -3312,7 +3312,7 @@ function tvMsg(p) {
   const L = standings(), lead = L.find(a => a !== p);
   const others = H.filter(q => q !== p && q.connected), own = H.find(q => q.connected);
   return {
-    t: 's', n: ++tvSeq, st: state === 'menu' ? 'lobby' : state, mode, hp: Math.max(0, Math.round(p.hp)), ar: Math.round(p.ar), w: W.name, mag: W.melee ? '' : w.mag, res: W.melee ? '' : w.res, rl: p.rl > 0,
+    t: 's', n: ++tvSeq, st: state === 'menu' ? 'lobby' : state, mode, dk: p.drone ? 2 : p.droneReady ? 1 : 0, hp: Math.max(0, Math.round(p.hp)), ar: Math.round(p.ar), w: W.name, mag: W.melee ? '' : w.mag, res: W.melee ? '' : w.res, rl: p.rl > 0,
     g: p.expN, gx: AS.EXP[p.expT] ? AS.EXP[p.expT].nome : '', tc: p.tacN, tx: AS.TAC[p.tacT] ? AS.TAC[p.tacT].nome : '', med: p.med, heal: p.healT > 0,
     k: TM() ? (OBJM() ? teamS : teamK)[p.team] : mode === 'coop' ? p.zk : p.kills, ek: TM() ? (OBJM() ? teamS : teamK)[1 - p.team] : lead ? lead.kills : 0, d: p.deaths, al: p.alive, rt: Math.ceil(p.rt), tm: Math.ceil(matchT),
     win: state === 'end' ? (p.won ? 1 : mode === 'coop' ? 0 : -1) : null, oc: others.length > 0, rd: p.ready, ord: others.length > 0 && others.every(q => q.ready), wave, ads: p.ads > .5, cr: p.crouch, rtt: p.rtt, zip: !!p.zip,
@@ -4292,7 +4292,7 @@ function updDrone(p, dt, mx, my, up, down) {
   p.vel.set(0, 0); p.sprint = false; p.ads = 0; p.rl = 0; p.healT = 0; p.swapT = 0;
   firing(p, DGUN, dt);
   const tl = Math.ceil(D.t);
-  p.hint = `🛸 DRONE · ${tl}s · ♥ ${Math.max(0, Math.ceil(D.hp))} · MONTAR (V) recolhe`;
+  p.hint = `🛸 DRONE · ${tl}s · ♥ ${Math.max(0, Math.ceil(D.hp))} · VOLTAR (V) recolhe`;
   Object.assign(p.seen, p.ctr);
 }
 // desenho dos drones (todos os papéis)
