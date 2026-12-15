@@ -147,6 +147,12 @@ input.code{font:700 24px Oswald;letter-spacing:6px;text-transform:uppercase;widt
 .kt.sel{border-color:var(--sand);background:rgba(217,196,143,.18)}
 #joinMsg,#rwarn{color:#ffd36b;font-weight:600;min-height:1.2em}
 .warn{background:#8a1d14;padding:10px 16px;border-radius:8px;font-weight:700;max-width:760px;text-align:center;display:none;position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9}
+#invList{display:flex;flex-direction:column;gap:6px;max-height:40vh;overflow:auto}
+.invR{display:flex;align-items:center;gap:10px;padding:7px 9px;border-radius:10px;background:rgba(255,255,255,.05);text-align:left}
+.invD{width:10px;height:10px;border-radius:50%;background:#666;flex:none}.invD.on{background:#5fd04a}.invD.g{background:#ffd24a}
+.invN{flex:1;min-width:0}.invN b{display:block;font-size:15px}.invN small{opacity:.65;font-size:12px}
+.invB{border:0;border-radius:8px;padding:7px 12px;background:#ffd24a;color:#1a1400;font:700 13px Oswald,sans-serif;letter-spacing:1px;cursor:pointer}.invB:disabled{opacity:.6}
+.invE{opacity:.65;font-size:14px;padding:6px}
 #rcode{font:700 clamp(40px,8vh,70px) Oswald;letter-spacing:10px;color:#fff;line-height:1}
 #rlink{color:var(--sand);word-break:break-all;font-size:14px}
 #rplayers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -240,13 +246,14 @@ input[type=color]{width:44px;height:32px;border:0;background:none}
     <div class="row"><input class="tx code" id="code" maxlength="5" placeholder="CÓDIGO" autocomplete="off"><button class="big green" id="entrar">ENTRAR</button></div></div>
     <div id="joinMsg"></div></div>
   <div class="row pcOnly" style="justify-content:center"><button class="big ghost cmdBtn">⌨ COMANDOS</button></div>
-  <p class="sub"><a href="index.html" style="color:var(--sand)">Jogar na TV com celulares como controle</a></p>
+  <p class="sub"><a href="tv.html" style="color:var(--sand)">Jogar na TV com celulares como controle</a> · <a href="./" style="color:var(--sand)">Voltar ao hub</a></p>
 </div>
 
 <div class="scr hide" id="room">
   <div class="logo" style="font-size:28px">SALA</div>
   <div id="rcode">-----</div>
-  <div class="row" style="justify-content:center"><a id="rlink" href="#"></a><button class="big ghost" id="rcopy">COPIAR LINK</button></div>
+  <div class="row" style="justify-content:center"><a id="rlink" href="#"></a><button class="big ghost" id="rcopy">COPIAR LINK</button><button class="big hide" id="rinv" style="background:#2f7dff">👥 CONVIDAR AMIGOS</button></div>
+  <div class="box hide" id="invBox"><h3 style="display:flex;justify-content:space-between;align-items:center">CONVIDAR AMIGOS <button class="big ghost" id="invX" style="padding:4px 12px;font-size:14px">✕</button></h3><div id="invList"></div></div>
   <div class="box"><h3 id="rcount">JOGADORES</h3><div id="rplayers"></div></div>
   <div class="box"><h3>PARTIDA</h3><div id="set"></div></div>
   <div class="row" style="justify-content:center"><button class="big ghost" id="rready">ESTOU PRONTO</button><button class="big ghost" id="rteam">TROCAR EQUIPE</button><button class="big" id="rstart">▶ COMEÇAR</button><button class="big ghost" id="msBtn2">MEU SOLDADO</button><button class="big shopBtn" style="background:#ffd24a;color:#1a1a0a">🛒 LOJA · <span class="cash"></span></button><button class="big ghost touchonly" id="hudBtn2">AJUSTAR HUD</button><button class="big ghost" id="rsair">SAIR</button></div>

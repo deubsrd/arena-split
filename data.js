@@ -10,8 +10,13 @@ AS.CHARS = [
   { id: 'morena',  nome: 'Morena',  desc: 'Rabo de cavalo, boné com óculos escuros e bandana.', h: 1.76 },
   { id: 'tanque',  nome: 'Tanque',  desc: 'Fortão de barba, colete pesado com placas.', h: 1.86 },
   { id: 'vareta',  nome: 'Vareta',  desc: 'Magrelo de óculos, rádio com antena nas costas.', h: 1.95 },
-  { id: 'bigode',  nome: 'Bigode',  desc: 'Gordão de bigode, boné para trás e mochila de saúde.', h: 1.72 }
+  { id: 'bigode',  nome: 'Bigode',  desc: 'Gordão de bigode, boné para trás e mochila de saúde.', h: 1.72 },
+  { id: 'albuquerque', nome: 'Ten Albuquerque', desc: 'Rosto escaneado, gandola camuflada e coturno. Exclusivo.', h: 1.80, exclusivo: true }
 ];
+// personagens exclusivos: só aparecem para a conta que tem o direito (lista vem do servidor ao entrar)
+AS.exclusivos = (() => { try { return JSON.parse(localStorage.getItem('as-excl')) || []; } catch (e) { return []; } })();
+AS.podeChar = id => { const c = AS.CHARS.find(x => x.id === id); return !!c && (!c.exclusivo || AS.exclusivos.includes(id)); };
+AS.charsLivres = () => AS.CHARS.filter(c => AS.podeChar(c.id));
 AS.charById = id => AS.CHARS.find(c => c.id === id) || AS.CHARS[0];
 
 /* ---------------- armas ----------------
@@ -196,7 +201,7 @@ AS.fixProfile = (p) => {
   o.nome = String(o.nome || 'Soldado').slice(0, 16);
   return o;
 };
-AS.loadProfile = () => { try { return AS.fixProfile(JSON.parse(localStorage.getItem('as-profile'))); } catch (e) { return AS.defProfile(); } };
+AS.loadProfile = () => { let P; try { P = AS.fixProfile(JSON.parse(localStorage.getItem('as-profile'))); } catch (e) { P = AS.defProfile(); } if (!AS.podeChar(P.char)) P.char = 'rainha'; return P; };
 AS.saveProfile = (p) => { p.atualizado = Date.now(); try { localStorage.setItem('as-profile', JSON.stringify(p)); } catch (e) { } if (AS.conta && AS.conta.sync) AS.conta.sync(p); };
 
 /* ---------------- loja, dinheiro e equipamentos (v5) ---------------- */

@@ -1545,7 +1545,7 @@ function resetMatch() {
     b.active = k < nb; b.body.visible = false;
     if (!b.active) { b.alive = false; return; }
     const used = AG.filter(a => a.active && a !== b).map(a => a.charId);
-    const free = AS.CHARS.filter(c => !used.includes(c.id)); const ch = pick(free.length ? free : AS.CHARS);
+    const base = AS.CHARS.filter(c => !c.exclusivo), free = base.filter(c => !used.includes(c.id)); const ch = pick(free.length ? free : base);
     b.name = 'BOT ' + ch.nome.toUpperCase(); b.prof = AS.defProfile(); b.prof.char = ch.id; b.kitI = Math.random() * 3 | 0;
     b.prof.kits = b.prof.kits.map(K => Object.assign({}, K, { pri: Object.assign({}, K.pri, { id: pick(AS.PRI.filter(w => w !== 'launcher')) }), sec: Object.assign({}, K.sec, { id: pick(['pistol', 'revolver', 'pistol', 'knife']) }), exp: pick(['grenade', 'molotov', 'grenade']), tac: pick(['smoke', 'flash', 'flare']) }));
     b.color = '#d8d2c0'; setChar(b, ch.id); b.ai = newAI(b); b.seen = null;
@@ -2989,7 +2989,7 @@ if (AS.conta && $('contaSlot').appendChild) { AS.conta.montar($('contaSlot')); A
 function scr(id) { ['menu', 'room', 'endS'].forEach(s => $(s).classList.toggle('hide', s !== id)); }
 function buildMenu() {
   $('nome').value = PROF.nome;
-  $('chars').innerHTML = AS.CHARS.map(c => `<button class="ch${c.id === PROF.char ? ' sel' : ''}" data-c="${c.id}"><img src="assets/chars/${c.id}.webp" alt=""><b>${c.nome}</b></button>`).join('');
+  $('chars').innerHTML = AS.charsLivres().map(c => `<button class="ch${c.id === PROF.char ? ' sel' : ''}" data-c="${c.id}"><img src="assets/chars/${c.id}.webp" alt=""><b>${c.nome}</b></button>`).join('');
   $('kits').innerHTML = PROF.kits.map((k, i) => `<button class="kt${i === PROF.kit ? ' sel' : ''}" data-k="${i}"><b>${esc(k.nome)}</b><small>${WEAP[k.pri.id].name} · ${WEAP[k.sec.id].name}<br>${AS.EXP[k.exp].nome} · ${AS.TAC[k.tac].nome}</small></button>`).join('');
   const q = new URLSearchParams(location.search).get('sala');
   if (q && !$('code').value) $('code').value = q.toUpperCase().slice(0, 5);
@@ -3011,7 +3011,9 @@ function showRoom() {
   if (state === 'menu') state = 'lobby';
   scr('room');
   $('rcode').textContent = room;
-  const link = location.origin + location.pathname + '?sala=' + room;
+  const link = location.origin + location.pathname.replace(/[^/]*$/, '') + 'online.html?sala=' + room + '&entrar=1';
+  if (AS.conta && AS.conta.salaAtual !== room) { AS.conta.salaAtual = room; AS.conta.ping(); }
+  if ($('rinv')) $('rinv').classList.toggle('hide', !(AS.conta && AS.conta.user));
   $('rlink').textContent = link; $('rlink').href = link;
   $('rstart').style.display = ROLE === 'host' ? '' : 'none';
   if (ROLE === 'host' && TOUCH) $('rwarn').textContent = 'Deixe esta tela aberta: se trocar de app para mandar o link, volte aqui que a sala reabre com o mesmo código.';
@@ -3022,7 +3024,7 @@ let myReady = false;
 $('rready').onclick = () => { myReady = !myReady; $('rready').classList.toggle('on', myReady); $('rready').textContent = myReady ? 'PRONTO ✓' : 'ESTOU PRONTO'; if (ROLE === 'client') send(hostConn, { t: 'ready', v: myReady }); else { H[0].ready = myReady; sendRoster(); } };
 $('rstart').onclick = () => { if (ROLE === 'host' && canPlay()) { gesture(); matchStart(); } else if (ROLE === 'host') $('rwarn').textContent = mode === 'ffa' || TM() ? 'Precisa de pelo menos 2 jogadores (ou bots).' : ''; };
 $('rteam').onclick = () => { const me = H[ME]; const v = me.team ? 0 : 1; if (ROLE === 'client') send(hostConn, { t: 'team', v }); else { me.team = v; SET.split = 'manual'; saveSet(); sendRoster(); } };
-$('rsair').onclick = $('psair').onclick = () => { location.href = location.pathname; };
+$('rsair').onclick = $('psair').onclick = () => { if (AS.conta) { AS.conta.salaAtual = null; AS.conta.ping(); } location.href = TVM ? location.pathname : './'; };
 function onRoster(list) {
   if (ROLE === 'host') list = AG.filter(a => (a.bot ? false : a.connected)).map(a => ({ i: a.i, n: a.name, c: a.charId || (a.prof && a.prof.char), tm: a.team, r: a.ready, on: 1 }));
   if (!list) return;
@@ -3128,7 +3130,7 @@ function msRender() {
   const el = $('msBody');
   if (MS.tab === 'pers') {
     el.innerHTML = `<label class="fld">Nome<input class="tx" id="msNome" maxlength="16" value="${esc(PROF.nome)}"></label>
-      <div class="grid3">${AS.CHARS.map(c => `<button class="ch${c.id === PROF.char ? ' sel' : ''}" data-c="${c.id}"><img src="assets/chars/${c.id}.webp" alt=""><b>${c.nome}</b><small>${esc(c.desc)}</small></button>`).join('')}</div>
+      <div class="grid3">${AS.charsLivres().map(c => `<button class="ch${c.id === PROF.char ? ' sel' : ''}" data-c="${c.id}"><img src="assets/chars/${c.id}.webp" alt=""><b>${c.nome}</b><small>${esc(c.desc)}</small></button>`).join('')}</div>
       <div class="st4">${[['Partidas', PROF.stats.partidas], ['Vitórias', PROF.stats.vitorias], ['Abates', PROF.stats.abates], ['Mortes', PROF.stats.mortes], ['Precisão', (PROF.stats.tiros ? Math.round(PROF.stats.acertos / PROF.stats.tiros * 100) : 0) + '%']].map(([a, b]) => `<div><b>${b}</b><span>${a}</span></div>`).join('')}</div>`;
     $('msNome').onchange = e => { PROF.nome = e.target.value.trim().slice(0, 16) || 'Soldado'; save(); };
   } else if (MS.tab === 'loja') {
@@ -4979,6 +4981,44 @@ function warmShaders() {
 loadMap(SET.map); applyGfx(true); setTimeout(warmShaders, 300);
 window.__AS = { NAV, navPath, navNear, DOGS, spawnDog, get matchT() { return matchT; }, set matchT(v) { matchT = v; }, MX, get modeWin() { return modeWin; }, damage, hurtDrone, OB, get teamS() { return teamS; }, scene, NPC, hurtNpc, onIncoming, get VIEWS() { return VIEWS; }, giveWeapon, setWeapon, streakReward, supplyDrop, endMatch, mount, fire, THR, PICK, applyGfx, HORSES, planVault, renderer, RAYOBJ, MAPG, MAPS, loadMap, get map() { return MAPID; }, OBS, PICK, balanceSim, AG, H, ZOMB, get state() { return state; }, get countT() { return countT; }, get frames() { return FRAMES; }, get ROLE() { return ROLE; }, get ME() { return ME; }, SET, setMode: m => setMode(m), matchStart: () => matchStart(), hostStart, LOCAL };
 renderer.setScissorTest(true);
+/* ================= vindo do hub: ?criar=1 · ?solo=1 · ?sala=X&entrar=1 · ?soldado=1 · ?convidar=<id> ================= */
+const convidados = new Set();
+async function convidarAmigo(id, nome) {
+  if (!AS.conta || !room) return 'erro';
+  try { const r = await AS.conta.convidar(id, room); if (r === 'ok') { convidados.add(id); toastMsg('Convite enviado' + (nome ? ' para ' + nome : '') + ' ✓'); } return r; } catch (e) { toastMsg(e.message || 'Não consegui convidar'); return 'erro'; }
+}
+function toastMsg(t) { const el = document.createElement('div'); el.className = 'convToast'; el.style.cssText = 'position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:99;background:#141a14;border:1px solid rgba(255,255,255,.15);color:#fff;padding:10px 16px;border-radius:12px;font:600 14px Inter,sans-serif'; el.textContent = t; document.body.appendChild(el); setTimeout(() => el.remove(), 2800); }
+async function abrirConvites() {
+  const box = $('invBox'); if (!box) return;
+  box.classList.remove('hide');
+  const L = $('invList'); L.innerHTML = '<div class="invE">carregando amigos…</div>';
+  let A = [];
+  try { A = (await AS.conta.amigos()).filter(a => a.tipo === 'amigo'); } catch (e) { L.innerHTML = '<div class="invE">' + esc(e.message || 'Erro') + '</div>'; return; }
+  A.sort((a, b) => (b.online - a.online) || String(a.nome).localeCompare(b.nome));
+  L.innerHTML = A.length ? A.map(a => `<div class="invR"><span class="invD${a.sala ? ' g' : a.online ? ' on' : ''}"></span><div class="invN"><b>${esc(a.nome)}</b><small>@${esc(a.usuario || '')} · ${a.sala === room ? 'nesta sala' : a.sala ? 'em outra sala' : a.online ? 'online' : 'offline'}</small></div>${a.sala === room ? '' : `<button class="invB" data-id="${a.id}" data-n="${esc(a.nome)}"${convidados.has(a.id) ? ' disabled' : ''}>${convidados.has(a.id) ? 'ENVIADO ✓' : 'CONVIDAR'}</button>`}</div>`).join('')
+    : '<div class="invE">Você ainda não tem amigos adicionados. Adicione pelo @usuário no hub, ou mande o link da sala.</div>';
+}
+if ($('rinv')) {
+  $('rinv').onclick = abrirConvites;
+  $('invX').onclick = () => $('invBox').classList.add('hide');
+  $('invList').addEventListener('click', async e => { const b = e.target.closest('.invB'); if (!b) return; b.disabled = true; b.textContent = '…'; const r = await convidarAmigo(b.dataset.id, b.dataset.n); b.textContent = r === 'ok' ? 'ENVIADO ✓' : r === 'nao_amigo' ? 'NÃO É AMIGO' : 'TENTAR DE NOVO'; if (r !== 'ok') b.disabled = false; });
+}
+// false = não mostrar o aviso grande (mesma sala, ou no meio da partida: só um aviso discreto)
+if (AS.conta) AS.conta.aoConvite = c => { if (room && c.sala === room) return false; if (state === 'play') { toastMsg(c.de_nome + ' te chamou para a sala ' + c.sala); return false; } return true; };
+(() => {
+  if (TVM) return;
+  const Q = new URLSearchParams(location.search), sala = (Q.get('sala') || '').toUpperCase().slice(0, 5);
+  if (Q.has('sala') || Q.has('criar') || Q.has('soldado') || Q.has('convidar')) history.replaceState(null, '', location.pathname);
+  if (Q.get('soldado')) { openSoldado(); return; }
+  if (Q.get('criar')) {
+    if (Q.get('solo')) { mode = 'solo'; store('as-mode', 'solo'); if (!SET.bots) { SET.bots = 3; saveSet(); } }
+    PROF = AS.loadProfile(); state = 'lobby'; hostStart(); showRoom();
+    const alvo = Q.get('convidar');
+    if (alvo) { const tenta = (n) => { if (room && AS.conta && AS.conta.user) convidarAmigo(alvo); else if (n < 20) setTimeout(() => tenta(n + 1), 500); }; setTimeout(() => tenta(0), 600); }
+    return;
+  }
+  if (sala && Q.get('entrar')) { $('code').value = sala; setTimeout(() => $('entrar').click(), 50); }
+})();
 if (TVM) tvStart();
 requestAnimationFrame(frame);
 })();

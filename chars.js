@@ -39,6 +39,8 @@ AS.makeChar = (gltf, opts = {}) => {
       const nm = mats.map(m => {
         const c = m.clone();
         // materiais Lambert são bem mais leves na TV
+        // "Textura" (personagens com rosto escaneado): usa a imagem do atlas em vez das cores por vértice
+        if (c.map) { c.map.encoding = THREE.LinearEncoding; c.map.anisotropy = 4; return new THREE.MeshLambertMaterial({ map: c.map, name: c.name }); }
         const L = new THREE.MeshLambertMaterial({ color: /EQUIPE/.test(c.name) ? c.color : 0xffffff, vertexColors: !/EQUIPE/.test(c.name), name: c.name });
         if (/EQUIPE/.test(c.name)) { L.emissive = new THREE.Color(0x111111); teamMats.push(L); }
         return L;

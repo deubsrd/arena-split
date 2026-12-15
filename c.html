@@ -465,7 +465,7 @@ function showCash() { document.querySelectorAll('.cash').forEach(e => e.textCont
 function openShop() { $('shopOv').classList.add('on'); AS.shopUI($('shopBody'), PROF, () => { showCash(); buildPick(); sendProf(); }); }
 setTimeout(() => { $('shopB').onclick = openShop; $('shopB2').onclick = openShop; $('shopB3').onclick = openShop; $('shopX').onclick = () => $('shopOv').classList.remove('on'); showCash(); }, 0);
 function buildPick() {
-  $('chs').innerHTML = AS.CHARS.map(c => `<button data-c="${c.id}" class="${c.id === PROF.char ? 'sel' : ''}"><img src="assets/chars/${c.id}.webp" alt="">${c.nome}</button>`).join('');
+  $('chs').innerHTML = AS.charsLivres().map(c => `<button data-c="${c.id}" class="${c.id === PROF.char ? 'sel' : ''}"><img src="assets/chars/${c.id}.webp" alt="">${c.nome}</button>`).join('');
   const kts = k => PROF.kits.map((K, i) => `<button data-k="${i}" class="${i === k ? 'sel' : ''}">${K.nome}<small>${AS.WEAP[K.pri.id].name} · ${AS.WEAP[K.sec.id].name}</small></button>`).join('');
   $('kts').innerHTML = kts(PROF.kit); $('dkts').innerHTML = kts(st ? st.kit : PROF.kit);
 }

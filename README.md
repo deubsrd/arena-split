@@ -73,3 +73,16 @@ Teste sem celular: no lobby, **Shift+T** — WASD anda, setas miram, J atira, Es
 
 ## Conexão
 Celular ↔ TV por WebRTC (PeerJS). O pareamento usa o servidor público do PeerJS; há STUN do Cloudflare/Google e TURN públicos como reserva. Reconexão automática e indicador de ping nos dois lados.
+
+
+## Hub, amigos e convites (v11)
+- `index.html` agora é a página inicial: login (ou convidado) e hub com JOGAR, SOLDADO, LOJA, RANKING e o painel de AMIGOS.
+- O modo TV mudou para `tv.html`.
+- Amigos por @usuário ou link `?amigo=usuario`; convites para a sala aparecem no hub e em qualquer tela do jogo.
+- Atalhos do hub para `online.html`: `?criar=1`, `?criar=1&solo=1`, `?sala=XXXXX&entrar=1`, `?soldado=1`, `?criar=1&convidar=<id>`.
+- Banco: `supabase/002_arena_amigos.sql` e `supabase/003_arena_exclusivos.sql`.
+
+## Personagens exclusivos
+- `arena_exclusivos (email, personagem)` define quem pode escolher cada personagem exclusivo (`exclusivo: true` em `AS.CHARS`).
+- Ten Albuquerque (`assets/chars/albuquerque.glb`): cabeça escaneada + corpo no estilo do jogo, gerado por
+  `tools/blender/albuquerque.py` (roda sem interface: `python3.11 albuquerque.py <scan.obj> <saída>` com `pip install bpy`).
