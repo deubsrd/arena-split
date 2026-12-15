@@ -1646,7 +1646,8 @@ function losBlocked(a, b) { // teste contra as caixas de colisão (rápido e sem
 function lagRecord(now) { for (const a of AG) { if (!a.active || !a.alive) { if (a.lh) a.lh.length = 0; continue; } const L = a.lh || (a.lh = []); L.push([now, a.pos.x, a.pos.y, a.pos.z]); if (L.length > 40) L.shift(); } }
 function lagRewind(p) {
   if (!(ROLE === 'host' || ROLE === 'tv') || !p.remote || !p.conn || !p.rtt) return null;
-  const back = Math.min(220, p.rtt / 2 + 60), at = performance.now() - back, moved = [];
+  // o convidado vê os outros no passado: metade do ping + o atraso do buffer de interpolação dele
+  const back = Math.min(400, p.rtt / 2 + (p.idl || 60)), at = performance.now() - back, moved = [];
   for (const o of AG) {
     if (o === p || !o.active || !o.alive || !o.lh || o.lh.length < 2) continue;
     const L = o.lh; let j = L.length - 1; while (j > 0 && L[j][0] > at) j--;
@@ -2235,7 +2236,8 @@ function vib(p, pattern) {
 function randCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += A[Math.random() * A.length | 0]; return s; }
 // ?lag=200 na URL simula atraso de rede (metade na ida, metade na volta) para testar
 const NETLAG = +(new URLSearchParams(location.search).get('lag')) || 0;
-function send(p, m) { const c = p.conn || p; if (!c || !c.open) return; if (NETLAG) { setTimeout(() => { try { if (c.open) c.send(m); } catch (_) { } }, NETLAG / 2); return; } try { c.send(m); } catch (_) { } }
+const NETJIT = +(new URLSearchParams(location.search).get('jit')) || 0;   // teste: atraso aleatório extra (ms)
+function send(p, m) { const c = p.conn || p; if (!c || !c.open) return; if (NETLAG || NETJIT) { const s_ = JSON.parse(JSON.stringify(m)); setTimeout(() => { try { if (c.open) c.send(s_); } catch (_) { } }, NETLAG / 2 + Math.random() * NETJIT); return; } try { c.send(m); } catch (_) { } }
 function showWarn(t) { const w = $('warn'); if (!w) return; w.textContent = t; w.style.display = t ? 'block' : 'none'; }
 
 /* ---------- anfitrião ---------- */
@@ -2310,7 +2312,7 @@ function onData(p, c, d) {
   p.last = performance.now();
   if (Array.isArray(d)) { // entrada: [seq, mx, my, flags, yaw, pitch, j, r, s, c, a, g, h, t]
     const q = d[0] | 0; if (q && q <= p.lastQ) return; p.lastQ = q;
-    const fl = d[3] | 0;
+    const fl = d[3] | 0; p.idl = Math.min(350, Math.max(0, d[15] | 0));
     p.inp.mx = clamp(+d[1] || 0, -1, 1); p.inp.my = clamp(+d[2] || 0, -1, 1); p.inp.f = !!(fl & 1); p.inp.sp = !!(fl & 2); p.inp.ah = !!(fl & 4);
     if (p.alive && state === 'play') { p.yaw = +d[4] || 0; p.pitch = clamp(+d[5] || 0, -1.45, 1.45); }
     const C = { j: d[6] | 0, r: d[7] | 0, s: d[8] | 0, c: d[9] | 0, a: d[10] | 0, g: d[11] | 0, h: d[12] | 0, t: d[13] | 0, m: d[14] | 0 };
@@ -2353,7 +2355,7 @@ function snapFor(p) {
     sl2: p.slots.map(s => s ? [s, (p.w[s] && p.w[s].parts) || {}] : null), won: p.won ? 1 : 0, rec: 0 };
   const ev = EVQ.slice(), pev = p.pev || []; p.pev = [];
   const ho = HORSES.map(h => [r2(h.pos.x), r2(h.pos.y), r2(h.pos.z), +h.yaw.toFixed(2), h.rider ? h.rider.i : -1, +h.sp.toFixed(1)]);
-  return { t: 'w', n: ++snapN, mp: MAPID, ho, nc: npcOn() ? npcSnap() : 0, st: state, mode, tm: Math.ceil(matchT), cd: r2(countT), wave, zl: toSpawn + zAlive(), it: r2(interT), tk: teamK, ts: teamS, ob: objSnap(), dn: droneSnap(), mx: mxSnap(), dg: DOGS.length ? dogSnap() : 0, me, a, z, pk, dr, bc, th, fi, sm, mi, fl: flareT > 0 ? [r2(flareB.position.x), r2(flareB.position.y), r2(flareB.position.z)] : 0, ev, pev };
+  return { t: 'w', n: ++snapN, hT: Math.round(performance.now()), mp: MAPID, ho, nc: npcOn() ? npcSnap() : 0, st: state, mode, tm: Math.ceil(matchT), cd: r2(countT), wave, zl: toSpawn + zAlive(), it: r2(interT), tk: teamK, ts: teamS, ob: objSnap(), dn: droneSnap(), mx: mxSnap(), dg: DOGS.length ? dogSnap() : 0, me, a, z, pk, dr, bc, th, fi, sm, mi, fl: flareT > 0 ? [r2(flareB.position.x), r2(flareB.position.y), r2(flareB.position.z)] : 0, ev, pev };
 }
 let snapT = 0, rosterT = 0, pingT = 0;
 function hostNet(dt, now) {
@@ -2435,9 +2437,41 @@ function applyRoster() {
   AG.forEach(a => { if (!seen.has(a) && a.i !== ME) { a.active = false; a.body.visible = false; } });
 }
 const target = new Map();
+/* ---- relógio da rede e buffer de interpolação (convidado) ----
+   Cada foto do anfitrião leva a hora dele (hT). O convidado mostra os outros jogadores um pouco no passado
+   (atraso = folga medida da rede) e interpola entre duas fotos: movimento liso mesmo com 4G e pacotes atrasados. */
+const NCLK = { off: null, jit: 40, last: 0 };
+function netClock(hT) {
+  if (!hT) return;
+  const now = performance.now(), d = now - hT;
+  if (NCLK.off == null || d < NCLK.off) NCLK.off = d;                 // menor atraso visto = relógio alinhado
+  else NCLK.off += (d - NCLK.off) * 0.0015;                           // acompanha deriva lenta
+  const e = d - NCLK.off;                                             // atraso extra deste pacote
+  NCLK.jit = e > NCLK.jit ? NCLK.jit + (e - NCLK.jit) * 0.25 : NCLK.jit * 0.997;
+  NCLK.gap = NCLK.last ? NCLK.gap ? NCLK.gap * 0.9 + (hT - NCLK.last) * 0.1 : hT - NCLK.last : 50; NCLK.last = hT;
+}
+const netDelay = () => Math.max(70, Math.min(350, (NCLK.gap || 50) * 1.4 + NCLK.jit));
+function interpRemote(a, nowT) {
+  const B = a.nb, rt = nowT - NCLK.off - netDelay();
+  let A = null, C = null;
+  for (let i = B.length - 1; i >= 0; i--) { if (B[i].t <= rt) { A = B[i]; C = B[i + 1] || null; break; } }
+  let x, y, z, yaw, pitch;
+  if (!A) { const f = B[0]; x = f.x; y = f.y; z = f.z; yaw = f.yaw; pitch = f.pitch; }
+  else if (C) {
+    const u = (rt - A.t) / Math.max(1, C.t - A.t); let dy = C.yaw - A.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
+    x = A.x + (C.x - A.x) * u; y = A.y + (C.y - A.y) * u; z = A.z + (C.z - A.z) * u; yaw = A.yaw + dy * u; pitch = A.pitch + (C.pitch - A.pitch) * u;
+  } else {                                                            // passou da última foto: projeta um pouco
+    const ag = a.alive ? Math.min(.12, (rt - A.t) / 1000) : 0;
+    x = A.x + (A.vx || 0) * ag; y = A.y; z = A.z + (A.vz || 0) * ag; yaw = A.yaw; pitch = A.pitch;
+  }
+  if (a.pos.distanceToSquared(tmpV.set(x, y, z)) > 25) a.pos.set(x, y, z); // renasceu / teleporte
+  else a.pos.lerp(tmpV, .6);
+  let dy = yaw - a.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; a.yaw += dy * .6; a.pitch += (pitch - a.pitch) * .6;
+}
 function applySnap(S) {
   if (S.mp && S.mp !== MAPID) loadMap(S.mp);
   if (S.ho) { AG.forEach(a => a.mount = null); S.ho.forEach((r, k) => { const h = HORSES[k]; if (!h) return; h.tx = r[0]; h.ty = r[1]; h.tz = r[2]; h.tyaw = r[3]; h.sp = r[5]; h.rider = r[4] >= 0 ? AG[r[4]] || null : null; if (h.rider) h.rider.mount = h; }); }
+  netClock(S.hT);
   const prevState = state;
   state = S.st; mode = S.mode; matchT = S.tm; countT = S.cd; wave = S.wave; teamK = S.tk; objApply(S.ob, S.ts); droneApply(S.dn); mxApply(S.mx); dogApply(S.dg); interT = S.it; zLeft = S.zl;
   if (prevState !== state) onStateChange(prevState, state);
@@ -2454,6 +2488,7 @@ function applySnap(S) {
     if (wi >= 0 && a.cur !== WIDS[wi]) { a.cur = WIDS[wi]; if (!a.st[a.cur]) a.st[a.cur] = AS.stats(a.cur, {}); }
     if (a.i === ME) { PRED.ack = M && M.q || 0; PRED.newSnap = true; if (state === 'countdown' || !a.alive || wasAlive !== a.alive) { HIST.length = 0; a.pos.set(x, y, z); if (state === 'countdown' || (a.alive && !wasAlive)) { LOCAL.yaw = a.yaw = yaw; LOCAL.pitch = a.pitch = 0; } } target.set(a, { x, y, z }); return; }
     target.set(a, { x, y, z, yaw, pitch, vx, vz, t: performance.now() });
+    if (a.i !== ME && S.hT) { const B = a.nb || (a.nb = []); if (!B.length || S.hT > B[B.length - 1].t) { B.push({ t: S.hT, x, y, z, yaw, pitch, vx, vz }); if (B.length > 24) B.shift(); } }
     if (wasAlive && !a.alive && a.char) { a.char.curName = ''; a.char.play(Math.random() < .5 ? 'morrer_1' : 'morrer_2', .1); }
   });
   AG.forEach(a => { if (!seen.has(a) && a.active) { a.active = false; a.body.visible = false; } });
@@ -2662,7 +2697,7 @@ function localInput(dt) {
     if (me.alive) { me.yaw = LOCAL.yaw; me.pitch = LOCAL.pitch; }
     sendT -= dt; if (sendT > 0) return; sendT = relayMode ? 1 / 20 : 1 / 40;
     const fl = (LOCAL.f ? 1 : 0) | (LOCAL.sp ? 2 : 0) | (LOCAL.ah ? 4 : 0), C = LOCAL.ctr;
-    send(hostConn, [++LOCAL.seq, +LOCAL.mx.toFixed(3), +LOCAL.my.toFixed(3), fl, +LOCAL.yaw.toFixed(4), +LOCAL.pitch.toFixed(4), C.j, C.r, C.s, C.c, C.a, C.g, C.h, C.t, C.m]);
+    send(hostConn, [++LOCAL.seq, +LOCAL.mx.toFixed(3), +LOCAL.my.toFixed(3), fl, +LOCAL.yaw.toFixed(4), +LOCAL.pitch.toFixed(4), C.j, C.r, C.s, C.c, C.a, C.g, C.h, C.t, C.m, NCLK.off != null ? Math.round(netDelay()) : 0]);
   }
 }
 
@@ -2882,6 +2917,7 @@ function frame(now) { FRAMES++;
     const k = Math.min(1, dt * 14), kp = Math.min(1, dt * 16), nowT = performance.now();
     target.forEach((T, a) => {
       if (a.i === ME) return;
+      else if (a.nb && a.nb.length && NCLK.off != null && !window.__noInterp) interpRemote(a, nowT);
       else { const ag = a.alive ? Math.min(.15, (nowT - (T.t || nowT)) / 1000) : 0; a.pos.lerp(tmpV.set(T.x + (T.vx || 0) * ag, T.y, T.z + (T.vz || 0) * ag), kp); let dy = T.yaw - a.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; a.yaw += dy * k; a.pitch += (T.pitch - a.pitch) * k; }
     });
     predictMe(dt);
