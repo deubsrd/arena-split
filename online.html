@@ -230,6 +230,7 @@ input[type=color]{width:44px;height:32px;border:0;background:none}
 <div class="scr" id="menu">
   <div class="logo">ARENA <em>SPLIT</em></div>
   <p class="sub">Online: cada jogador no seu aparelho. No PC jogue com teclado e mouse; no celular, com o toque na tela.</p>
+  <div id="contaSlot"></div>
   <div class="box"><h3>SEU SOLDADO</h3>
     <div class="row" style="margin-bottom:10px"><input class="tx" id="nome" maxlength="16" placeholder="Seu nome" style="flex:1"></div>
     <div id="chars"></div></div>
@@ -308,6 +309,8 @@ input[type=color]{width:44px;height:32px;border:0;background:none}
 <script src="lib/peerjs.min.js"></script>
 <script src="config.js"></script>
 <script src="data.js"></script>
+<script src="lib/supabase.min.js"></script>
+<script src="conta.js"></script>
 <script src="chars.js"></script>
 <script>document.body.classList.add(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window ? 'touch' : 'pc');</script>
 <script src="game.js"></script>

@@ -119,6 +119,7 @@ input.code{font:700 26px Oswald;letter-spacing:6px;text-transform:uppercase;widt
 <div class="ov" id="lobby">
   <h1 id="lbT">CONECTADO</h1>
   <p id="lbP">Escolha o modo e toque em PRONTO.</p>
+  <div id="contaSlot"></div>
   <div class="seg" id="modes" style="flex-wrap:wrap"><button data-m="ffa">TODOS × TODOS</button><button data-m="teams">EQUIPES</button><button data-m="ctf">BANDEIRA</button><button data-m="dom">CONQUISTA</button><button data-m="rei">REI DO MORRO</button><button data-m="sd">BOMBA</button><button data-m="ref">REFÉM</button><button data-m="cmb">COMBOIO</button><button data-m="inf">INFECÇÃO</button><button data-m="br">BATTLE ROYALE</button><button data-m="coop">ZUMBIS</button><button data-m="solo">SÓ BOTS</button></div>
   <div class="sets" id="sets"></div>
   <div class="chs" id="chs"></div>
@@ -168,6 +169,8 @@ input.code{font:700 26px Oswald;letter-spacing:6px;text-transform:uppercase;widt
 <script src="lib/peerjs.min.js"></script>
 <script src="config.js"></script>
 <script src="data.js"></script>
+<script src="lib/supabase.min.js"></script>
+<script src="conta.js"></script>
 <script>
 {
 const PREFIX = 'arena-split-v1-';
@@ -456,6 +459,7 @@ function onMsg(m) {
   else if (m.t === 's') { if (st && m.n && st.n && m.n < st.n && st.n - m.n < 1000) return; st = m; render(); }
 }
 let PROF = AS.loadProfile();
+if (AS.conta) { AS.conta.montar(document.getElementById('contaSlot')); AS.conta.aoCarregar = P => { PROF = P; try { buildPick(); showCash(); sendProf(); } catch (_) { } }; }
 function sendProf() { sendMsg({ t: 'prof', prof: PROF }); }
 function showCash() { document.querySelectorAll('.cash').forEach(e => e.textContent = AS.money(PROF.dinheiro)); }
 function openShop() { $('shopOv').classList.add('on'); AS.shopUI($('shopBody'), PROF, () => { showCash(); buildPick(); sendProf(); }); }

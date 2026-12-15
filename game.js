@@ -2985,6 +2985,7 @@ function drawBoard() {
 
 /* ================= telas: entrada, sala, pausa, fim ================= */
 let PROF = AS.loadProfile();
+if (AS.conta && $('contaSlot').appendChild) { AS.conta.montar($('contaSlot')); AS.conta.aoCarregar = P => { PROF = P; try { buildMenu(); showCash(); pushProf(); } catch (_) { } }; }
 function scr(id) { ['menu', 'room', 'endS'].forEach(s => $(s).classList.toggle('hide', s !== id)); }
 function buildMenu() {
   $('nome').value = PROF.nome;

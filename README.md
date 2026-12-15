@@ -4,6 +4,10 @@ Jogo de tiro 3D em primeira pessoa com **tela dividida para até 6 jogadores**, 
 
 Ao vivo: https://arena-split.pages.dev
 
+## Contas (v10)
+- Login com e-mail e senha (Supabase). Sem conta, joga como convidado e o progresso fica no aparelho; com conta, dinheiro, compras, kits, patente, missões e estatísticas ficam salvos na nuvem e aparecem em qualquer aparelho. Ranking dos jogadores por XP.
+- Para ativar: criar um projeto no Supabase, rodar `supabase/001_perfis.sql` no SQL Editor e preencher `AS_SUPA` em `config.js` com a URL do projeto e a chave pública "anon".
+
 ## Revisão v9
 - Replay do abate removido.
 - Bots com mapa de caminhos: contornam paredes, usam rampas, escadarias e escadas, sobem muretas e descem de lajes; nos modos com objetivo eles chegam aos pontos, bandeiras, caminhão e refém.
