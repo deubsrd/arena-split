@@ -18,7 +18,7 @@
     pending = P; clearTimeout(syncT);
     syncT = setTimeout(async () => {
       const p = pending; pending = null; if (!p) return;
-      const { error } = await sb.from('perfis').upsert({ id: C.user.id, nome: (p.nome || 'Soldado').slice(0, 24), perfil: p, atualizado: new Date().toISOString() });
+      const { error } = await sb.from('arena_perfis').upsert({ id: C.user.id, nome: (p.nome || 'Soldado').slice(0, 24), perfil: p, atualizado: new Date().toISOString() });
       C.salvo = error ? 'erro ao salvar' : 'salvo na nuvem'; emit();
     }, 1500);
   };
@@ -27,7 +27,7 @@
     if (!sb || !C.user) return;
     pulling = true;
     try {
-      const { data, error } = await sb.from('perfis').select('perfil').eq('id', C.user.id).maybeSingle();
+      const { data, error } = await sb.from('arena_perfis').select('perfil').eq('id', C.user.id).maybeSingle();
       if (error) throw error;
       if (data && data.perfil && Object.keys(data.perfil).length) {
         const P = AS.fixProfile(data.perfil);
@@ -35,7 +35,7 @@
         C.msg = 'Progresso da conta carregado';
       } else {
         const P = AS.loadProfile(); pulling = false; C.sync(P); clearTimeout(syncT);
-        await sb.from('perfis').upsert({ id: C.user.id, nome: (P.nome || 'Soldado').slice(0, 24), perfil: P });
+        await sb.from('arena_perfis').upsert({ id: C.user.id, nome: (P.nome || 'Soldado').slice(0, 24), perfil: P });
         C.msg = 'Seu progresso deste aparelho foi salvo na conta';
       }
     } catch (e) { C.msg = 'Não consegui carregar a conta: ' + (e.message || e); }
@@ -51,14 +51,14 @@
     if (error) throw new Error(/invalid/i.test(error.message) ? 'E-mail ou senha errados.' : /confirm/i.test(error.message) ? 'Confirme seu e-mail pelo link que enviamos e tente de novo.' : error.message);
   };
   C.criar = async (email, senha, nome) => {
-    const { data, error } = await sb.auth.signUp({ email, password: senha, options: { data: { nome } } });
-    if (error) throw new Error(/registered|already/i.test(error.message) ? 'Esse e-mail já tem conta. Use ENTRAR.' : /password/i.test(error.message) ? 'A senha precisa de pelo menos 6 caracteres.' : error.message);
+    const { data, error } = await sb.auth.signUp({ email, password: senha, options: { data: { nome, jogo: 'arena-split' }, emailRedirectTo: location.origin + location.pathname } });
+    if (error) throw new Error(/rate limit/i.test(error.message) ? 'Muitos cadastros seguidos. Espere alguns minutos e tente de novo.' : /registered|already/i.test(error.message) ? 'Esse e-mail já tem conta. Use ENTRAR.' : /password/i.test(error.message) ? 'A senha precisa de pelo menos 6 caracteres.' : error.message);
     if (!data.session) return 'Conta criada! Abra o link que enviamos para o seu e-mail e depois entre.';
     return '';
   };
   // ao sair, este aparelho volta a ser de convidado (o progresso continua salvo na conta)
   C.sair = async () => { clearTimeout(syncT); pending = null; if (sb) await sb.auth.signOut(); C.user = null; C.estado = 'saiu'; try { localStorage.setItem('as-profile', JSON.stringify(AS.defProfile())); } catch (_) { } emit(); if (typeof C.aoCarregar === 'function') C.aoCarregar(AS.loadProfile()); };
-  C.ranking = async () => { if (!sb) return []; const { data } = await sb.rpc('ranking', { limite: 30 }); return data || []; };
+  C.ranking = async () => { if (!sb) return []; const { data } = await sb.rpc('arena_ranking', { limite: 30 }); return data || []; };
 
   /* ---------- interface: cartão da conta + janela de login ---------- */
   const css = document.createElement('style');
