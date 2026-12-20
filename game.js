@@ -72,7 +72,7 @@ function sfx(kind, vol = 1) {
     return;
   }
   if (kind === 'boing') { const o = AC.createOscillator(), g = AC.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(720, t + .25); g.gain.setValueAtTime(.3, t); g.gain.exponentialRampToValueAtTime(.001, t + .35); o.connect(g); g.connect(out); o.start(t); o.stop(t + .4); return; }
-  const tones = { abil: [[520, .05], [780, .06], [1040, .1]], ult: [[392, .1], [523, .1], [659, .1], [1046, .28]], hit: [[1400, .05]], head: [[1900, .05], [2400, .06]], kill: [[660, .09], [990, .16]], pick: [[880, .07], [1320, .1]], beep: [[600, .12]], go: [[1000, .3]], empty: [[220, .04]], reload: [[300, .05], [420, .05]], hurt: [[140, .12]], wave: [[392, .18], [523, .18], [659, .3]], groan: [[95, .35]], pin: [[2200, .03], [1800, .04]], armor: [[520, .06], [780, .06], [1040, .1]], heal: [[523, .1], [659, .1], [784, .15]], mine: [[1500, .05], [1500, .05]] }[kind];
+  const tones = { glass: [[2600, .03], [3400, .03], [2100, .05], [3900, .06]], abil: [[520, .05], [780, .06], [1040, .1]], ult: [[392, .1], [523, .1], [659, .1], [1046, .28]], hit: [[1400, .05]], head: [[1900, .05], [2400, .06]], kill: [[660, .09], [990, .16]], pick: [[880, .07], [1320, .1]], beep: [[600, .12]], go: [[1000, .3]], empty: [[220, .04]], reload: [[300, .05], [420, .05]], hurt: [[140, .12]], wave: [[392, .18], [523, .18], [659, .3]], groan: [[95, .35]], pin: [[2200, .03], [1800, .04]], armor: [[520, .06], [780, .06], [1040, .1]], heal: [[523, .1], [659, .1], [784, .15]], mine: [[1500, .05], [1500, .05]] }[kind];
   if (!tones) return;
   let at = t;
   tones.forEach(([fq, len]) => {
@@ -203,6 +203,45 @@ function crate(x, z, s = 1.2, y0 = 0) {
   const c = { m, o, x, z, y0, s, hp: 55, alive: true, t: 0 }; m.userData = { crate: c }; RAYOBJ.push(m); CRATES.push(c);
 }
 // rampa (cunha): sobe ao longo de 'axis' de h0 (no início) até h1 (no fim)
+/* quebráveis (vidro, porta, tábua): uma caixa invisível para tiro/colisão + UMA malha instanciada por tipo (1 chamada de desenho por tipo).
+   Ficam na lista CRATES para aproveitar dano, explosão, snapshot e renascimento dos caixotes. */
+const INVMAT = new THREE.MeshBasicMaterial({ visible: false });
+const BRKMAT = { glass: new THREE.MeshLambertMaterial({ color: 0xa8dcff, emissive: 0x16384f, transparent: true, opacity: .36, depthWrite: false }), door: new THREE.MeshLambertMaterial({ color: 0x9a6230 }), wood: new THREE.MeshLambertMaterial({ color: 0xb98a4e }) };
+const BRKHP = { glass: 1, door: 110, wood: 75 }, BRKCOL = { glass: 0xcfeeff, door: 0x9a6230, wood: 0xb98a4e };
+let BRKI = {};
+const _bm = new THREE.Matrix4(), _bp = new THREE.Vector3(), _bq = new THREE.Quaternion(), _bs = new THREE.Vector3();
+function brk(kind, x, z, w, d, h, y0 = 0) {
+  const m = new THREE.Mesh(BOXG, INVMAT); m.scale.set(w, h, d); m.position.set(x, y0 + h / 2, z); MAPG.add(m);
+  const o = { x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2, b: y0, t: y0 + h, see: kind === 'glass', soft: true }; OBS.push(o);
+  const c = { m, o, x, z, y0, s: h, w, d, h, hp: BRKHP[kind], alive: true, t: 0, kind, open: false, ii: 0 }; m.userData = { crate: c }; RAYOBJ.push(m); CRATES.push(c); return c;
+}
+function brkFinish() {
+  BRKI = {};
+  for (const kind of ['glass', 'door', 'wood']) {
+    const L = CRATES.filter(c => c.kind === kind); if (!L.length) continue;
+    const im = new THREE.InstancedMesh(BOXG, BRKMAT[kind], L.length); im.frustumCulled = false; if (kind === 'glass') im.renderOrder = 3; MAPG.add(im); BRKI[kind] = im;
+    L.forEach((c, i) => { c.ii = i; brkShow(c); });
+  }
+}
+function brkShow(c) {
+  c.o.off = !c.alive || c.open;
+  const im = BRKI[c.kind]; if (!im) return;
+  if (!c.alive) { _bs.set(0, 0, 0); _bp.set(c.x, -20, c.z); }
+  else if (c.open) { // porta aberta: gira 90 graus na dobradiça
+    if (c.w > c.d) { _bs.set(c.d, c.h, c.w); _bp.set(c.x - c.w / 2 + c.d / 2, c.y0 + c.h / 2, c.z + c.w / 2); }
+    else { _bs.set(c.d, c.h, c.w); _bp.set(c.x + c.d / 2, c.y0 + c.h / 2, c.z - c.d / 2 + c.w / 2); }
+  } else { _bs.set(c.w, c.h, c.d); _bp.set(c.x, c.y0 + c.h / 2, c.z); }
+  im.setMatrixAt(c.ii, _bm.compose(_bp, _bq, _bs)); im.instanceMatrix.needsUpdate = true;
+}
+function crateReset(c) { c.alive = true; c.open = false; c.hp = c.kind ? BRKHP[c.kind] : 55; if (c.kind) brkShow(c); else { c.m.visible = true; c.o.off = false; } }
+function doorNear(p) { let best = null, bd = 2.3; for (const c of CRATES) { if (c.kind !== 'door' || !c.alive) continue; const d = Math.hypot(c.x - p.pos.x, c.z - p.pos.z); if (d < bd && Math.abs(c.y0 - p.pos.y) < 1.6) { bd = d; best = c; } } return best; }
+function doorToggle(c, p) { c.open = !c.open; brkShow(c); sfxAt('crate', c.m.position, .35, p); if (!c.open) AG.forEach(a => { if (a.active && a.alive && a.pos.x > c.o.x0 - .4 && a.pos.x < c.o.x1 + .4 && a.pos.z > c.o.z0 - .4 && a.pos.z < c.o.z1 + .4) { c.open = true; brkShow(c); } }); }
+// bots: abrem porta e arrebentam tábua/vidro que estiver no caminho
+function botBreak(p, dt) {
+  p.bbT = (p.bbT || 0) - dt; if (p.bbT > 0) return; p.bbT = .25;
+  for (const c of CRATES) { if (!c.kind || !c.alive || c.open) continue; if (Math.abs(c.x - p.pos.x) > 1.6 + c.w / 2 || Math.abs(c.z - p.pos.z) > 1.6 + c.d / 2 || Math.abs(c.y0 - p.pos.y) > 1.6) continue;
+    if (c.kind === 'door') doorToggle(c, p); else { c.hp -= 30; if (c.hp <= 0) breakCrate(c, p); } }
+}
 function ramp(x0, x1, z0, z1, axis, h0, h1, mat) {
   const g = new THREE.BoxGeometry(1, 1, 1), P = g.attributes.position;
   for (let i = 0; i < P.count; i++) {
@@ -264,6 +303,12 @@ function house(cx, cz, w, d, h, door, opt = {}) {
   const g = side => side === door ? [DOOR(side[0] === 'z' ? w : d)] : (opt.noWin === side ? [] : [WIN(side[0] === 'z' ? w : d)]);
   wallLine(x0, z0, x1, z0, h, M.plaster, g('z-')); wallLine(x0, z1, x1, z1, h, M.plaster, g('z+'));
   wallLine(x0, z0 + .15, x0, z1 - .15, h, M.plaster, g('x-')); wallLine(x1, z0 + .15, x1, z1 - .15, h, M.plaster, g('x+'));
+  if (!opt.plain) ['z-', 'z+', 'x-', 'x+'].forEach(side => {   // porta que abre e vidro nas janelas
+    const len = side[0] === 'z' ? w : d, isDoor = side === door; if (!isDoor && opt.noWin === side) return;
+    const G = isDoor ? DOOR(len) : WIN(len), th = isDoor ? .12 : .06, hh = G.y1 - G.y0;
+    if (side[0] === 'z') brk(isDoor ? 'door' : 'glass', x0 + G.c, side === 'z-' ? z0 : z1, G.w, th, hh, G.y0);
+    else brk(isDoor ? 'door' : 'glass', side === 'x-' ? x0 : x1, z0 + .15 + G.c, th, G.w, hh, G.y0);
+  });
   const hl = opt.hole;
   if (!hl) box(cx, cz, w + .3, d + .3, .3, M.roofC, h);
   else { // laje com abertura para a rampa
@@ -945,6 +990,7 @@ function blowBarrel(b, owner) {
 }
 function breakCrate(c, by) {
   if (!c.alive) return;
+  if (c.kind) { c.alive = false; c.open = false; c.t = c.kind === 'glass' ? 70 : 100; brkShow(c); sfxAt(c.kind === 'glass' ? 'glass' : 'crate', c.m.position, c.kind === 'glass' ? .9 : 1); debris(c.m.position, c.kind === 'glass' ? 10 : 8, BRKCOL[c.kind], 6, c.kind === 'glass' ? [.1, .1, .02] : [.3, .08, .12]); return; }
   c.alive = false; c.m.visible = false; c.o.off = true; c.t = 45;
   sfxAt('crate', c.m.position);
   debris(c.m.position, 9, 0x9a7440, 7);
@@ -1603,7 +1649,7 @@ function resetMatch() {
   matchId++; supplyT = 75; DOGS.forEach(d => { d.on = false; d.g.visible = false; }); npcReset(); objReset(); mxReset(); AG.forEach(a => { if (a.drone) endDrone(a, ''); a.droneReady = false; a.droneC = null; a.civK = a.facK = 0; a.kills = a.deaths = a.shots = a.hits = a.heads = a.zk = 0; a.wkills = {}; a.abN = a.ultN = 0; a.streak = a.bestStreak = a.zs = 0; a.med = 1; a.markT = 0; a.won = false; if (a.char) a.char.setColor(agColor(a)); a.mk.material.color.set(agColor(a)); if (a.active) spawn(a, true); else { a.alive = false; a.body.visible = false; } });
   PICK.forEach(k => { if (k.drop !== undefined) { k.active = false; k.mesh.visible = k.ring.visible = false; k.dead = true; } else { k.active = true; k.mesh.visible = k.ring.visible = true; } });
   BARRELS.forEach(b => { b.alive = true; b.m.visible = true; b.o.off = false; b.hp = 30; });
-  CRATES.forEach(c => { c.alive = true; c.m.visible = true; c.o.off = false; c.hp = 55; });
+  CRATES.forEach(crateReset);
   ZOMB.forEach(z => { z.alive = false; z.dying = 0; z.g.visible = false; z.pos.set(0, -50, 0); z.g.position.copy(z.pos); });
   THR.forEach(g => { g.on = false; g.m.visible = false; }); MINES.forEach(m => { m.on = false; m.g.visible = false; });
   FIRES.forEach(f => { f.t = 0; f.g.visible = false; }); SMOKES.forEach(s => { s.t = 0; s.g.visible = false; });
@@ -1685,7 +1731,7 @@ function losBlocked(a, b) { // teste contra as caixas de colisão (rápido e sem
   const tEnd = (d - .2) / d, ix = 1 / (dx || 1e-9), iy = 1 / (dy || 1e-9), iz = 1 / (dz || 1e-9);
   const minX = Math.min(a.x, b.x), maxX = Math.max(a.x, b.x), minZ = Math.min(a.z, b.z), maxZ = Math.max(a.z, b.z);
   for (let i = 0, n = OBS.length; i < n; i++) {
-    const o = OBS[i]; if (o.off || o.x1 < minX || o.x0 > maxX || o.z1 < minZ || o.z0 > maxZ) continue;
+    const o = OBS[i]; if (o.off || o.see || o.x1 < minX || o.x0 > maxX || o.z1 < minZ || o.z0 > maxZ) continue;
     let t0 = (o.x0 - a.x) * ix, t1 = (o.x1 - a.x) * ix; if (t0 > t1) { const q = t0; t0 = t1; t1 = q; }
     let u0 = (o.b - a.y) * iy, u1 = (o.t - a.y) * iy; if (u0 > u1) { const q = u0; u0 = u1; u1 = q; }
     if (u0 > t0) t0 = u0; if (u1 < t1) t1 = u1; if (t0 > t1) continue;
@@ -1752,7 +1798,7 @@ function fire(p) {
     } else if (u.wall) {
       spark(h.point, 0xbfeeff); wallHurt(u.wall, d, h.point);
     } else if (u.crate) {
-      spark(h.point, 0x9a7440); u.crate.hp -= d; debris(h.point, 1, 0x9a7440, 3, [.12, .05, .2]); if (u.crate.hp <= 0) breakCrate(u.crate, p);
+      const bc_ = BRKCOL[u.crate.kind] || 0x9a7440; spark(h.point, bc_); u.crate.hp -= d; debris(h.point, 1, bc_, 3, [.12, .05, .2]); if (u.crate.hp <= 0) breakCrate(u.crate, p);
     } else {
       spark(h.point);
       // tiro que atravessa parede fina (tijolo, chapa, madeira): passa com parte do dano
@@ -1812,8 +1858,9 @@ function melee(p, W) {
     if (d < bd + .4 && tmpV.normalize().dot(tmpD) > .55) { bd = d; best = o; }
   }
   let bz = null; for (const z of ZOMB) { if (!z.alive) continue; tmpV.set(z.pos.x, z.pos.y + 1.1, z.pos.z).sub(eyeV); const d = tmpV.length(); if (d < bd + .5 && tmpV.normalize().dot(tmpD) > .5) { bd = d; bz = z; best = null; } }
-  if (best) { p.hits++; p.shots++; p.hitT = .18; PEV(p, ['ht', 0]); dmgNum(p, W.dmg, false); spark(best.pos.clone().setY(best.pos.y + 1.1), 0xb0121a); damage(best, W.dmg, p, 'FACA'); vib(p, 30); }
+  if (best) { p.hits++; p.shots++; p.hitT = .18; PEV(p, ['ht', 0]); dmgNum(p, W.dmg, false); spark(best.pos.clone().setY(best.pos.y + 1.1), 0xb0121a); damage(best, W.dmg, p, W.name); vib(p, 30); }
   else if (bz) { p.hitT = .18; PEV(p, ['ht', 0]); hurtZombie(bz, W.dmg * 1.3, p, false, bz.pos, 3); }
+  else { const h = firstHit(p, eyeV, tmpD, W.range + .3), u = h && h.object.userData; if (u && u.crate) { u.crate.hp -= W.dmg * 1.5; spark(h.point, BRKCOL[u.crate.kind] || 0x9a7440); if (u.crate.hp <= 0) breakCrate(u.crate, p); } else if (u && u.wall) wallHurt(u.wall, W.dmg * 2, h.point); }
 }
 function damage(v, d, a, what, from, quiet) {
   if (!v.alive || v.inv > 0 || state !== 'play') return;
@@ -2126,7 +2173,7 @@ function updatePlayer(p, dt) {
     else if (p.rt <= 0 && mode === 'coop') spawn(p, false);
     return;
   }
-  if (p.bot) updateBot(p, dt);
+  if (p.bot) { updateBot(p, dt); botBreak(p, dt); }
   let W = p.st[p.cur] || WEAP.rifle;
   p.inv = Math.max(0, p.inv - dt); p.firedT -= dt; p.stun -= dt;
   p.rec *= Math.exp(-dt * (p.inp.f ? 3 : 9));
@@ -2168,7 +2215,7 @@ function updatePlayer(p, dt) {
     firing(p, W, dt); animate(p, 0, dt);
     return;
   }
-  if (edge(p, 'm')) { if (p.mount) dismount(p); else if (!p.zip && !p.onLadder && !p.vault) { const h = horseNear(p); if (h) mount(p, h); else if (p.droneReady) { launchDrone(p); return; } } }
+  if (edge(p, 'm')) { const dr = !p.mount && doorNear(p); if (dr) doorToggle(dr, p); else if (p.mount) dismount(p); else if (!p.zip && !p.onLadder && !p.vault) { const h = horseNear(p); if (h) mount(p, h); else if (p.droneReady) { launchDrone(p); return; } } }
   if (p.mount) { ride(p, dt, mx, my, jumpPressed, W); p.hint = ''; doPickups(p); return; }
   if (p.vault) {
     if (stepVault(p, p.vault, dt)) { p.ground = false; p.vy = 0; p.eyeH += (1.15 - p.eyeH) * Math.min(1, dt * 14); p.anim = 'pular'; p.bob = 0; firing(p, W, dt); return; }
@@ -2212,7 +2259,7 @@ function updatePlayer(p, dt) {
   else if (p.pos.y > gh + .05) p.ground = false;
   if (p.ground) for (const pd of PADS) if (Math.hypot(p.pos.x - pd.x, p.pos.z - pd.z) < 1.05 && p.pos.y < .3) { p.vy = pd.v; p.ground = false; p.vel.x += pd.dx; p.vel.y += pd.dz; pd.t = .3; sfxAt('boing', p.pos, 1, p); vib(p, 40); p.crouch = false; }
   p.eyeH += ((p.crouch ? CFG.eyeC : CFG.eye) - p.eyeH) * Math.min(1, dt * 12);
-  p.hint = !p.zip && zipNear(p) ? 'PULAR = TIROLESA' : !p.bot && horseNear(p) ? (horseNear(p).kind === 'moto' ? 'SUBIR NA MOTO: V / MONTAR' : 'MONTAR NO CAVALO: V / MONTAR') : (!p.bot && p.ground && !p.crouch && (() => { const D = vaultDir(p, p.yaw, mx, my); return D && planVault(p, D[0], D[1]); })()) ? 'PULAR = PASSAR POR CIMA' : p.droneReady ? '🛸 DRONE PRONTO · aperte o botão DRONE (V no PC)' : '';
+  p.hint = !p.bot && doorNear(p) ? (doorNear(p).open ? 'FECHAR A PORTA: V / MONTAR' : 'ABRIR A PORTA: V / MONTAR (ou atire nela)') : !p.zip && zipNear(p) ? 'PULAR = TIROLESA' : !p.bot && horseNear(p) ? (horseNear(p).kind === 'moto' ? 'SUBIR NA MOTO: V / MONTAR' : 'MONTAR NO CAVALO: V / MONTAR') : (!p.bot && p.ground && !p.crouch && (() => { const D = vaultDir(p, p.yaw, mx, my); return D && planVault(p, D[0], D[1]); })()) ? 'PULAR = PASSAR POR CIMA' : p.droneReady ? '🛸 DRONE PRONTO · aperte o botão DRONE (V no PC)' : '';
   autoFire(p, dt);
   firing(p, W, dt);
   doPickups(p);
@@ -2403,7 +2450,7 @@ function snapFor(p) {
   const z = []; ZOMB.forEach((q, k) => { if (q.alive || q.dying > 0) z.push([k, r2(q.pos.x), r2(q.pos.y), r2(q.pos.z), +q.yaw.toFixed(2), q.type, q.alive ? 1 : 0, r2(q.dying), +q.bob.toFixed(2), q.climb ? 1 : 0, q.atk > .7 ? 1 : 0, q.scale]); });
   let pk = ''; for (let k = 0; k < BASEPICK; k++) pk += PICK[k].active ? '1' : '0';
   const dr = []; for (let k = BASEPICK; k < PICK.length; k++) if (PICK[k].active) dr.push([PICK[k].type, r2(PICK[k].x), r2(PICK[k].y), r2(PICK[k].z)]);
-  const bc = BARRELS.map(b => b.alive ? 1 : 0).join('') + '|' + CRATES.map(c => c.alive ? 1 : 0).join('');
+  const bc = BARRELS.map(b => b.alive ? 1 : 0).join('') + '|' + CRATES.map(c => c.alive ? (c.open ? 2 : 1) : 0).join('');
   const th = THR.filter(g => g.on).map(g => [THK.indexOf(g.kind), r2(g.pos.x), r2(g.pos.y), r2(g.pos.z)]);
   const fi = FIRES.filter(f => f.t > 0).map(f => [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.t)]);
   const sm = SMOKES.filter(s => s.t > 0).map(s => [r2(s.pos.x), r2(s.pos.y), r2(s.pos.z), r2(s.t)]);
@@ -2576,7 +2623,7 @@ function applySnap(S) {
   CLDROPS.forEach(d => { if (!d.used) { d.active = false; d.mesh.visible = d.ring.visible = false; } });
   const [bs, cs] = S.bc.split('|');
   BARRELS.forEach((b, k) => { const on = bs[k] === '1'; if (b.alive !== on) { b.alive = on; b.m.visible = on; b.o.off = !on; } });
-  CRATES.forEach((c, k) => { const on = cs[k] === '1'; if (c.alive !== on) { c.alive = on; c.m.visible = on; c.o.off = !on; } });
+  CRATES.forEach((c, k) => { const on = cs[k] !== '0', op = cs[k] === '2'; if (c.alive !== on || !!c.open !== op) { c.alive = on; c.open = op; if (c.kind) brkShow(c); else { c.m.visible = on; c.o.off = !on; } } });
   // arremessados e efeitos persistentes
   THR.forEach((g, k) => { const r = S.th[k]; if (!r) { g.on = false; g.m.visible = false; return; } thrModel(g, THK[r[0]]); g.on = true; g.m.visible = true; g.pos.set(r[1], r[2], r[3]); });
   FIRES.forEach((f, k) => { const r = S.fi[k]; if (!r) { if (f.t > 0) { f.t = 0; f.g.visible = false; f.light.intensity = 0; } return; } f.pos.set(r[0], r[1], r[2]); f.g.position.copy(f.pos); f.t = r[3]; f.g.visible = true; });
@@ -2968,7 +3015,7 @@ function frame(now) { FRAMES++;
       PICK.forEach(k => { if (!k.active && !k.dead) { k.t -= dt; if (k.t <= 0) { k.active = true; k.mesh.visible = k.ring.visible = true; } } if (k.drop !== undefined && k.active) { k.drop -= dt; if (k.drop <= 0) { k.active = false; k.dead = true; k.mesh.visible = k.ring.visible = false; } } });
       const far = (x, z) => AG.every(p => !p.active || Math.hypot(p.pos.x - x, p.pos.z - z) > 1.6);
       BARRELS.forEach(b => { if (!b.alive) { b.t -= dt; if (b.t <= 0 && far(b.x, b.z)) { b.alive = true; b.m.visible = true; b.o.off = false; b.hp = 30; } } });
-      CRATES.forEach(c => { if (!c.alive) { c.t -= dt; if (c.t <= 0 && far(c.x, c.z)) { c.alive = true; c.m.visible = true; c.o.off = false; c.hp = 55; } } });
+      CRATES.forEach(c => { if (!c.alive) { c.t -= dt; if (c.t <= 0 && far(c.x, c.z)) crateReset(c); } });
     }
     updFires(dt, t); updSmokes(dt, t);
     flareT -= dt; if (flareT <= 0) { flareB.visible = false; flareL.intensity = 0; } else { flareL.intensity = 2 + Math.sin(t * 17) * .6; flareB.position.y -= dt * .3; }
@@ -4745,6 +4792,10 @@ function dogClient(dt) { const k = Math.min(1, dt * 12); DOGS.forEach(d => { if 
 const NAV = { C: 2, N: 0, cells: null, nodes: [] };
 const NV_A = new THREE.Vector3(), NV_B = new THREE.Vector3();
 function navBuild() {
+  const soft = OBS.filter(o => o.soft && !o.off); soft.forEach(o => o.off = true);
+  try { navBuild0(); } finally { soft.forEach(o => o.off = false); }
+}
+function navBuild0() {
   const C = NAV.C, H = CFG.half - .8, N = Math.ceil(H * 2 / C), cells = new Array(N * N), nodes = [];
   NAV.N = N; NAV.H = H; NAV.cells = cells; NAV.nodes = nodes; NAV.map = MAPID;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
@@ -5063,7 +5114,7 @@ function loadMap(id) {
   // luz estilizada: céu frio, chão quente refletido, sol dourado (dia); a noite fica como está
   if ((E.sun[1] || 0) > .4) { hemi.color.lerp(new THREE.Color(0xd4ecff), .4); hemi.groundColor.lerp(new THREE.Color(0x9a7458), .35); sun.color.lerp(new THREE.Color(0xffd9a0), .45); }
   scene.background.set(vivid(scene.background.getHex(), 1.3)); scene.fog.color.copy(scene.background);
-  buildGround(D); D.build(); mergeStatic();
+  buildGround(D); D.build(); mergeStatic(); brkFinish();
   D.spawns.forEach(s => SPAWNS.push(s));
   D.coop.forEach(s => COOP_SPAWN.push(s));
   for (const [cx, cz] of D.coop.slice()) for (const [dx, dz] of [[-2, 0], [2, 0], [0, 2], [0, -2], [-2, 2], [2, -2], [2, 2], [-2, -2]]) if (COOP_SPAWN.length < 12 && freeSpot(cx + dx, cz + dz, .5)) COOP_SPAWN.push([cx + dx, cz + dz]);
@@ -5200,7 +5251,7 @@ const OPFX = {
     }, 1300 + k * 420);
   }
 };
-Object.assign(window.__AS, { WALLS, ZONES, opsUse, setChar, OPFX, resetLoadout });
+Object.assign(window.__AS, { WALLS, ZONES, opsUse, setChar, OPFX, resetLoadout, CRATES, breakCrate, renderer });
 function opsUse(p, slot) {
   if (state !== 'play' || !p.alive || p.drone || p.zip) return;
   const A = AS.opOf(p.charId)[slot]; if (!A || !OPFX[A.id]) return;
