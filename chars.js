@@ -63,10 +63,19 @@ AS.makeChar = (gltf, opts = {}) => {
     if (!LOOP[cl.name]) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
     acts[cl.name] = a;
   });
+  // contorno colorido (leitura de inimigo): casca invertida que acompanha o esqueleto; criada só quando pedir
+  let outl = null, outlOn = false;
+  const outlineMat = () => { const m = new THREE.MeshBasicMaterial({ color: 0xff3b4e, side: THREE.BackSide });
+    m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(objectNormal) * 0.028;'); }; return m; };
   const C = {
     g, root, mixer, acts, sockets, lods, cur: null, curName: '', lod: 0,
+    setOutline(hex) {
+      const on = hex !== null && hex !== undefined; if (!on && !outl) return;
+      if (on && !outl) { outl = { mat: outlineMat(), list: [] }; lods.forEach((a, k) => a.forEach(m => { if (!m.isSkinnedMesh) return; const o2 = new THREE.SkinnedMesh(m.geometry, outl.mat); o2.bind(m.skeleton, m.bindMatrix); o2.frustumCulled = m.frustumCulled; o2.castShadow = false; o2.userData.lod = k; m.parent.add(o2); outl.list.push(o2); })); }
+      if (on) outl.mat.color.set(hex); outlOn = on; outl.list.forEach(o => { o.visible = on && o.userData.lod === C.lod; });
+    },
     setColor(hex) { teamMats.forEach(m => m.color.set(hex)); },
-    setLod(i) { i = Math.min(i, lods.length - 1); if (i === C.lod) return; lods.forEach((a, k) => a.forEach(m => m.visible = k === i)); C.lod = i; },
+    setLod(i) { i = Math.min(i, lods.length - 1); if (i === C.lod) return; lods.forEach((a, k) => a.forEach(m => m.visible = k === i)); C.lod = i; if (outl) outl.list.forEach(o => { o.visible = outlOn && o.userData.lod === i; }); },
     play(name, fade = .18, speed = 1) {
       const a = acts[name]; if (!a) return;
       a.timeScale = speed;

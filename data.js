@@ -46,6 +46,8 @@ AS.OPS = {
     x: { id: 'morteiro', nome: 'FOGO DE MORTEIRO', ic: '🎯', desc: 'Cinco granadas de morteiro caem no ponto em que você mira.' } }
 };
 AS.opOf = id => AS.OPS[id] || AS.OPS.rainha;
+// ordem das armas na Corrida Armada (a última é o facão)
+AS.GG = ['vetor', 'smg', 'ak', 'rifle', 'burst', 'fal', 'auto12', 'shotgun', 'lmg', 'dmr', 'sniper', 'besta', 'deagle', 'revolver', 'facao'];
 // cartão com as habilidades de um personagem (hub, menu do jogo e controle)
 AS.opCard = id => { const O = AS.opOf(id); return `<div class="opCard" style="--opc:${O.cor}"><b class="opRole">${O.papel}</b>` + ['q', 'e', 'x'].map(k => `<div class="opRow"><span class="opIc">${O[k].ic}</span><div><b>${O[k].nome}${k === 'x' ? ' <em>SUPREMA</em>' : ` <em>${O[k].cd}s</em>`}</b><small>${O[k].desc}</small></div></div>`).join('') + '</div>'; };
 AS.opCSS = () => { if (document.getElementById('opCss')) return; const st = document.createElement('style'); st.id = 'opCss';
@@ -490,6 +492,7 @@ AS.MODES = {
   ref:   { nome: 'RESGATE DE REFÉM',    desc: 'Azul tira o refém do cativeiro vermelho e leva até o helicóptero. 2 resgates vencem.' },
   cmb:   { nome: 'COMBOIO',             desc: 'Azul escolta o caminhão até a base vermelha; ele só anda com azul perto e sem vermelho.' },
   inf:   { nome: 'INFECÇÃO',            desc: 'Começa com 1 infectado de faca. Quem ele mata vira infectado. Sobreviva até o fim.' },
+  gg:    { nome: 'CORRIDA ARMADA',      desc: 'Cada abate troca a sua arma pela próxima da lista. Abate de faca rouba um nível do inimigo. Quem matar com a última arma vence.' },
   br:    { nome: 'BATTLE ROYALE',       desc: 'Todos saltam de paraquedas só com faca. Armas no chão, gás fechando, sem renascer. Último de pé vence.' },
   coop:  { nome: 'NÓS × ZUMBIS',        desc: 'Cooperativo em ondas, até 6 jogadores.' }
 };

@@ -1002,7 +1002,7 @@ function breakCrate(c, by) {
 /* ================= agentes: jogadores humanos (0..5) e bots (6..) ================= */
 const AG = [];                                    // todos os agentes
 const H = [];                                     // humanos por vaga (0..5)
-let mode = ['solo', 'ffa', 'teams', 'ctf', 'dom', 'rei', 'inf', 'br', 'sd', 'ref', 'cmb', 'coop'].includes(store('as-mode')) ? store('as-mode') : 'ffa';
+let mode = ['solo', 'ffa', 'teams', 'gg', 'ctf', 'dom', 'rei', 'inf', 'br', 'sd', 'ref', 'cmb', 'coop'].includes(store('as-mode')) ? store('as-mode') : 'ffa';
 const SET = Object.assign({ map: 'campo', time: 360, kills: 20, bots: 3, diff: 'medio', split: 'auto' }, (() => { try { return JSON.parse(store('as-set')) || {}; } catch (e) { return {}; } })());
 const DIFF = {
   facil:   { nome: 'FÁCIL',   react: .8,  err: .11,  turn: 2.6, aggr: .35, cover: .2, exp: .15, burst: .35 },
@@ -1046,7 +1046,7 @@ for (let i = 0; i < MAXH; i++) H.push(newAgent(i, false));
 const BOTS = [];
 function ensureBots(n) { while (BOTS.length < n) BOTS.push(newAgent(MAXH + BOTS.length, true)); }
 const living = () => AG.filter(a => a.active);
-const TM = () => ['teams', 'ctf', 'dom', 'rei', 'inf', 'sd', 'ref', 'cmb'].includes(mode), OBJM = () => ['ctf', 'dom', 'rei', 'sd', 'ref', 'cmb'].includes(mode), NOKL = () => OBJM() || mode === 'inf' || mode === 'br';
+const TM = () => ['teams', 'ctf', 'dom', 'rei', 'inf', 'sd', 'ref', 'cmb'].includes(mode), OBJM = () => ['ctf', 'dom', 'rei', 'sd', 'ref', 'cmb'].includes(mode), NOKL = () => OBJM() || mode === 'inf' || mode === 'br' || mode === 'gg';
 const enemies = (a, b) => a !== b && !(mode === 'coop') && !(TM() && a.team === b.team);
 const sameSide = (a, b) => a === b || mode === 'coop' || (TM() && a.team === b.team);
 const agColor = a => TM() ? AS.TEAMCOL[a.team] : a.color;
@@ -1064,7 +1064,7 @@ function setChar(a, id) {
     C.setLayer(0); C._l = 0;
     const k = AS.charById(id).h / 1.8;
     a.hb.scale.set(1, k, 1); a.hb.position.y = .74 * k; a.hh.position.y = 1.72 * k * (id === 'vareta' ? .98 : 1); a.mk.position.y = 2.35 * k;
-    a.char = C; a.body.add(C.g); a.gun3k = ''; syncGun3(a); if (SHADOWS) C.g.traverse(o => { if (o.isMesh || o.isSkinnedMesh) o.castShadow = true; });
+    a.char = C; a.olC = undefined; a.cl = false; a.body.add(C.g); a.gun3k = ''; syncGun3(a); if (SHADOWS) C.g.traverse(o => { if (o.isMesh || o.isSkinnedMesh) o.castShadow = true; });
   }).catch(() => { });
 }
 function syncGun3(a) {
@@ -1113,6 +1113,23 @@ function resetLoadout(a) {
   if (fx.ammo !== 1) a.slots.forEach(n => { if (n && a.w[n]) a.w[n].res = Math.round(a.w[n].res * fx.ammo); });
   setWeapon(a, a.slots[0]);
   if (mode === 'inf' && a.inf) { a.w = {}; a.st = {}; a.slots = [null, null]; giveWeapon(a, 'sec', 'knife', {}); setWeapon(a, 'knife'); a.expN = 0; a.tacN = 1; }
+  if (mode === 'gg') ggLoadout(a);
+}
+// Corrida Armada: só a arma do nível + faca
+function ggLoadout(a) {
+  const wid = AS.GG[Math.min(AS.GG.length - 1, a.gg | 0)], W = WEAP[wid];
+  a.w = {}; a.st = {}; a.slots = [null, null]; Object.values(a.vm).forEach(v => v.visible = false);
+  if (W.slot === 'pri') { giveWeapon(a, 'pri', wid, { sight: W.scope ? undefined : 'reddot' }); giveWeapon(a, 'sec', 'knife', {}); } else giveWeapon(a, 'sec', wid, {});
+  a.w[wid].res = Math.max(a.w[wid].res, a.st[wid].mag * 6); a.expN = 0; a.tacN = 1; setWeapon(a, wid);
+}
+function ggKill(a, v, what) {
+  const melee = what === WEAP.knife.name || what === WEAP.facao.name, last = AS.GG.length - 1;
+  if (melee && (a.gg | 0) < last && (v.gg | 0) > 0) { v.gg--; note(v, '🔪 VOCÊ PERDEU UM NÍVEL', true); }
+  if ((a.gg | 0) >= last) { if (melee) { modeWin = { ag: a }; setTimeout(() => { if (state === 'play') endMatch(); }, 700); } return; }
+  if (what !== WEAP[AS.GG[a.gg | 0]].name && !melee) return;          // abate com explosão/outra coisa não conta
+  a.gg = (a.gg | 0) + 1; ggLoadout(a); sfxAt('pick', a.pos, 1, a);
+  note(a, a.gg >= last ? '🏁 ÚLTIMA ARMA: FACÃO!' : `⬆ ARMA ${a.gg + 1}/${AS.GG.length}: ${WEAP[AS.GG[a.gg]].name}`, true);
+  if (a.gg === last) feed(`${agLabel(a)} chegou ao <b>FACÃO</b>! Falta um abate.`);
 }
 function setWeapon(a, k) {
   a.cur = k; a.rl = 0; a.swapT = .35; a.healT = 0;
@@ -1587,7 +1604,7 @@ function drawHUD(p, dt) {
 let state = 'menu', countT = 0, matchT = CFG.time, pausedFrom = false, teamK = [0, 0];
 function saveSet() { store('as-set', JSON.stringify(SET)); }
 const SETROWS = [
-  { k: 'mode', nome: 'Modo', ops: () => ['ffa', 'teams', 'ctf', 'dom', 'rei', 'sd', 'ref', 'cmb', 'inf', 'br', 'coop', 'solo'], lab: v => AS.MODES[v].nome },
+  { k: 'mode', nome: 'Modo', ops: () => ['ffa', 'teams', 'gg', 'ctf', 'dom', 'rei', 'sd', 'ref', 'cmb', 'inf', 'br', 'coop', 'solo'], lab: v => AS.MODES[v].nome },
   { k: 'map', nome: 'Mapa', ops: () => MAPORDER, lab: v => (MAPS[v] || MAPS.campo).name },
   { k: 'time', nome: 'Tempo', ops: () => [180, 300, 360, 480, 600, 900], lab: v => (v / 60) + ' min', hide: () => mode === 'coop' || NOKL() },
   { k: 'kills', nome: 'Limite de abates', ops: () => [10, 20, 30, 50], lab: v => v + (TM() ? ' por equipe' : ''), hide: () => mode === 'coop' },
@@ -1648,7 +1665,7 @@ function resetMatch() {
   if (TM() && SET.split === 'manual') BOTS.forEach(b => { if (!b.active) return; const n0 = AG.filter(a => a.active && a.team === 0).length, n1 = AG.filter(a => a.active && a.team === 1).length; b.team = n0 <= n1 ? 0 : 1; });
   if (mode === 'coop') AG.forEach(a => a.team = 0);
   if (NAV.map !== MAPID) { try { navBuild(); } catch (e) { NAV.cells = null; } }
-  matchId++; supplyT = 75; DOGS.forEach(d => { d.on = false; d.g.visible = false; }); npcReset(); objReset(); mxReset(); AG.forEach(a => { if (a.drone) endDrone(a, ''); a.droneReady = false; a.droneC = null; a.civK = a.facK = 0; a.kills = a.deaths = a.shots = a.hits = a.heads = a.zk = 0; a.wkills = {}; a.abN = a.ultN = 0; a.streak = a.bestStreak = a.zs = 0; a.med = 1; a.markT = 0; a.won = false; if (a.char) a.char.setColor(agColor(a)); a.mk.material.color.set(agColor(a)); if (a.active) spawn(a, true); else { a.alive = false; a.body.visible = false; } });
+  matchId++; supplyT = 75; DOGS.forEach(d => { d.on = false; d.g.visible = false; }); npcReset(); objReset(); mxReset(); AG.forEach(a => { if (a.drone) endDrone(a, ''); a.droneReady = false; a.droneC = null; a.civK = a.facK = 0; a.kills = a.deaths = a.shots = a.hits = a.heads = a.zk = 0; a.wkills = {}; a.abN = a.ultN = 0; a.gg = 0; a.streak = a.bestStreak = a.zs = 0; a.med = 1; a.markT = 0; a.won = false; if (a.char) a.char.setColor(agColor(a)); a.mk.material.color.set(agColor(a)); if (a.active) spawn(a, true); else { a.alive = false; a.body.visible = false; } });
   PICK.forEach(k => { if (k.drop !== undefined) { k.active = false; k.mesh.visible = k.ring.visible = false; k.dead = true; } else { k.active = true; k.mesh.visible = k.ring.visible = true; } });
   BARRELS.forEach(b => { b.alive = true; b.m.visible = true; b.o.off = false; b.hp = 30; });
   CRATES.forEach(crateReset);
@@ -1889,7 +1906,7 @@ function damage(v, d, a, what, from, quiet) {
   if (mode === 'inf') { v.rt = 2.5; if (!v.inf) infect(v); }
   if (v.bomb && MX.sd) { MX.sd.bombDrop = v.pos.clone(); v.bomb = false; }
   if (a && a !== v) {
-    a.kills++; opsOnKill(a, v); { const wid = WBYNAME[what]; if (wid) (a.wkills || (a.wkills = {}))[wid] = (a.wkills[wid] | 0) + 1; } if (a.drone && !a.drone.end) { a.drone.kills++; a.drone.end = .8; } if (TM()) teamK[a.team]++; KST[what] = (KST[what] || 0) + 1;
+    a.kills++; opsOnKill(a, v); { const tNow = performance.now(); a.mkN = tNow - (a.mkT || 0) < 4500 ? (a.mkN | 0) + 1 : 1; a.mkT = tNow; if (a.mkN >= 2) { const nm = ['', '', 'ABATE DUPLO', 'ABATE TRIPLO', 'QUÁDRUPLO!', 'MASSACRE!'][Math.min(5, a.mkN)]; setTimeout(() => note(a, '🔥 ' + nm, true), 60); a.ult = Math.min(100, a.ult + 5 * a.mkN); if (a.mkN >= 3) feed(`${agLabel(a)} · <b>${nm}</b>`); sfxAt('ult', a.pos, .6, a); } } if (mode === 'gg') ggKill(a, v, what); { const wid = WBYNAME[what]; if (wid) (a.wkills || (a.wkills = {}))[wid] = (a.wkills[wid] | 0) + 1; } if (a.drone && !a.drone.end) { a.drone.kills++; a.drone.end = .8; } if (TM()) teamK[a.team]++; KST[what] = (KST[what] || 0) + 1;
     a.streak = (a.streak | 0) + 1; a.bestStreak = Math.max(a.bestStreak | 0, a.streak); streakReward(a, a.streak);
     vib(a, [30, 40, 60]); note(a, 'ABATE  +1');
     feed(`${agLabel(a)} ✕ ${agLabel(v)} · ${what}`);
@@ -2263,6 +2280,7 @@ function updatePlayer(p, dt) {
   p.eyeH += ((p.crouch ? CFG.eyeC : CFG.eye) - p.eyeH) * Math.min(1, dt * 12);
   p.hint = !p.bot && doorNear(p) ? (doorNear(p).open ? 'FECHAR A PORTA: V / MONTAR' : 'ABRIR A PORTA: V / MONTAR (ou atire nela)') : !p.zip && zipNear(p) ? 'PULAR = TIROLESA' : !p.bot && horseNear(p) ? (horseNear(p).kind === 'moto' ? 'SUBIR NA MOTO: V / MONTAR' : 'MONTAR NO CAVALO: V / MONTAR') : (!p.bot && p.ground && !p.crouch && (() => { const D = vaultDir(p, p.yaw, mx, my); return D && planVault(p, D[0], D[1]); })()) ? 'PULAR = PASSAR POR CIMA' : p.droneReady ? '🛸 DRONE PRONTO · aperte o botão DRONE (V no PC)' : '';
   worldUse(p, dt);
+  if (mode === 'gg' && !p.hint) p.hint = `ARMA ${(p.gg | 0) + 1}/${AS.GG.length}` + ((p.gg | 0) < AS.GG.length - 1 ? ` · próxima: ${WEAP[AS.GG[(p.gg | 0) + 1]].name}` : ' · mate com o FACÃO para vencer');
   autoFire(p, dt);
   firing(p, W, dt);
   doPickups(p);
@@ -2275,6 +2293,7 @@ function doPickups(p) { // itens
     else if (k.type === 'ammo') { p.slots.forEach(n => { if (n && p.w[n] && p.st[n]) p.w[n].res = p.st[n].res; }); note(p, 'MUNIÇÃO CHEIA'); }
     else if (k.type === 'gren') { if (p.expN >= 3 && p.tacN >= 3) continue; p.expN = Math.min(3, p.expN + 1); p.tacN = Math.min(3, p.tacN + 1); note(p, '+1 EXPLOSIVO  +1 COMPLEMENTAR'); }
     else if (k.type === 'armor') { if (p.ar >= 100) continue; p.ar = Math.min(100, p.ar + 60); note(p, 'COLETE +60'); sfxAt('armor', p.pos, .8, p); }
+    else if (mode === 'gg') continue;
     else { const had = !!p.w[k.type]; if (had) { p.w[k.type].res = p.st[k.type].res; p.w[k.type].mag = p.st[k.type].mag; } else giveWeapon(p, 'pri', k.type, {}); setWeapon(p, k.type); note(p, (had ? 'MUNIÇÃO · ' : '') + WEAP[k.type].name); }
     k.active = false; k.t = ['hp', 'ammo', 'gren'].includes(k.type) ? 15 : 22; k.mesh.visible = k.ring.visible = false; sfxAt('pick', p.pos, .7, p); vib(p, 25);
     if (k.drop !== undefined) k.dead = true;
@@ -3121,7 +3140,7 @@ function drawScore() {
     if (mh) html = mh;
     else if (OBJM()) html = objHtml(tm);
     else if (TM()) html = `<span class="a" style="background:${AS.TEAMCOL[0]}">${teamK[0]}</span><span class="m">${tm}</span><span class="a" style="background:${AS.TEAMCOL[1]}">${teamK[1]}</span>`;
-    else { const L = standings(), top = L[0]; html = `<span class="m">${tm}</span><span class="a" style="background:${top ? agColor(top) : '#444'}">${top ? esc(top.name) + ' ' + top.kills : ''}</span><span class="m">meta ${SET.kills}</span>`; }
+    else { const L = standings(), top = L[0]; html = `<span class="m">${tm}</span><span class="a" style="background:${top ? agColor(top) : '#444'}">${top ? esc(top.name) + ' ' + top.kills : ''}</span><span class="m">${mode === 'gg' ? 'corrida armada · ' + AS.GG.length + ' armas' : 'meta ' + SET.kills}</span>`; }
   }
   if ($('score').dataset.h !== html) { $('score').dataset.h = html; $('score').innerHTML = html; }
 }
@@ -5446,6 +5465,7 @@ function opsVis(dt, t) {
       a.fx.visible = !!st && a.alive && !(a.i === ME && ROLE !== 'tv');
       if (st && a.fxS !== st) { a.fxS = st; a.fx.material.color.set(st === 1 ? 0x5ec8ff : st === 2 ? 0xff4d4d : 0x4fd17a); a.fx.material.opacity = st === 1 ? .28 : .16; }
     }
+    if (a.char && ROLE !== 'tv') { const q = gfxLevel(), want = me && a !== me && a.alive && !(a.cloakT > 0) && (q === 'alto' || q === 'ultra' || q === 'medio') && enemies(me, a) ? 0xff3b4e : null; if (a.olC !== want) { a.olC = want; a.char.setOutline(want); } }
     const cl = a.cloakT > 0 && a.alive;
     if (cl !== !!a.cl && a.char) { a.cl = cl; a.char.g.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.transparent = cl; m.opacity = cl ? .1 : 1; m.depthWrite = !cl; m.needsUpdate = true; }); }); }
     if (cl) { if (a.gun3) a.gun3.visible = false; a.mk.visible = false; if (a.blob) a.blob.visible = false; }
