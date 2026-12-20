@@ -75,6 +75,8 @@ AS.makeChar = (gltf, opts = {}) => {
       if (on) outl.mat.color.set(hex); outlOn = on; outl.list.forEach(o => { o.visible = on && o.userData.lod === C.lod; });
     },
     setColor(hex) { teamMats.forEach(m => m.color.set(hex)); },
+    // brilho de cor (sem custo): usado para destacar inimigo nos níveis leves
+    setTint(hex) { root.traverse(o => { if (!o.isMesh || (outl && outl.list.includes(o))) return; (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { if (!m.emissive) return; if (m.userData.em0 === undefined) m.userData.em0 = m.emissive.getHex(); m.emissive.setHex(hex === null || hex === undefined ? m.userData.em0 : hex); }); }); },
     setLod(i) { i = Math.min(i, lods.length - 1); if (i === C.lod) return; lods.forEach((a, k) => a.forEach(m => m.visible = k === i)); C.lod = i; if (outl) outl.list.forEach(o => { o.visible = outlOn && o.userData.lod === i; }); },
     play(name, fade = .18, speed = 1) {
       const a = acts[name]; if (!a) return;

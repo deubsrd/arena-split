@@ -534,7 +534,7 @@ $('go').onclick = async () => {
 let lastSend = 0, prevKey = '', seq = 0;
 function loop(now) {
   requestAnimationFrame(loop);
-  if (!connected || !conn || !conn.open) return;
+  if (!connected || !conn || !conn.open) { inp.dx = inp.dy = 0; return; }   // sem ligação: não acumula giro para soltar de uma vez
   const quiet = now - lastHost;
   $('weak').classList.toggle('on', quiet > 2500);
   if (quiet > 5500) { lost('Sem resposta da TV. Reconectando…'); return; }

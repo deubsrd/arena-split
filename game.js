@@ -241,7 +241,9 @@ function botBreak(p, dt) {
   p.bbT = (p.bbT || 0) - dt; if (p.bbT > 0) return; p.bbT = .25;
   for (const c of CRATES) { if (!c.kind || !c.alive || c.open) continue; if (Math.abs(c.x - p.pos.x) > 1.6 + c.w / 2 || Math.abs(c.z - p.pos.z) > 1.6 + c.d / 2 || Math.abs(c.y0 - p.pos.y) > 1.6) continue;
     if (c.kind === 'door') doorToggle(c, p); else { c.hp -= 30; if (c.hp <= 0) breakCrate(c, p); } }
+  for (const W of WALLS) if (W.on && Math.abs(W.x - p.pos.x) < 4.2 && Math.abs(W.z - p.pos.z) < 4.2 && enemiesOrAny(p)) wallHurt(W, 45, null);
 }
+const enemiesOrAny = () => true;
 function ramp(x0, x1, z0, z1, axis, h0, h1, mat) {
   const g = new THREE.BoxGeometry(1, 1, 1), P = g.attributes.position;
   for (let i = 0; i < P.count; i++) {
@@ -1064,7 +1066,7 @@ function setChar(a, id) {
     C.setLayer(0); C._l = 0;
     const k = AS.charById(id).h / 1.8;
     a.hb.scale.set(1, k, 1); a.hb.position.y = .74 * k; a.hh.position.y = 1.72 * k * (id === 'vareta' ? .98 : 1); a.mk.position.y = 2.35 * k;
-    a.char = C; a.olC = undefined; a.cl = false; a.body.add(C.g); a.gun3k = ''; syncGun3(a); if (SHADOWS) C.g.traverse(o => { if (o.isMesh || o.isSkinnedMesh) o.castShadow = true; });
+    a.char = C; a.olC = undefined; a.tnC = undefined; a.cl = false; a.body.add(C.g); a.gun3k = ''; syncGun3(a); if (SHADOWS) C.g.traverse(o => { if (o.isMesh || o.isSkinnedMesh) o.castShadow = true; });
   }).catch(() => { });
 }
 function syncGun3(a) {
@@ -1304,7 +1306,7 @@ function smokeBlocks(a, b) {
 }
 /* --- granada de luz --- */
 const flashLight = new THREE.PointLight(0xffffff, 0, 30); scene.add(flashLight); flashLight.visible = !LOWGFX;
-function flashBang(pos, owner) {
+function flashBang(pos, owner, noSelf) {
   flashLight.position.copy(pos).y += .5; flashLight.intensity = 6; EV(['fb', r2(pos.x), r2(pos.y + .5), r2(pos.z)]); sfxAt('boom', pos, .6); sfxAt('flash', pos, 1);
   for (const a of AG) {
     if (!a.active || !a.alive) continue;
@@ -1313,6 +1315,7 @@ function flashBang(pos, owner) {
     tmpV.subVectors(pos, eyeV).normalize(); tmpD.set(0, 0, -1).applyEuler(new THREE.Euler(a.pitch, a.yaw, 0, 'YXZ'));
     const look = clamp((tmpV.dot(tmpD) + .3) / 1.3, 0, 1), k = look * (1 - d / 17);
     if (owner && a !== owner && sameSide(owner, a)) continue;
+    if (noSelf && a === owner) continue;
     a.blind = Math.max(a.blind, 3.2 * k + .4 * (1 - d / 17)); vib(a, 200);
   }
   for (const z of ZOMB) if (z.alive && z.pos.distanceTo(pos) < 12) z.stunT = 2.5;
@@ -1353,13 +1356,15 @@ function updMines(dt, t) {
     if (boom) { M.on = false; M.g.visible = false; sfxAt('mine', M.pos); explode(M.pos.clone().setY(M.pos.y + .3), M.owner, 5, 140, 'MINA'); }
   }
 }
+// tremor de câmera: vale só para quem está perto; convidado recebe o valor deste evento (nunca acumulado)
+function shakeAg(p, k) { if (k < .05 || p.bot) return; if (p.remote && p.conn) PEV(p, ['sh', +k.toFixed(2)]); else p.shake = Math.max(p.shake, k); }
 function explode(pos, owner, R, dmg, what) {
   boomFx(pos, R);
   sfxAt('boom', pos); debris(pos, 8, 0x4a3f30, 9, [.18, .18, .18]);
   for (const p of AG) {
     if (!p.active) continue;
     const dx = p.pos.x - pos.x, dy = p.pos.y + 1 - pos.y, dz = p.pos.z - pos.z, d = Math.hypot(dx, dy, dz);
-    p.shake = Math.max(p.shake, Math.max(0, 1 - d / 20) * .6); PEV(p, ['sh', +p.shake.toFixed(2)]);
+    shakeAg(p, Math.max(0, 1 - d / 20) * .5);
     if (d < 18) vib(p, Math.round(220 * (1 - d / 18)) + 40);
     if (!p.alive || d >= R * 1.3) continue;
     if (owner && p !== owner && sameSide(owner, p) && mode !== 'coop') continue;
@@ -1609,7 +1614,7 @@ const SETROWS = [
   { k: 'time', nome: 'Tempo', ops: () => [180, 300, 360, 480, 600, 900], lab: v => (v / 60) + ' min', hide: () => mode === 'coop' || NOKL() },
   { k: 'kills', nome: 'Limite de abates', ops: () => [10, 20, 30, 50], lab: v => v + (TM() ? ' por equipe' : ''), hide: () => mode === 'coop' },
   { k: 'bots', nome: 'Bots', ops: () => [0, 1, 2, 3, 4, 5], lab: v => v ? v + ' bot' + (v > 1 ? 's' : '') : 'nenhum' },
-  { k: 'diff', nome: 'Dificuldade dos bots', ops: () => ['facil', 'medio', 'dificil'], lab: v => DIFF[v].nome, hide: () => !SET.bots },
+  { k: 'diff', nome: 'Dificuldade dos bots', ops: () => ['facil', 'medio', 'dificil'], lab: v => (DIFF[v] || DIFF.medio).nome, hide: () => !SET.bots },
   { k: 'noite', nome: 'Dia e noite', ops: () => ['on', 'off'], lab: v => v === 'off' ? 'sempre dia' : 'noite a cada 5 min' },
   { k: 'split', nome: 'Equipes', ops: () => ['auto', 'manual'], lab: v => v === 'auto' ? 'divisão automática' : 'cada um escolhe', hide: () => !TM() }
 ];
@@ -2263,7 +2268,9 @@ function updatePlayer(p, dt) {
   if (p.dashT > 0) { p.dashT -= dt; acc = 0; if (p.dashT <= 0) p.vel.multiplyScalar(.35); }
   const ddx = wx - p.vel.x, ddz = wz - p.vel.y, dl = Math.hypot(ddx, ddz), stp = acc * dt;
   if (dl <= stp) p.vel.set(wx, wz); else { p.vel.x += ddx / dl * stp; p.vel.y += ddz / dl * stp; }
-  p.pos.x += p.vel.x * dt; p.pos.z += p.vel.y * dt;
+  { const stepL = Math.hypot(p.vel.x, p.vel.y) * dt, nS = stepL > .28 ? Math.min(8, Math.ceil(stepL / .28)) : 1;
+    for (let k = 1; k < nS; k++) { p.pos.x += p.vel.x * dt / nS; p.pos.z += p.vel.y * dt / nS; collide(p, CFG.r, p.crouch ? 1.2 : 1.8); }
+    p.pos.x += p.vel.x * dt / nS; p.pos.z += p.vel.y * dt / nS; }
   if (p.onLadder && p.pos.y < lad.top - .05) { p.pos.x = clamp(p.pos.x, lad.x0 - .1, lad.x1 + .1); p.pos.z = clamp(p.pos.z, lad.z0 - .1, lad.z1 + .1); }
   if (!p.onLadder) {
     p.coy = p.ground ? .12 : (p.coy || 0) - dt; p.jbuf = jumpPressed ? .14 : (p.jbuf || 0) - dt; // pulo perdoa um instante depois da beirada e antes de tocar o chão
@@ -2681,7 +2688,7 @@ function runEvent(e, mine) {
     case 'vb': vib(me, e[1]); break;
     case 'kk': LOCAL.rec = Math.min(.2, LOCAL.rec + e[1]); break;
     case 'fim': addStats(e[1]); break;
-    case 'sh': me.shake = Math.max(me.shake, e[1]); break;
+    case 'sh': me.shake = Math.min(.6, Math.max(me.shake, e[1])); break;
   }
 }
 
@@ -2735,9 +2742,17 @@ cv.addEventListener('mousedown', e => {
 });
 addEventListener('mouseup', e => { if (e.button === 0) LOCAL.f = false; if (e.button === 2) LOCAL.ah = false; });
 addEventListener('contextmenu', e => { if (inGame()) e.preventDefault(); });
-addEventListener('mousemove', e => { if (document.pointerLockElement === cv && inGame()) look(e.movementX * .0022 * LOCAL.msens, e.movementY * .0022 * LOCAL.msens); });
+let mAvg = 8;
+addEventListener('mousemove', e => {
+  if (document.pointerLockElement !== cv || !inGame()) return;
+  const mx = e.movementX || 0, my = e.movementY || 0, mg = Math.hypot(mx, my);
+  if (mg > 160 && mg > mAvg * 12) return;                    // salto falso: ignora
+  mAvg += (Math.min(mg, 200) - mAvg) * .2;
+  look(mx * .0022 * LOCAL.msens, my * .0022 * LOCAL.msens);
+});
+document.addEventListener('visibilitychange', () => { for (const k in KEYS) KEYS[k] = false; LOCAL.f = false; LOCAL.ah = false; });
 addEventListener('wheel', e => { if (inGame() && document.pointerLockElement === cv) LOCAL.ctr.s++; }, { passive: true });
-document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== cv) { LOCAL.f = false; if (inGame() && !TOUCH) openPause(); } });
+document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== cv) { LOCAL.f = false; for (const k in KEYS) if (/^Arrow/.test(k)) KEYS[k] = false; if (inGame() && !TOUCH) openPause(); } });
 
 /* --- toque (celular) --- */
 const TBTN = [ // id, rótulo, x, y (fração), tamanho px, papel
@@ -2842,8 +2857,8 @@ function syncLocalCam(p, t, dt) {
   if (ROLE === 'client') { p.ads += ((p.adsServer || 0) - p.ads) * Math.min(1, dt * 14); }
   const rec = ROLE === 'client' ? LOCAL.rec : p.rec;
   const bob = p.alive && p.ground ? Math.sin(p.bob) * (p.sprint ? .06 : .035) : 0;
-  p.shake = Math.max(0, p.shake - dt * 1.2);
-  const sh = p.shake * p.shake;
+  p.shake = Math.max(0, Math.min(.6, p.shake) - dt * 1.6);
+  const sh = p.shake * p.shake * .6;
   const roll = p.slideT > 0 ? .06 : p.zip ? Math.sin(t * 9) * .03 : 0;
   const DR = p.drone || (ROLE === 'client' && p.droneC);
   if (p.alive && DR) {
@@ -3426,7 +3441,7 @@ function tvData(p, c, d) {
   if (p.conn !== c || !d) return;
   p.last = performance.now();
   if (Array.isArray(d)) {
-    p.pdx += +d[4] || 0; p.pdy += +d[5] || 0;
+    p.pdx += clamp(+d[4] || 0, -1.5, 1.5); p.pdy += clamp(+d[5] || 0, -1.5, 1.5);
     const q = d[0] | 0; if (q && q <= p.lastQ) return; p.lastQ = q;
     const fl = d[3] | 0;
     p.inp.mx = clamp(+d[1] || 0, -1, 1); p.inp.my = clamp(+d[2] || 0, -1, 1); p.inp.f = !!(fl & 1); p.inp.sp = !!(fl & 2); p.inp.ah = !!(fl & 4);
@@ -5166,8 +5181,8 @@ function buildCidadela() {
     const col1 = sx * sz > 0 ? C.teal : C.coral, col2 = sx < 0 ? C.sand : C.cream, col3 = sz < 0 ? C.blue : C.plum;
     // quadra de fora (entre o beco lateral e o corredor do ponto): prédio alto + casa com porta e janelas
     B(35, 49, 28, 40, 8, col1);
-    house(sx * 42, sz * 19, 13, 13, 3.4, sx < 0 ? 'x+' : 'x-', { parapet: true });
-    ladder(sx * 42, sz * (19 + 6.5 + .22) , sz > 0 ? 'z+' : 'z-', 3.7);
+    house(sx * 42, sz * 19, 13, 13, 3.4, sx < 0 ? 'x+' : 'x-', { parapet: true, parapetGap: sx < 0 ? 'x-' : 'x+' });
+    ladder(sx * (48.5 + .15), sz * 19, sx < 0 ? 'x-' : 'x+', 3.7);
     // quadra de dentro (entre o corredor do ponto e o meio): prédio grande, passagem, bloco baixo com terraço
     B(7, 25, 23, 40, 9, col3);
     B(7, 25, 12, 18, 4.5, col2);
@@ -5194,7 +5209,7 @@ function buildCidadela() {
   // PRAÇA DO MEIO: chafariz com pilar
   box(0, 0, 5, 5, .8, paintM(C.cream)); box(0, 0, 3.4, 3.4, .5, MM('water'), .8, false); box(0, 0, 1.2, 1.2, 4.6, paintM(C.gold)); box(0, 0, 2, 2, .4, paintM(C.gold), 4.6, false);
   [[-4.6, 3], [4.6, -3]].forEach(([x, z]) => box(x, z, 1.2, 2.6, 1.2, M.sand)); crate(4.2, 4.2); crate(-4.2, -4.2);
-  station(0, 8.6);
+  station(-7.5, -9);
   // PONTO A (oeste): palco elevado, gerador, sacos de areia
   box(-42, 0, 10, 12, 2.2, paintM(C.mint)); ramp(-37, -33, -2, 2, 'x', 2.2, 0, M.plank); wallLine(-47, -6, -37, -6, 1, paintM(C.mint), [], 2.2, .25); wallLine(-47, 6, -37, 6, 1, paintM(C.mint), [], 2.2, .25);
   box(-28, 3.5, 3, 2, 1.5, MM('yellow')); box(-28, 3.5, 2, 1.2, .6, MM('dark'), 1.5); texBox(-24, -4, .9, 5, 1.2, M.sand, 2.5, 1); crate(-31, -6); crate(-22.5, 6.5); barrel(-26, -7.5); barrel(-44, 3, ); crate(-44, -3, 1.2, 2.2);
@@ -5208,7 +5223,8 @@ function buildCidadela() {
   pad(-55, -6, 15, 0, 0); pad(55, 6, 15, 0, 0); pad(-30, 44.5, 14, 0, 0); pad(30, -44.5, 14, 0, 0);
   truck(-55, -34, false, 2); car(55, 33, false, 0); crate(-56, 18); crate(56, -18); barrel(-53.4, 26); barrel(53.4, -26);
   // tirolesas dos prédios altos para os pontos
-  zipline(-16, 9.2, -24, -30, 2.6, -9); zipline(16, 9.2, 24, 30, 2.6, 9); ladder(-16, -40.22, 'z-', 9.2); ladder(16, 40.22, 'z+', 9.2);
+  zipline(-16, 11.4, -23.6, -30, 2.6, -9); zipline(16, 11.4, 23.6, 30, 2.6, 9); box(-16, -23.6, .25, .25, 2.2, M.metal, 9.35, false); box(16, 23.6, .25, .25, 2.2, M.metal, 9.35, false);
+  ladder(-16, -40.22, 'z-', 9.35); ladder(16, 40.22, 'z+', 9.35);
   // letras dos pontos
   [['A', -30, 0], ['B', 30, 0]].forEach(([t, x, z]) => { const sp = letterSprite(t); sp.scale.set(3, 3, 1); sp.material.depthTest = true; sp.position.set(x, 7.5, z); MAPG.add(sp); });
 }
@@ -5347,10 +5363,10 @@ const OPFX = {
     const s = Math.sin(p.yaw), c = Math.cos(p.yaw);
     p.vel.set((c * mx - s * my) * 25, (-s * mx - c * my) * 25); p.dashT = .2; p.crouch = false; p.slideT = 0; sfxAt('zip', p.pos, .8, p);
   },
-  clarao(p) {
+  clarao(p) { // não cega quem lançou (flashBang recebe noSelf)
     eye(p, eyeV); aimDir(p, tmpD); ray.set(eyeV, tmpD); ray.far = 9; const h = ray.intersectObjects(RAYCHUNK, false)[0];
     const pos = eyeV.clone().addScaledVector(tmpD, h ? Math.max(.5, h.distance - .6) : 9), id = matchId; sfxAt('pin', p.pos, .8, p);
-    setTimeout(() => { if (state === 'play' && id === matchId) flashBang(pos, p); }, 380);
+    setTimeout(() => { if (state === 'play' && id === matchId) flashBang(pos, p, true); }, 380);
   },
   furia(p) { p.furyT = 10; },
   muralha(p) { return wallStart(p); },
@@ -5366,7 +5382,7 @@ const OPFX = {
   investida(p) { const s = Math.sin(p.yaw), c = Math.cos(p.yaw); p.vel.set(-s * 19, -c * 19); p.dashT = .48; p.charge = new Set(); p.crouch = false; p.slideT = 0; sfxAt('zip', p.pos, 1, p); },
   terremoto(p) {
     const pos = p.pos.clone(); boomFx(pos.clone().setY(pos.y + .4), 5); sfxAt('boom', pos, 1); ringFx(pos, 9, 0xff8a2a, .6); debris(pos, 10, 0x6a5a48, 9, [.25, .2, .25]);
-    AG.forEach(o => { if (!o.active) return; const d = o.pos.distanceTo(pos); o.shake = Math.max(o.shake, Math.max(0, 1 - d / 22) * .8); PEV(o, ['sh', +o.shake.toFixed(2)]); });
+    AG.forEach(o => { if (o.active) shakeAg(o, Math.max(0, 1 - o.pos.distanceTo(pos) / 16) * .5); });
     opFoes(p, pos, 9).forEach(o => { const d = Math.hypot(o.pos.x - pos.x, o.pos.z - pos.z), k = 1 - d / 9, hd = d || 1; o.vel.x += (o.pos.x - pos.x) / hd * 9 * k; o.vel.y += (o.pos.z - pos.z) / hd * 9 * k; o.vy = Math.max(o.vy, 6.5 * k + 2); o.ground = false; o.stun = 1.6; damage(o, 20 + 70 * k, p, 'TERREMOTO', pos); });
     ZOMB.forEach(z => { if (z.alive && z.pos.distanceTo(pos) < 9) { z.stunT = 2.5; hurtZombie(z, 120, p, false, pos); } });
   },
@@ -5414,7 +5430,7 @@ function opsBot(p, dt) {
   const want = id => ({ dash: hurt && tg, clarao: tg && d < 16, furia: tg && d < 30, muralha: hurt && tg && d > 6, armadilha: !tg && Math.random() < .25, nevasca: tg && d < 34 && d > 8,
     sonar: !tg && Math.random() < .5, camuflagem: !tg && Math.random() < .35, aguia: Math.random() < .5, escudo: tg && (hurt || d < 14), investida: tg && d < 10 && d > 3, terremoto: tg && d < 7,
     cortina: hurt && tg, interferencia: tg && d < 14, bombardeio: tg && d > 12, cura: p.hp < 65, estimulante: tg && d < 30, ressuprimento: p.hp < 50, sinalizador: !tg && Math.random() < .3, cao: !!tg, morteiro: tg && d > 10 && d < 60 })[id];
-  if (p.ult >= 100 && want(O.x.id)) return opsUse(p, 'x');
+  if (p.ult >= 100 && SET.diff !== 'facil' && want(O.x.id)) return opsUse(p, 'x');
   if (p.ab.q <= 0 && want(O.q.id)) return opsUse(p, 'q');
   if (p.ab.e <= 0 && want(O.e.id)) return opsUse(p, 'e');
 }
@@ -5422,7 +5438,7 @@ function opsBot(p, dt) {
 function opsTick(p, dt) {
   if (!p.ab) { p.ab = { q: 0, e: 0 }; p.ult = 0; opsClear(p); }
   p.ab.q = Math.max(0, p.ab.q - dt); p.ab.e = Math.max(0, p.ab.e - dt);
-  if (state === 'play') p.ult = Math.min(100, p.ult + dt * .8);
+  if (state === 'play') p.ult = Math.min(100, p.ult + dt * (p.bot ? .35 : .8));
   p.shieldT -= dt; p.furyT -= dt; p.buffT -= dt; p.jamT -= dt; p.slowT -= dt; if (p.cloakT > 0) { p.cloakT -= dt; if (p.inp.f) p.cloakT = 0; }
   p.spK = (p.furyT > 0 ? 1.25 : 1) * (p.buffT > 0 ? 1.3 : 1) * (p.slowT > 0 ? .55 : 1);
   if (edge(p, 'q')) opsUse(p, 'q');
@@ -5465,9 +5481,11 @@ function opsVis(dt, t) {
       a.fx.visible = !!st && a.alive && !(a.i === ME && ROLE !== 'tv');
       if (st && a.fxS !== st) { a.fxS = st; a.fx.material.color.set(st === 1 ? 0x5ec8ff : st === 2 ? 0xff4d4d : 0x4fd17a); a.fx.material.opacity = st === 1 ? .28 : .16; }
     }
-    if (a.char && ROLE !== 'tv') { const q = gfxLevel(), want = me && a !== me && a.alive && !(a.cloakT > 0) && (q === 'alto' || q === 'ultra' || q === 'medio') && enemies(me, a) ? 0xff3b4e : null; if (a.olC !== want) { a.olC = want; a.char.setOutline(want); } }
+    if (a.char && ROLE !== 'tv') { const foe = me && a !== me && a.alive && !(a.cloakT > 0) && enemies(me, a), hi = gfxApplied === 'alto' || gfxApplied === 'ultra';
+      const want = foe && hi && a.char.lod < 2 ? 0xff3b4e : null, tint = foe && !(hi && a.char.lod < 2) ? 0x4a0c12 : null;
+      if (a.olC !== want) { a.olC = want; a.char.setOutline(want); } if (a.tnC !== tint) { a.tnC = tint; a.char.setTint(tint); } }
     const cl = a.cloakT > 0 && a.alive;
-    if (cl !== !!a.cl && a.char) { a.cl = cl; a.char.g.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.transparent = cl; m.opacity = cl ? .1 : 1; m.depthWrite = !cl; m.needsUpdate = true; }); }); }
+    if (cl !== !!a.cl && a.char) { a.cl = cl; a.char.g.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.transparent = cl; m.opacity = cl ? .1 : 1; m.depthWrite = !cl; }); }); }
     if (cl) { if (a.gun3) a.gun3.visible = false; a.mk.visible = false; if (a.blob) a.blob.visible = false; }
     // revelado: losango visto através das paredes (só para quem marcou)
     const rv = ROLE !== 'tv' && me && a !== me && a.alive && a.markT > 0 && (ROLE === 'client' || a.markBy === markKey(me)) && enemies(me, a);
@@ -5489,7 +5507,7 @@ function opsVis(dt, t) {
 .abil i.x.rdy{animation:ultp 1s infinite alternate;background:rgba(60,45,0,.7)}
 .abil i.jam{filter:grayscale(1) brightness(.6)}
 @keyframes ultp{to{box-shadow:0 0 18px 2px var(--opc,#ffd24a)}}
-.touchdev .abil{bottom:auto;top:calc(8% + env(safe-area-inset-top))}.touchdev .abil i s{display:none}
+.touchdev .abil i s{display:none}
 .vp.small .abil i{width:34px;height:34px;font-size:16px}.vp.small .abil i.x{width:40px;height:40px}
 .mast{position:relative;display:block;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.07);font-size:13px;overflow:hidden;min-width:260px}.mast b{color:#ffd24a;font-family:Oswald,sans-serif;letter-spacing:1px}.mast i{position:absolute;left:0;bottom:0;height:3px;background:#ffd24a}
 .medals{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:0 0 12px}.medal{background:rgba(255,255,255,.08);border:1px solid rgba(255,210,74,.4);border-radius:12px;padding:8px 14px;font-size:15px}.medal small{display:block;font-size:11px;letter-spacing:1.5px;opacity:.7}
@@ -5508,9 +5526,9 @@ function opsHUD(Hd, p) {
   }
   const u = Math.floor(p.ult || 0), key = u + (jam ? 'j' : '');
   if (Hd.cache.abx !== key) { Hd.cache.abx = key; const el = Hd.ab.x; el.children[2].textContent = u >= 100 ? '' : u + '%'; el.children[1].style.height = (100 - u) + '%'; el.classList.toggle('rdy', u >= 100 && !jam); el.classList.toggle('jam', jam); el.firstChild.style.opacity = u >= 100 ? 1 : .35; }
-  Hd.ab.d.style.display = p.alive ? '' : 'none';
+  Hd.ab.d.style.display = p.alive && !(TOUCH && ROLE !== 'tv') ? '' : 'none';
   if (TOUCH && ROLE !== 'tv' && p.i === ME) for (const [id, k] of [['ab1', 'q'], ['ab2', 'e'], ['ult', 'x']]) {
-    const el = $('touch').querySelector(`[data-id=${id}]`); if (!el) continue;
+    const el = (opsHUD.el || (opsHUD.el = {}))[id] && opsHUD.el[id].isConnected ? opsHUD.el[id] : (opsHUD.el[id] = $('touch').querySelector(`[data-id=${id}]`)); if (!el) continue;
     const rdy = k === 'x' ? u >= 100 : !(ab[k] > 0), lab = O[k].ic + (k === 'x' ? (u >= 100 ? '' : ' ' + u + '%') : ab[k] > 0 ? ' ' + Math.ceil(ab[k]) : '');
     if (el.textContent !== lab) el.textContent = lab; el.classList.toggle('cd', !rdy || jam); el.classList.toggle('rdy', k === 'x' && rdy && !jam);
   }
