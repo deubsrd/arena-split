@@ -104,9 +104,21 @@ function tex(w, h, draw, rx = 1, ry = 1) {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry);
   return t;
 }
+/* visual estilo "tático estilizado": cores chapadas e saturadas, quase sem granulado, luz pintada (topo mais claro,
+   base mais escura) e manchas grandes e suaves, como pintura à mão */
+function vivid(hex, k = 1.22) {
+  const c = new THREE.Color(hex), hsl = {}; c.getHSL(hsl);
+  c.setHSL(hsl.h, Math.min(1, hsl.s * k + .04), Math.min(.92, hsl.l * 1.04 + .02)); return '#' + c.getHexString();
+}
 function noise(g, w, h, base, amt, n = 2500) {
+  base = vivid(base);
   g.fillStyle = base; g.fillRect(0, 0, w, h);
-  for (let i = 0; i < n; i++) { const v = Math.random() * amt | 0; g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${v / 255})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
+  const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(255,255,255,.10)'); gr.addColorStop(.55, 'rgba(255,255,255,0)'); gr.addColorStop(1, 'rgba(0,0,0,.10)');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 5; i++) { const x = Math.random() * w, y = Math.random() * h, r = (w + h) * (.12 + Math.random() * .18), rg = g.createRadialGradient(x, y, 0, x, y, r), a = Math.random() < .5;
+    rg.addColorStop(0, a ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.06)'); rg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = rg; g.fillRect(0, 0, w, h); }
+  const m = Math.round(n * .12);
+  for (let i = 0; i < m; i++) { const v = Math.random() * amt * .35 | 0; g.fillStyle = `rgba(${Math.random() < .5 ? '0,0,0' : '255,255,255'},${v / 255})`; g.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
 }
 const TX = {
   ground: tex(256, 256, (g, w, h) => { noise(g, w, h, '#77746a', 26, 5000); g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 2; g.strokeRect(0, 0, w, h); }, 22, 22),
@@ -672,7 +684,22 @@ function mergeStatic() {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeBoundingSphere(); geo.computeBoundingBox();
-    const mm = new THREE.Mesh(geo, mat); MAPG.add(mm);
+    // "luz assada": base de cada peça mais escura (sombra de contato), topo claro, face de baixo escura
+    const col = new Float32Array(vc * 3); let k0 = 0;
+    list.forEach(m => {
+      const Pp = m.geometry.attributes.position, N = m.geometry.attributes.normal;
+      m.geometry.computeBoundingBox(); const bb = m.geometry.boundingBox, hy = Math.max(1e-3, bb.max.y - bb.min.y), sy = m.scale.y * hy;
+      for (let i = 0; i < Pp.count; i++) {
+        const t = (Pp.getY(i) - bb.min.y) / hy, ny = N.getY(i), wy = pos[(k0 + i) * 3 + 1];
+        let a = ny > .6 ? 1 : ny < -.6 ? .55 : .66 + .34 * Math.min(1, t * Math.max(1, sy) / 1.6);
+        if (wy < .35 && ny < .6) a *= .82;                      // encosta no chão
+        col[(k0 + i) * 3] = col[(k0 + i) * 3 + 1] = col[(k0 + i) * 3 + 2] = a;
+      }
+      k0 += Pp.count;
+    });
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const vm = mat.userData.vcm || (mat.userData.vcm = (() => { const c = mat.clone(); c.vertexColors = true; c.userData = { tile: mat.userData.tile }; return c; })());
+    const mm = new THREE.Mesh(geo, vm); MAPG.add(mm);
     for (let i = 0; i < ic; i += 3) { // triângulos em blocos de 12 m: tiro e visão testam só os blocos no caminho
       const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
       const key = Math.floor((pos[a] + pos[b] + pos[c]) / 36) + ':' + Math.floor((pos[a + 2] + pos[b + 2] + pos[c + 2]) / 36);
@@ -3775,8 +3802,8 @@ const BLOBG = new THREE.CircleGeometry(.5, 16), BLOBM = new THREE.MeshBasicMater
 function gfxEnv() { // chamado ao carregar mapa e ao trocar a qualidade
   const q = gfxLevel(), E = (MAPS[MAPID] || {}).env; if (!E) return;
   const bg = new THREE.Color(E.bg), night = (bg.r + bg.g + bg.b) / 3 < .18;
-  skyMat.uniforms.hor.value.copy(bg); skyMat.uniforms.night.value = night ? 1 : 0;
-  skyMat.uniforms.top.value.copy(night ? new THREE.Color(0x03050b) : E.overcast ? bg.clone().lerp(new THREE.Color(0x6c7480), .55) : bg.clone().lerp(new THREE.Color(0x2f62b4), .62));
+  bg.set(vivid(bg.getHex(), 1.3)); skyMat.uniforms.hor.value.copy(bg); skyMat.uniforms.night.value = night ? 1 : 0;
+  skyMat.uniforms.top.value.copy(night ? new THREE.Color(0x03050b) : E.overcast ? bg.clone().lerp(new THREE.Color(0x6c7480), .55) : bg.clone().lerp(new THREE.Color(0x1f7ae0), .72));
   SUNDIR.set(E.sun[2], E.sun[3], E.sun[4]).normalize(); skyMat.uniforms.sunDir.value.copy(SUNDIR); skyMat.uniforms.sunCol.value.set(E.sun[0]);
   sky.visible = q !== 'baixo';
   const sh = q === 'alto' || q === 'ultra';
@@ -3796,7 +3823,7 @@ function applyGfx(force) {
   AG.forEach(a => { if (a.blob) a.blob.visible = !sh && q !== 'baixo' && a.body.visible; });
   prMax = Math.min(devicePixelRatio || 1, q === 'ultra' ? 2 : q === 'alto' ? 1.5 : q === 'medio' ? (TOUCH ? 1 : 1.25) : .9);
   pixelRatio = Math.min(pixelRatio, prMax); if (q === 'ultra' || q === 'alto') pixelRatio = prMax; resize();
-  renderer.domElement.style.filter = sh ? 'saturate(1.12) contrast(1.05)' : q === 'medio' ? 'saturate(1.06)' : '';
+  renderer.domElement.style.filter = sh ? 'saturate(1.16) contrast(1.07) brightness(1.03)' : '';
   const v = $('vig'); if (v) v.style.display = q === 'baixo' ? 'none' : '';
   gfxEnv();
 }
@@ -4996,6 +5023,9 @@ function loadMap(id) {
   scene.background.set(E.bg); scene.fog.color.set(E.bg); scene.fog.near = E.near; scene.fog.far = ENV.far = E.far;
   hemi.color.set(E.hemi[0]); hemi.groundColor.set(E.hemi[1]); hemi.intensity = E.hemi[2];
   sun.color.set(E.sun[0]); sun.intensity = E.sun[1]; sun.position.set(E.sun[2], E.sun[3], E.sun[4]);
+  // luz estilizada: céu frio, chão quente refletido, sol dourado (dia); a noite fica como está
+  if ((E.sun[1] || 0) > .4) { hemi.color.lerp(new THREE.Color(0xd4ecff), .4); hemi.groundColor.lerp(new THREE.Color(0x9a7458), .35); sun.color.lerp(new THREE.Color(0xffd9a0), .45); }
+  scene.background.set(vivid(scene.background.getHex(), 1.3)); scene.fog.color.copy(scene.background);
   buildGround(D); D.build(); mergeStatic();
   D.spawns.forEach(s => SPAWNS.push(s));
   D.coop.forEach(s => COOP_SPAWN.push(s));
