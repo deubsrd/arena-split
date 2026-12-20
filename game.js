@@ -774,6 +774,8 @@ function drawMiniBase(D) {
   RAMPS.forEach(r => { g.fillStyle = '#6b5a3c'; g.fillRect((r.x0 + o) * k, (r.z0 + o) * k, (r.x1 - r.x0) * k, (r.z1 - r.z0) * k); });
   OBS.slice().sort((a, b) => a.t - b.t).forEach(b => { const hgt = b.t; g.fillStyle = hgt > 4 ? '#c9c2a8' : hgt > 2 ? '#a49d86' : hgt > 1 ? '#7d7868' : '#5f5c50'; g.fillRect((b.x0 + o) * k, (b.z0 + o) * k, Math.max(1, (b.x1 - b.x0) * k), Math.max(1, (b.z1 - b.z0) * k)); });
   PADS.forEach(p => { g.fillStyle = '#9fe04a'; g.beginPath(); g.arc((p.x + o) * k, (p.z + o) * k, 4, 0, 7); g.fill(); });
+  TELE.forEach(p => { g.fillStyle = '#b48aff'; g.beginPath(); g.arc((p.x + o) * k, (p.z + o) * k, 5, 0, 7); g.fill(); });
+  STATIONS.forEach(p => { g.fillStyle = '#ffd24a'; g.fillRect((p.x + o) * k - 3, (p.z + o) * k - 3, 6, 6); });
   ZIPS.forEach(z => { g.strokeStyle = '#ffb347'; g.lineWidth = 2; g.beginPath(); g.moveTo((z.a.x + o) * k, (z.a.z + o) * k); g.lineTo((z.b.x + o) * k, (z.b.z + o) * k); g.stroke(); });
 }
 
@@ -2260,6 +2262,7 @@ function updatePlayer(p, dt) {
   if (p.ground) for (const pd of PADS) if (Math.hypot(p.pos.x - pd.x, p.pos.z - pd.z) < 1.05 && p.pos.y < .3) { p.vy = pd.v; p.ground = false; p.vel.x += pd.dx; p.vel.y += pd.dz; pd.t = .3; sfxAt('boing', p.pos, 1, p); vib(p, 40); p.crouch = false; }
   p.eyeH += ((p.crouch ? CFG.eyeC : CFG.eye) - p.eyeH) * Math.min(1, dt * 12);
   p.hint = !p.bot && doorNear(p) ? (doorNear(p).open ? 'FECHAR A PORTA: V / MONTAR' : 'ABRIR A PORTA: V / MONTAR (ou atire nela)') : !p.zip && zipNear(p) ? 'PULAR = TIROLESA' : !p.bot && horseNear(p) ? (horseNear(p).kind === 'moto' ? 'SUBIR NA MOTO: V / MONTAR' : 'MONTAR NO CAVALO: V / MONTAR') : (!p.bot && p.ground && !p.crouch && (() => { const D = vaultDir(p, p.yaw, mx, my); return D && planVault(p, D[0], D[1]); })()) ? 'PULAR = PASSAR POR CIMA' : p.droneReady ? '🛸 DRONE PRONTO · aperte o botão DRONE (V no PC)' : '';
+  worldUse(p, dt);
   autoFire(p, dt);
   firing(p, W, dt);
   doPickups(p);
@@ -2459,7 +2462,7 @@ function snapFor(p) {
   const me = { hp: Math.max(0, Math.round(p.hp)), ar: Math.round(p.ar), cur: p.cur, mag: w.mag, res: w.res, rl: r2(p.rl), med: p.med, et: p.expT, en: p.expN, tt: p.tacT, tn: p.tacN, he: r2(p.healT),
     al: p.alive ? 1 : 0, rt: r2(p.rt), k: p.kills, d: p.deaths, zk: p.zk, ads: r2(p.ads), sp: p.sprint ? 1 : 0, cr: p.crouch ? 1 : 0, zp: p.zip ? 1 : 0, ld: p.onLadder ? 1 : 0, sl: p.slideT > 0 ? 1 : 0,
     q: p.lastQ, dk: p.droneReady ? 1 : 0, bl: r2(p.blind), tm: p.team, kit: p.nextKit >= 0 ? p.nextKit : p.kitI, hi: p.hint || '', eh: r2(p.eyeH), inv: r2(p.inv),
-    sl2: p.slots.map(s => s ? [s, (p.w[s] && p.w[s].parts) || {}] : null), won: p.won ? 1 : 0, rec: 0, ab: [Math.round((p.ab ? p.ab.q : 0) * 10) / 10, Math.round((p.ab ? p.ab.e : 0) * 10) / 10, Math.floor(p.ult || 0), p.jamT > 0 ? 1 : 0], spk: r2(p.spK || 1), ds: p.dashT > 0 ? 1 : 0 };
+    sl2: p.slots.map(s => s ? [s, (p.w[s] && p.w[s].parts) || {}] : null), won: p.won ? 1 : 0, rec: 0, tp: p.tpN | 0, ab: [Math.round((p.ab ? p.ab.q : 0) * 10) / 10, Math.round((p.ab ? p.ab.e : 0) * 10) / 10, Math.floor(p.ult || 0), p.jamT > 0 ? 1 : 0], spk: r2(p.spK || 1), ds: p.dashT > 0 ? 1 : 0 };
   const ev = EVQ.slice(), pev = p.pev || []; p.pev = [];
   const ho = HORSES.map(h => [r2(h.pos.x), r2(h.pos.y), r2(h.pos.z), +h.yaw.toFixed(2), h.rider ? h.rider.i : -1, +h.sp.toFixed(1)]);
   return { t: 'w', n: ++snapN, hT: Math.round(performance.now()), mp: MAPID, ho, nc: npcOn() ? npcSnap() : 0, st: state, mode, tm: Math.ceil(matchT), cd: r2(countT), wave, zl: toSpawn + zAlive(), it: r2(interT), tk: teamK, ts: teamS, ob: objSnap(), dn: droneSnap(), mx: mxSnap(), dg: DOGS.length ? dogSnap() : 0, op: opsSnap(), me, a, z, pk, dr, bc, th, fi, sm, mi, fl: flareT > 0 ? [r2(flareB.position.x), r2(flareB.position.y), r2(flareB.position.z)] : 0, ev, pev };
@@ -2604,6 +2607,7 @@ function applySnap(S) {
     me.hp = M.hp; me.ar = M.ar; me.med = M.med; me.expT = M.et; me.expN = M.en; me.tacT = M.tt; me.tacN = M.tn; me.healT = M.he; me.rl = M.rl;
     const was = me.alive; me.alive = !!M.al; me.rt = M.rt; me.kills = M.k; me.deaths = M.d; me.zk = M.zk; me.sprint = !!M.sp; me.crouch = !!M.cr; me.zip = M.zp ? {} : null; me.onLadder = !!M.ld; me.slideT = M.sl ? 1 : 0;
     me.blind = Math.max(me.blind, M.bl); me.droneReady = !!M.dk; me.team = M.tm; me.kitI = M.kit; me.hint = M.hi; me.eyeH = M.eh; me.inv = M.inv; me.won = !!M.won; me.adsServer = M.ads;
+    if (M.tp !== undefined && M.tp !== me.tpN) { if (me.tpN !== undefined) me.tpSnap = true; me.tpN = M.tp; }
     if (M.ab) { (me.ab || (me.ab = {})).q = M.ab[0]; me.ab.e = M.ab[1]; me.ult = M.ab[2]; me.jamT = M.ab[3] ? 1 : 0; me.spK = M.spk || 1; me.dashing = !!M.ds; }
     (M.sl2 || []).forEach((s, k) => { if (!s) return; const [wid, parts] = s; const key = wid + JSON.stringify(parts); if (me.slotKey && me.slotKey[k] === key) return; (me.slotKey || (me.slotKey = []))[k] = key; me.st[wid] = AS.stats(wid, parts); me.w[wid] = { mag: 0, res: 0, parts }; me.slots[k] = wid; });
     if (me.cur !== M.cur || !me.vm[M.cur]) { me.cur = M.cur; if (!me.st[me.cur]) me.st[me.cur] = AS.stats(me.cur, {}); setWeapon(me, me.cur); }
@@ -3044,7 +3048,7 @@ function frame(now) { FRAMES++;
   }
   // visual comum
   if (ROLE === 'client') HORSES.forEach(h => { if (h.rider === H[ME] && PRED.on) return; const k = Math.min(1, dt * 12); h.pos.x += (h.tx - h.pos.x) * k; h.pos.y += (h.ty - h.pos.y) * k; h.pos.z += (h.tz - h.pos.z) * k; let d = h.tyaw - h.yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; h.yaw += d * k; });
-  updHorseVis(dt, t); opsVis(dt, t);
+  updHorseVis(dt, t); opsVis(dt, t); worldVis(t);
   updDebris(dt);
   if (ROLE !== 'tv' && me && me.active && me.alive && state === 'play') footsteps(me, dt);
   engineUpd();
@@ -3670,6 +3674,7 @@ const PRED = { vel: new THREE.Vector2(), vy: 0, ground: true, jumpSeen: 0, on: f
 const HIST = [];
 function predictMe(dt) {
   const me = H[ME], T = target.get(me);
+  if (me && T && me.tpSnap) { me.tpSnap = false; me.pos.set(T.x, T.y, T.z); PRED.on = false; HIST.length = 0; }
   if (!me || !T || !me.alive || state !== 'play' || me.zip || me.onLadder || me.droneC || me.dashing) { PRED.on = false; if (T) me.pos.lerp(tmpV.set(T.x, T.y, T.z), Math.min(1, dt * 18)); PRED.jumpSeen = LOCAL.ctr.j; return; }
   if (!PRED.on) { PRED.on = true; HIST.length = 0; PRED.cx = PRED.cz = 0; PRED.vel.copy(me.vel); PRED.vy = 0; PRED.ground = true; PRED.jumpSeen = LOCAL.ctr.j; }
   if (me.mount) { // a cavalo: prevê o cavalo e corrige devagar para o anfitrião
@@ -5090,7 +5095,120 @@ MAPS.trincheira = {
     addPick('armor', -30, 44, 0); addPick('armor', 30, -44, 0); addPick('armor', 8, 0, 3.4);
   }
 };
-const MAPORDER = ['campo', 'porto', 'galpao', 'selva', 'favela', 'trincheira'];
+/* ---------- teleportes e postos de munição (mundo interativo) ---------- */
+const TELE = [], STATIONS = [];
+const TELM = new THREE.MeshBasicMaterial({ color: 0x9d6bff, transparent: true, opacity: .28, side: THREE.DoubleSide, depthWrite: false }), TELR = new THREE.MeshBasicMaterial({ color: 0xc9a8ff });
+function teleport(x0, z0, x1, z1, y0 = 0, y1 = 0) {
+  [[x0, z0, y0, x1, z1, y1], [x1, z1, y1, x0, z0, y0]].forEach(([x, z, y, tx, tz, ty]) => {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.05, .09, 6, 24), TELR); ring.rotation.x = Math.PI / 2; ring.position.set(x, y + .12, z); MAPG.add(ring);
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 3.2, 20, 1, true), TELM); beam.position.set(x, y + 1.6, z); MAPG.add(beam);
+    TELE.push({ x, z, y, tx, tz, ty, ring, beam });
+  });
+}
+function station(x, z, y0 = 0) {
+  box(x, z, 1.3, .8, .9, MM('stationB'), y0); box(x, z, 1.34, .84, .12, MM('stationT'), y0 + .9, false);
+  STATIONS.push({ x, z, y: y0 });
+}
+MMF.stationB = () => lam({ color: 0x2f6b3a }); MMF.stationT = () => lam({ color: 0xffd24a, emissive: 0x4a3a00 });
+function worldUse(p, dt) {            // por jogador vivo (anfitrião)
+  p.tpT = (p.tpT || 0) - dt; p.stT = (p.stT || 0) - dt;
+  if (p.tpT <= 0 && p.ground) for (const T of TELE) {
+    if (Math.abs(p.pos.y - T.y) > 1 || Math.hypot(p.pos.x - T.x, p.pos.z - T.z) > .95) continue;
+    ringFx(new THREE.Vector3(T.x, T.y, T.z), 2.2, 0x9d6bff, .5); p.pos.set(T.tx, T.ty, T.tz); p.vel.set(0, 0); p.vy = 0; p.tpT = 2.5; p.tpN = (p.tpN | 0) + 1; p.inv = Math.max(p.inv, .4);
+    ringFx(p.pos, 2.2, 0x9d6bff, .5); sfxAt('abil', p.pos, .9, p); vib(p, 60); if (p.i === ME && ROLE === 'host') { /* câmera segue sozinha */ }
+    break;
+  }
+  if (p.stT <= 0) for (const S of STATIONS) {
+    if (Math.abs(p.pos.y - S.y) > 1.5 || Math.hypot(p.pos.x - S.x, p.pos.z - S.z) > 1.7) continue;
+    let got = false;
+    p.slots.forEach(n => { const st = n && p.st[n], w = n && p.w[n]; if (!st || !w || st.melee) return; const max = Math.round(st.res * ((p.gfx && p.gfx.ammo) || 1)); if (w.res < max) { w.res = max; got = true; } });
+    if (p.expN < 2) { p.expN = 2; got = true; } if (p.tacN < 2) { p.tacN = 2; got = true; }
+    if (got) { p.stT = 25; note(p, '📦 MUNIÇÃO REABASTECIDA'); sfxAt('pick', p.pos, .9, p); } else p.stT = 1;
+    break;
+  }
+}
+function worldVis(t) { for (const T of TELE) { T.ring.rotation.z = t * 1.5; T.beam.material.opacity = .2 + Math.sin(t * 3) * .07; } }
+
+/* ---------- CIDADELA: mapa grande em 3 corredores, dois pontos (A e B), meio com praça e passarelas ---------- */
+const PAINTC = {};
+function paintM(hex) { if (!PAINTC[hex]) { const m = lam({ map: TX.paint, color: hex }); m.userData.tile = [4, 4]; PAINTC[hex] = m; } return PAINTC[hex]; }
+const CID_SP = [[-46, -54, 0], [-30, -55, 0], [-14, -54, 0], [0, -55, 0], [14, -54, 0], [30, -55, 0], [46, -54, 0],
+  [-46, 54, 0], [-30, 55, 0], [-14, 54, 0], [0, 55, 0], [14, 54, 0], [30, 55, 0], [46, 54, 0],
+  [-55, -20, 0], [55, 20, 0], [-55, 22, 0], [55, -22, 0], [-30, -30, 0], [30, 30, 0], [-30, 30, 0], [30, -30, 0], [0, -37, 0], [0, 37, 0]];
+function buildCidadela() {
+  const H = CFG.half, C = { teal: 0x3fb8a8, coral: 0xf0715a, sand: 0xe8d2a0, blue: 0x4f8fe0, plum: 0x8a5ac8, cream: 0xf2ead8, mint: 0x9fdcc0, gold: 0xf0b83a, slate: 0x56657a };
+  [[0, -H - .5, H * 2 + 2, 1], [0, H + .5, H * 2 + 2, 1], [-H - .5, 0, 1, H * 2], [H + .5, 0, 1, H * 2]].forEach(([x, z, w, d]) => box(x, z, w, d, 7, paintM(C.slate)));
+  const blk = (x0, x1, z0, z1, h, col, trim = true) => { box((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0, h, paintM(col)); if (trim) box((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0 + .4, z1 - z0 + .4, .35, M.roofC, h); };
+  roadStrip(0, -28, 6, 36); roadStrip(0, 28, 6, 36);
+
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const X = (a, b) => sx < 0 ? [-b, -a] : [a, b], Z = (a, b) => sz < 0 ? [-b, -a] : [a, b];
+    const B = (xa, xb, za, zb, h, col, trim) => { const [x0, x1] = X(xa, xb), [z0, z1] = Z(za, zb); blk(x0, x1, z0, z1, h, col, trim); };
+    const col1 = sx * sz > 0 ? C.teal : C.coral, col2 = sx < 0 ? C.sand : C.cream, col3 = sz < 0 ? C.blue : C.plum;
+    // quadra de fora (entre o beco lateral e o corredor do ponto): prédio alto + casa com porta e janelas
+    B(35, 49, 28, 40, 8, col1);
+    house(sx * 42, sz * 19, 13, 13, 3.4, sx < 0 ? 'x+' : 'x-', { parapet: true });
+    ladder(sx * 42, sz * (19 + 6.5 + .22) , sz > 0 ? 'z+' : 'z-', 3.7);
+    // quadra de dentro (entre o corredor do ponto e o meio): prédio grande, passagem, bloco baixo com terraço
+    B(7, 25, 23, 40, 9, col3);
+    B(7, 25, 12, 18, 4.5, col2);
+    // passagem entre os dois (4 m), com tábuas quebráveis no meio
+    brk('wood', sx * 16, sz * 20.5, .3, 3.6, 1.5); brk('wood', sx * 11, sz * 21.6, 2.2, .3, 1.5);
+    // escada para o terraço (pelo corredor do ponto) e mureta
+    ladder(sx * (25 + .22), sz * 15, sx > 0 ? 'x+' : 'x-', 4.8);
+    wallLine(sx < 0 ? -25 : 7, sz * 12.1, sx < 0 ? -7 : 25, sz * 12.1, 1, paintM(col2), [], 4.5, .25);
+    // cobertura no corredor do ponto e no beco lateral
+    crate(sx * 30, sz * 34); crate(sx * 31.3, sz * 33.2); box(sx * 28, sz * 24, 2.4, 1.2, 1.3, M.sand);
+    barrel(sx * 33.5, sz * 44); crate(sx * 55, sz * 30); box(sx * 53.5, sz * 12, 1.2, 4, 2.2, paintM(C.slate));
+    // base (nascimento): mureta, caixas e posto de munição
+    texBox(sx * 22, sz * 46.5, 12, .8, 1.2, M.sand, 6, 1); crate(sx * 38, sz * 49); box(sx * 9, sz * 50, 2, 2, 2, M.crate);
+    // arco do meio
+    lamp(sx * 6.5, sz * 30, 6, sx, 0);
+  }
+  for (const sz of [-1, 1]) {
+    wallLine(-7, sz * 30, 7, sz * 30, 5.5, paintM(C.gold), [{ c: 7, w: 5, y0: 0, y1: 3.4 }], 0, .5);          // arco
+    car(sz * 3.2, sz * 38, false, sz > 0 ? 1 : 2); crate(-sz * 4, sz * 24); barrel(-sz * 4.6, sz * 36);
+    brk('wood', sz * 3, sz * 19, 3, .3, 1.5); box(-sz * 3.5, sz * 18, 2.6, 1.2, 1.2, M.sand);                      // barraca da praça
+    station(sz * 20, sz * 53); station(-sz * 50, sz * 44);
+    box(0, sz * 15, 12.4, 2.2, .25, M.plank, 4.5); wallLine(-6, sz * 13.9, 6, sz * 13.9, .9, M.plank, [], 4.75, .12); wallLine(-6, sz * 16.1, 6, sz * 16.1, .9, M.plank, [], 4.75, .12); // passarela sobre o meio
+  }
+  // PRAÇA DO MEIO: chafariz com pilar
+  box(0, 0, 5, 5, .8, paintM(C.cream)); box(0, 0, 3.4, 3.4, .5, MM('water'), .8, false); box(0, 0, 1.2, 1.2, 4.6, paintM(C.gold)); box(0, 0, 2, 2, .4, paintM(C.gold), 4.6, false);
+  [[-4.6, 3], [4.6, -3]].forEach(([x, z]) => box(x, z, 1.2, 2.6, 1.2, M.sand)); crate(4.2, 4.2); crate(-4.2, -4.2);
+  station(0, 8.6);
+  // PONTO A (oeste): palco elevado, gerador, sacos de areia
+  box(-42, 0, 10, 12, 2.2, paintM(C.mint)); ramp(-37, -33, -2, 2, 'x', 2.2, 0, M.plank); wallLine(-47, -6, -37, -6, 1, paintM(C.mint), [], 2.2, .25); wallLine(-47, 6, -37, 6, 1, paintM(C.mint), [], 2.2, .25);
+  box(-28, 3.5, 3, 2, 1.5, MM('yellow')); box(-28, 3.5, 2, 1.2, .6, MM('dark'), 1.5); texBox(-24, -4, .9, 5, 1.2, M.sand, 2.5, 1); crate(-31, -6); crate(-22.5, 6.5); barrel(-26, -7.5); barrel(-44, 3, ); crate(-44, -3, 1.2, 2.2);
+  station(-34.5, 8);
+  // PONTO B (leste): contêineres, tanque e caminhão
+  container(41, -3, false, true, 1); container(34, 5.5, true, false, 3); container(27, -5, true, false, 0); ladder(41, -3 + 3.27, 'z+', 5.2);
+  tank(46, 6, 2.2, 4); crate(24, 2); crate(31, -8); barrel(37.5, -8); barrel(22.5, -7); texBox(23.5, 6.5, 4.5, .9, 1.2, M.sand, 2.2, 1);
+  station(34.5, -8.6);
+  // becos laterais: teleporte que cruza o mapa, plataformas de salto para os telhados
+  teleport(-55, 40, 55, -40);
+  pad(-55, -6, 15, 0, 0); pad(55, 6, 15, 0, 0); pad(-30, 44.5, 14, 0, 0); pad(30, -44.5, 14, 0, 0);
+  truck(-55, -34, false, 2); car(55, 33, false, 0); crate(-56, 18); crate(56, -18); barrel(-53.4, 26); barrel(53.4, -26);
+  // tirolesas dos prédios altos para os pontos
+  zipline(-16, 9.2, -24, -30, 2.6, -9); zipline(16, 9.2, 24, 30, 2.6, 9); ladder(-16, -40.22, 'z-', 9.2); ladder(16, 40.22, 'z+', 9.2);
+  // letras dos pontos
+  [['A', -30, 0], ['B', 30, 0]].forEach(([t, x, z]) => { const sp = letterSprite(t); sp.scale.set(3, 3, 1); sp.material.depthTest = true; sp.position.set(x, 7.5, z); MAPG.add(sp); });
+}
+MAPS.cidadela = {
+  name: 'CIDADELA', desc: 'Mapa grande: 3 corredores, pontos A e B, praça, passarelas, portas, vidros e teleporte', half: 60,
+  env: { bg: 0xa8d4f0, near: 45, far: 150, hemi: [0xeaf4ff, 0x8a7458, .92], sun: [0xffe6b8, .85, 24, 34, 14] },
+  ground: 'concrete', miniC: '#3a4048', build: buildCidadela,
+  spawns: CID_SP, coop: [[-4, -6], [4, -6], [-4, 6], [4, 6], [-8, 0], [8, 0], [0, -9]], horses: [], motos: [[-50, -52, 0], [50, 52, 3.1], [-55, 8, 0], [55, -8, 3.1]],
+  obj: { flags: [[0, -54, 0], [0, 54, 0]], pts: [[-30, 0, 0], [0, 9.5, 0], [30, 0, 0]] },
+  picks() {
+    [[-30, -20], [30, 20], [-55, 0], [55, 0], [0, -24], [0, 24], [-42, 0, 2.2], [16, 15, 4.5]].forEach(([x, z, y]) => addPick('hp', x, z, y || 0));
+    [[-30, 20], [30, -20], [-16, -15, 4.5], [0, -44], [0, 44], [-55, -44], [55, 44]].forEach(([x, z, y]) => addPick('ammo', x, z, y || 0));
+    addPick('sniper', -16, -30, 9); addPick('sniper', 16, 30, 9); addPick('lmg', -42, 3, 2.2); addPick('lmg', 41, -3, 5.2); addPick('shotgun', -42, -19, 0); addPick('shotgun', 42, 19, 0);
+    addPick('smg', -42, 19, 0); addPick('smg', 42, -19, 0); addPick('dmr', 0, -15, 4.75); addPick('dmr', 0, 15, 4.75);
+    addPick('gren', -20, 0, 0); addPick('gren', 20, 0, 0); addPick('gren', 0, -33, 0); addPick('gren', 0, 33, 0);
+    addPick('armor', -55, -24, 0); addPick('armor', 55, 24, 0); addPick('armor', 0, 3.6, 0);
+  }
+};
+const MAPORDER = ['cidadela', 'campo', 'porto', 'galpao', 'selva', 'favela', 'trincheira'];
 let MAPID = '';
 function inMapGroup(o) { for (let x = o; x; x = x.parent) if (x === MAPG) return true; return false; }
 function clearMap() {
@@ -5101,7 +5219,7 @@ function clearMap() {
   geos.forEach(g => g.dispose());
   MAPG.clear();
   AG.forEach(a => { a.mount = null; a.vault = null; });
-  [HORSES, OBS, STATIC, STATICRAY, LADDERS, RAMPS, PADS, ZIPS, CRATES, BARRELS, PICK, DROPS, CLDROPS, LAMPS, ROADS, WATERS, SPAWNS, COOP_SPAWN].forEach(a => { a.length = 0; });
+  [HORSES, OBS, STATIC, STATICRAY, LADDERS, RAMPS, PADS, ZIPS, CRATES, BARRELS, PICK, DROPS, CLDROPS, LAMPS, ROADS, WATERS, SPAWNS, COOP_SPAWN, TELE, STATIONS].forEach(a => { a.length = 0; });
 }
 function loadMap(id) {
   const first = !MAPID;
