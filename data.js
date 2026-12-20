@@ -46,6 +46,13 @@ AS.OPS = {
     x: { id: 'morteiro', nome: 'FOGO DE MORTEIRO', ic: '🎯', desc: 'Cinco granadas de morteiro caem no ponto em que você mira.' } }
 };
 AS.opOf = id => AS.OPS[id] || AS.OPS.rainha;
+// cartão com as habilidades de um personagem (hub, menu do jogo e controle)
+AS.opCard = id => { const O = AS.opOf(id); return `<div class="opCard" style="--opc:${O.cor}"><b class="opRole">${O.papel}</b>` + ['q', 'e', 'x'].map(k => `<div class="opRow"><span class="opIc">${O[k].ic}</span><div><b>${O[k].nome}${k === 'x' ? ' <em>SUPREMA</em>' : ` <em>${O[k].cd}s</em>`}</b><small>${O[k].desc}</small></div></div>`).join('') + '</div>'; };
+AS.opCSS = () => { if (document.getElementById('opCss')) return; const st = document.createElement('style'); st.id = 'opCss';
+  st.textContent = `.opCard{border:1px solid rgba(255,255,255,.14);border-left:4px solid var(--opc);border-radius:12px;padding:10px 12px;background:rgba(10,14,12,.55);text-align:left;margin-top:10px;max-width:560px}
+.opRole{font:700 13px Oswald,sans-serif;letter-spacing:3px;color:var(--opc)}.opRow{display:flex;gap:10px;align-items:flex-start;margin-top:8px}.opIc{font-size:22px;width:30px;text-align:center;flex:none}
+.opRow b{font:700 15px Oswald,sans-serif;letter-spacing:1px;color:#fff}.opRow em{font:600 11px Inter,sans-serif;font-style:normal;opacity:.6;margin-left:6px}.opRow small{display:block;font-size:12.5px;opacity:.75;line-height:1.35;color:#fff}`;
+  document.head.appendChild(st); };
 // personagens exclusivos: só aparecem para a conta que tem o direito (lista vem do servidor ao entrar)
 AS.exclusivos = (() => { try { return JSON.parse(localStorage.getItem('as-excl')) || []; } catch (e) { return []; } })();
 AS.podeChar = id => { const c = AS.CHARS.find(x => x.id === id); return !!c && (!c.exclusivo || AS.exclusivos.includes(id)); };
@@ -77,8 +84,22 @@ Object.assign(AS.WEAP, {
 });
 // atravessar parede fina (fração do dano que passa)
 Object.assign(AS.WEAP.rifle, { pen: .5 }); Object.assign(AS.WEAP.lmg, { pen: .7 }); Object.assign(AS.WEAP.dmr, { pen: .7 }); Object.assign(AS.WEAP.sniper, { pen: .8 }); Object.assign(AS.WEAP.smg, { pen: .3 }); Object.assign(AS.WEAP.revolver, { pen: .4 });
-AS.PRI = ['rifle', 'smg', 'shotgun', 'sniper', 'lmg', 'dmr', 'ak', 'burst', 'launcher'];
-AS.SEC = ['pistol', 'revolver', 'knife', 'mpistol'];
+// v13: arsenal ampliado
+Object.assign(AS.WEAP, {
+  fal:     { name: 'FUZIL PESADO',    slot: 'pri', dmg: 34, rate: 0.155, mag: 20, res: 80,  spread: 0.018, ads: 0.005, pel: 1, reload: 2.3, range: 180, auto: true,  kick: 0.026, zoom: 32, adsT: .32, snd: 5, push: .9, pen: .75 },
+  vetor:   { name: 'SMG COMPACTA',    slot: 'pri', dmg: 10, rate: 0.048, mag: 28, res: 168, spread: 0.034, pel: 1, reload: 1.35, range: 48, auto: true,  kick: 0.0055, zoom: 42, adsT: .15, snd: 3, push: .25, pen: .2 },
+  auto12:  { name: 'ESCOPETA AUTO',   slot: 'pri', dmg: 9,  rate: 0.27,  mag: 8,  res: 40,  spread: 0.07,  pel: 8, reload: 2.6, range: 30,  auto: true,  kick: 0.036, zoom: 46, adsT: .24, snd: 2, push: .5 },
+  besta:   { name: 'BESTA',           slot: 'pri', dmg: 115, rate: 1.1,  mag: 1,  res: 16,  spread: 0.006, ads: 0.001, pel: 1, reload: 1.5, range: 130, auto: false, kick: 0.02, zoom: 24, adsT: .3, snd: -1, push: 1.5, quiet: true, pen: .3 },
+  rotativa:{ name: 'ROTATIVA',        slot: 'pri', dmg: 13, rate: 0.042, mag: 150, res: 150, spread: 0.042, pel: 1, reload: 4.6, range: 100, auto: true,  kick: 0.006, zoom: 40, adsT: .5, snd: 0, push: .5, slow: .74, pen: .6 },
+  pesada:  { name: 'SNIPER PESADA',   slot: 'pri', dmg: 160, rate: 1.7,  mag: 3,  res: 12,  spread: 0.07,  ads: 0.0004, pel: 1, reload: 3.4, range: 300, auto: false, kick: 0.09, zoom: 9, adsT: .55, snd: 4, scope: true, push: 4, slow: .9, pen: 1 },
+  deagle:  { name: 'PISTOLA PESADA',  slot: 'sec', dmg: 56, rate: 0.34,  mag: 7,  res: 35,  spread: 0.011, pel: 1, reload: 1.7, range: 100, auto: false, kick: 0.06, zoom: 40, adsT: .17, snd: 2, push: 1.2, pen: .5 },
+  duplas:  { name: 'PISTOLAS DUPLAS', slot: 'sec', dmg: 19, rate: 0.105, mag: 24, res: 96,  spread: 0.03,  pel: 1, reload: 2.2, range: 60,  auto: true,  kick: 0.013, zoom: 46, adsT: .14, snd: 1, push: .4 },
+  facao:   { name: 'FACÃO',           slot: 'sec', dmg: 85, rate: 0.8,   mag: 1,  res: 0,   spread: 0,     pel: 1, reload: 0,   range: 2.8, auto: false, kick: 0.0,  zoom: 50, adsT: .1,  snd: -1, push: 2.5, melee: true }
+});
+AS.PRI = ['rifle', 'smg', 'shotgun', 'sniper', 'lmg', 'dmr', 'ak', 'burst', 'fal', 'vetor', 'auto12', 'besta', 'rotativa', 'pesada', 'launcher'];
+AS.SEC = ['pistol', 'revolver', 'knife', 'mpistol', 'deagle', 'duplas', 'facao'];
+// classe de cada arma (filtros da loja e peças permitidas)
+AS.WCLASS = { rifle: 'fuzil', ak: 'fuzil', burst: 'fuzil', fal: 'fuzil', smg: 'smg', vetor: 'smg', shotgun: 'esc', auto12: 'esc', sniper: 'prec', pesada: 'prec', dmr: 'prec', besta: 'prec', lmg: 'pesada', rotativa: 'pesada', launcher: 'exp', rpg: 'exp', pistol: 'pist', revolver: 'pist', mpistol: 'pist', deagle: 'pist', duplas: 'pist', knife: 'faca', facao: 'faca' };
 
 /* ---------------- peças ---------------- */
 AS.PARTS = {
@@ -86,18 +107,38 @@ AS.PARTS = {
     { id: 'iron',   nome: 'Mira de ferro' },
     { id: 'reddot', nome: 'Red dot',     m: { adsT: .9, adsSp: .9 } },
     { id: 'holo',   nome: 'Holográfica', m: { adsT: 1.0, adsSp: .8 } },
-    { id: 'scope4', nome: 'Luneta 4x',   m: { adsT: 1.35, adsSp: .55, zoom: 20 } }] },
+    { id: 'acog',   nome: 'Luneta 2,5x', m: { adsT: 1.18, adsSp: .65, zoom: 27 } },
+    { id: 'scope4', nome: 'Luneta 4x',   m: { adsT: 1.35, adsSp: .55, zoom: 20 } },
+    { id: 'scope6', nome: 'Luneta 6x',   m: { adsT: 1.55, adsSp: .4, zoom: 14 }, ok: c => c === 'fuzil' || c === 'prec' || c === 'pesada' }] },
   barrel: { nome: 'Cano', ops: [
     { id: 'none', nome: 'Padrão' },
     { id: 'sil',  nome: 'Silenciador', m: { range: .78, dmg: .95, silent: 1 } },
-    { id: 'comp', nome: 'Compensador', m: { kick: .72, spread: 1.06 } }] },
+    { id: 'comp', nome: 'Compensador', m: { kick: .72, spread: 1.06 } },
+    { id: 'longo', nome: 'Cano longo (alcance)', m: { range: 1.22, dmg: 1.04, adsT: 1.1 } },
+    { id: 'curto', nome: 'Cano curto (ágil)', m: { adsT: .86, range: .84, spread: 1.1 } }] },
   mag:    { nome: 'Pente', ops: [
     { id: 'std', nome: 'Padrão' },
-    { id: 'ext', nome: 'Estendido', m: { mag: 1.5, reload: 1.25 } }] },
+    { id: 'ext', nome: 'Estendido', m: { mag: 1.5, reload: 1.25 } },
+    { id: 'rapido', nome: 'Pente rápido', m: { mag: .85, reload: .7 } },
+    { id: 'tambor', nome: 'Tambor (dobro de tiros)', m: { mag: 2, reload: 1.55, adsT: 1.12 }, ok: c => c === 'fuzil' || c === 'smg' || c === 'esc' }] },
   grip:   { nome: 'Empunhadura', ops: [
     { id: 'none',  nome: 'Sem empunhadura' },
     { id: 'vert',  nome: 'Vertical (menos recuo)', m: { kick: .8 } },
-    { id: 'angle', nome: 'Angulada (mira rápida)', m: { adsT: .75 } }] },
+    { id: 'angle', nome: 'Angulada (mira rápida)', m: { adsT: .75 } },
+    { id: 'bipe',  nome: 'Bipé (agachado quase sem recuo)', m: { kickC: .45, adsT: 1.08 }, ok: c => c === 'pesada' || c === 'prec' || c === 'fuzil' }] },
+  ammo:   { nome: 'Munição', ops: [
+    { id: 'std', nome: 'Comum' },
+    { id: 'fmj', nome: 'Perfurante (atravessa mais)', m: { penAdd: .3, dmg: .96 } },
+    { id: 'hp',  nome: 'Expansiva (mais dano de perto)', m: { dmg: 1.1, range: .82, penMul: .4 } },
+    { id: 'leve', nome: 'Leve (mais munição)', m: { res: 1.35, dmg: .95 } }] },
+  stock:  { nome: 'Coronha', ops: [
+    { id: 'std', nome: 'Padrão' },
+    { id: 'leve', nome: 'Leve (mira e corrida)', m: { adsT: .85, kick: 1.12, slow: 1.04 } },
+    { id: 'pesada', nome: 'Pesada (firme)', m: { kick: .84, adsT: 1.12 } }] },
+  laser:  { nome: 'Acessório', ops: [
+    { id: 'none', nome: 'Nenhum' },
+    { id: 'laser', nome: 'Laser (precisão sem mirar)', m: { spread: .72 } },
+    { id: 'gatilho', nome: 'Gatilho leve (cadência)', m: { rate: .92, kick: 1.08 } }] },
   skin:   { nome: 'Cor', ops: [
     { id: 'preto',  nome: 'Preto',     c: 0x1e1f1c },
     { id: 'oliva',  nome: 'Oliva',     c: 0x4e5a30 },
@@ -111,29 +152,44 @@ AS.PARTS = {
     { id: 'cobalto', nome: 'Cobalto',   c: 0x2a4fa8, p: 600 },
     { id: 'neon',    nome: 'Neon',      c: 0x23d6a0, p: 900, r: 3 },
     { id: 'rosa',    nome: 'Rosa',      c: 0xe26aa8, p: 900 },
-    { id: 'ouro',    nome: 'Ouro puro', c: 0xf2c94c, p: 3000, r: 10 }] }
+    { id: 'ouro',    nome: 'Ouro puro', c: 0xf2c94c, p: 3000, r: 10 },
+    { id: 'bronze',  nome: 'Bronze',    c: 0xb0703a, ms: 2 },
+    { id: 'prata',   nome: 'Prata',     c: 0xc9d1d9, ms: 4 },
+    { id: 'obsidiana', nome: 'Obsidiana', c: 0x2b1b4a, ms: 6 },
+    { id: 'coral',   nome: 'Coral',     c: 0xff6b5e, ps: 5 },
+    { id: 'aurora',  nome: 'Aurora',    c: 0x4fe0c8, ps: 12 },
+    { id: 'magma',   nome: 'Magma',     c: 0xff5a1f, ps: 20 },
+    { id: 'prisma',  nome: 'Prisma',    c: 0xb07bff, ps: 30 }] }
 };
 AS.partAllowed = (wid, part) => {
   const W = AS.WEAP[wid]; if (!W || W.melee) return false;
   if (part === 'skin') return true;
   if (part === 'sight' && W.scope) return false;
-  if (W.slot === 'sec' && (part === 'grip' || part === 'sight')) return part === 'sight' && wid !== 'revolver' ? true : false;
+  if (W.proj && part !== 'sight') return false;
+  if (W.slot === 'sec' && (part === 'grip' || part === 'sight' || part === 'stock')) return part === 'sight' && wid !== 'revolver' ? true : false;
+  if (wid === 'besta' && (part === 'barrel' || part === 'mag' || part === 'laser')) return false;
   return true;
 };
+// uma opção de peça serve nesta arma?
+AS.opOk = (wid, o) => !o.ok || o.ok(AS.WCLASS[wid]);
+AS.WPARTS = ['sight', 'barrel', 'mag', 'grip', 'ammo', 'stock', 'laser'];
 AS.partOp = (part, id) => { const P = AS.PARTS[part]; return P.ops.find(o => o.id === id) || P.ops[0]; };
 
 // números finais de uma arma com as peças escolhidas
 AS.stats = (wid, parts) => {
   const W = AS.WEAP[wid] || AS.WEAP.rifle, s = Object.assign({}, W);
-  s.adsSp = W.ads !== undefined ? W.ads : W.spread * .45; s.silent = false; s.id = wid;
+  s.adsSp = W.ads !== undefined ? W.ads : W.spread * .45; s.silent = !!W.quiet; s.id = wid; s.pen = W.pen || 0; s.kickC = 1; s.slow = W.slow || 1;
   parts = parts || {};
-  ['sight', 'barrel', 'mag', 'grip'].forEach(k => {
+  AS.WPARTS.forEach(k => {
     if (!AS.partAllowed(wid, k)) return;
-    const o = AS.partOp(k, parts[k]); if (!o.m) return;
+    const o = AS.partOp(k, parts[k]); if (!o.m || !AS.opOk(wid, o)) return;
     for (const [f, v] of Object.entries(o.m)) {
       if (f === 'silent') s.silent = true;
       else if (f === 'zoom') s.zoom = Math.min(s.zoom, v);
-      else if (f === 'mag') s.mag = Math.round(s.mag * v);
+      else if (f === 'mag') s.mag = Math.max(1, Math.round(s.mag * v));
+      else if (f === 'res') s.res = Math.round(s.res * v);
+      else if (f === 'penAdd') s.pen = Math.min(1, s.pen + v);
+      else if (f === 'penMul') s.pen *= v;
       else s[f] *= v;
     }
   });
@@ -213,6 +269,7 @@ AS.fixProfile = (p) => {
   o.kits = o.kits.map((k, i) => {
     const dk = AS.defKit(i); k = Object.assign({}, dk, k || {});
     k.pri = Object.assign({}, dk.pri, k.pri || {}); k.sec = Object.assign({}, dk.sec, k.sec || {});
+    ['pri', 'sec'].forEach(sl => AS.WPARTS.forEach(pt => { const v = k[sl][pt]; if (v === undefined) return; const o = AS.PARTS[pt].ops.find(x => x.id === v); if (!o || !AS.opOk(k[sl].id, o)) delete k[sl][pt]; }));
     if (!AS.PRI.includes(k.pri.id)) k.pri.id = dk.pri.id;
     if (!AS.SEC.includes(k.sec.id)) k.sec.id = dk.sec.id;
     if (!AS.EXP[k.exp]) k.exp = 'grenade'; if (!AS.TAC[k.tac]) k.tac = 'smoke';
@@ -230,7 +287,11 @@ AS.fixProfile = (p) => {
   // arma ou cor que ainda não foi comprada volta para a padrão
   o.kits.forEach((k, i) => { const dk = AS.defKit(i);
     if (!AS.owns(o, k.pri.id)) k.pri.id = dk.pri.id; if (!AS.owns(o, k.sec.id)) k.sec.id = dk.sec.id;
-    ['pri', 'sec'].forEach(s => { if (k[s].skin && !AS.owns(o, 'skin:' + k[s].skin)) k[s].skin = 'preto'; }); });
+    ['pri', 'sec'].forEach(s => { if (k[s].skin && !AS.skinOk(o, k[s].id, k[s].skin)) k[s].skin = 'preto'; }); });
+  o.wk = o.wk && typeof o.wk === 'object' ? o.wk : {};
+  o.titulos = Array.isArray(o.titulos) ? o.titulos.slice(0, 20) : []; o.titulo = typeof o.titulo === 'string' && o.titulos.includes(o.titulo) ? o.titulo : '';
+  if (o.passe && (typeof o.passe !== 'object' || typeof o.passe.t !== 'string')) o.passe = null;
+  if (o.sem && typeof o.sem !== 'object') o.sem = null; if (o.dias && typeof o.dias !== 'object') o.dias = null;
   o.nome = String(o.nome || 'Soldado').slice(0, 16);
   return o;
 };
@@ -246,11 +307,11 @@ AS.SHOP = {
     { id: 'med',   nome: 'Bolsa médica',  icon: '✚', lv: [[500, 'Começa com 2 kits de saúde'], [1400, 'Começa com 3 kits e cura 30% mais rápido']] },
     { id: 'boots', nome: 'Botas táticas', icon: '🥾', lv: [[900, '+5% de velocidade e metade do dano de queda'], [2200, '+9% de velocidade e passos silenciosos']] }
   ],
-  weapons: { ak: 1200, burst: 1500, mpistol: 900, launcher: 2800 }
+  weapons: { ak: 1200, burst: 1500, mpistol: 900, launcher: 2800, fal: 1800, vetor: 1400, auto12: 2000, besta: 1600, rotativa: 4000, pesada: 3200, deagle: 1100, duplas: 1300, facao: 800 }
 };
 AS.owns = (P, id) => {
   if (!id) return true;
-  if (id.startsWith('skin:')) { const o = AS.PARTS.skin.ops.find(x => x.id === id.slice(5)); return !o || !o.p || (P.own || []).includes(id); }
+  if (id.startsWith('skin:')) { const o = AS.PARTS.skin.ops.find(x => x.id === id.slice(5)); return !o || (!o.p && !o.ms && !o.ps) || (P.own || []).includes(id) || (!!o.ps && AS.passLevel(P) >= o.ps); }
   if (AS.SHOP.weapons[id] === undefined) return true;
   return (P.own || []).includes(id);
 };
@@ -295,16 +356,77 @@ AS.missions = P => {
     P.miss = { day, list: L }; }
   return P.miss.list.map(x => Object.assign({}, AS.MISS_POOL.find(M => M.id === x.id), x));
 };
+/* ---------------- maestria de arma: abates com cada arma sobem o nível dela e liberam cores só dela ---------------- */
+AS.MAST = [0, 10, 30, 60, 100, 160, 250];              // abates para os níveis 0..6
+AS.mastery = (P, wid) => { const k = (P.wk && P.wk[wid]) | 0; let lv = 0; while (lv < AS.MAST.length - 1 && k >= AS.MAST[lv + 1]) lv++; return { k, lv, de: AS.MAST[lv], ate: AS.MAST[lv + 1] || null }; };
+AS.skinOk = (P, wid, sid) => { const o = AS.PARTS.skin.ops.find(x => x.id === sid); if (!o) return false; if (o.ms) return AS.mastery(P, wid).lv >= o.ms; return AS.owns(P, 'skin:' + sid); };
+AS.skinLock = (P, wid, o) => AS.skinOk(P, wid, o.id) ? '' : o.ms ? `maestria ${o.ms}` : o.ps ? `passe ${o.ps}` : o.p ? AS.money(o.p) : '';
+
+/* ---------------- passe de temporada: 30 níveis, XP de partida e de missão; recompensa cai sozinha ao subir ---------------- */
+AS.PASS_XP = 260;                                      // XP por nível
+AS.season = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+AS.seasonNome = () => 'TEMPORADA ' + ['JANEIRO', 'FEVEREIRO', 'MARÇO', 'ABRIL', 'MAIO', 'JUNHO', 'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'][new Date().getMonth()];
+AS.TITULOS = { 3: 'Novato', 8: 'Linha de Frente', 14: 'Veterano', 18: 'Caçador', 24: 'Elite', 28: 'Lenda da Arena' };
+AS.passReward = n => {                                 // recompensa do nível n (1..30)
+  const sk = AS.PARTS.skin.ops.find(o => o.ps === n); if (sk) return { t: 'cor', id: sk.id, nome: 'Cor ' + sk.nome, ic: '🎨', c: sk.c };
+  if (AS.TITULOS[n]) return { t: 'titulo', nome: 'Título “' + AS.TITULOS[n] + '”', ic: '🏷️', v: AS.TITULOS[n] };
+  if (n % 10 === 0) return { t: 'din', v: 2500, nome: AS.money(2500), ic: '💰' };
+  return { t: 'din', v: 200 + (n % 5 === 0 ? 600 : n * 20), nome: AS.money(200 + (n % 5 === 0 ? 600 : n * 20)), ic: '💵' };
+};
+AS.passFix = P => { const t = AS.season(); if (!P.passe || P.passe.t !== t) P.passe = { t, xp: 0 }; P.passe.xp = Math.max(0, P.passe.xp | 0); return P.passe; };
+AS.passLevel = P => { const pa = P && P.passe && P.passe.t === AS.season() ? P.passe : null; return pa ? Math.min(30, Math.floor(pa.xp / AS.PASS_XP)) : 0; };
+AS.passAdd = (P, xp) => {                              // soma XP e entrega o que subir; devolve a lista de recompensas
+  const pa = AS.passFix(P), a = AS.passLevel(P); pa.xp += Math.max(0, xp | 0); const b = AS.passLevel(P), got = [];
+  for (let n = a + 1; n <= b; n++) { const R = AS.passReward(n); got.push(Object.assign({ n }, R));
+    if (R.t === 'din') P.dinheiro = (P.dinheiro | 0) + R.v; else if (R.t === 'cor') { if (!P.own.includes('skin:' + R.id)) P.own.push('skin:' + R.id); } else if (R.t === 'titulo') { P.titulos = P.titulos || []; if (!P.titulos.includes(R.v)) P.titulos.push(R.v); P.titulo = R.v; } }
+  return got;
+};
+
+/* ---------------- desafios da semana (maiores que as missões do dia) ---------------- */
+AS.WEEK_POOL = [
+  { id: 'w_ab', nome: 'Faça 120 abates', key: 'abates', meta: 120, premio: 1800, xp: 500 },
+  { id: 'w_vi', nome: 'Vença 8 partidas', key: 'vitoria', meta: 8, premio: 2000, xp: 500 },
+  { id: 'w_hs', nome: 'Acerte 50 tiros na cabeça', key: 'cabeca', meta: 50, premio: 1600, xp: 450 },
+  { id: 'w_hab', nome: 'Use 60 habilidades', key: 'hab', meta: 60, premio: 1400, xp: 400 },
+  { id: 'w_ult', nome: 'Use a suprema 12 vezes', key: 'ult', meta: 12, premio: 1600, xp: 450 },
+  { id: 'w_pa', nome: 'Jogue 15 partidas', key: 'partidas', meta: 15, premio: 1500, xp: 450 },
+  { id: 'w_cap', nome: 'Faça 12 capturas ou objetivos', key: 'cap', meta: 12, premio: 1800, xp: 500 },
+  { id: 'w_mvp', nome: 'Seja o destaque (MVP) 4 vezes', key: 'mvp', meta: 4, premio: 2200, xp: 550 }];
+AS.week = () => { const d = new Date(), a = new Date(d.getFullYear(), 0, 1); return d.getFullYear() + '-S' + Math.ceil(((d - a) / 864e5 + a.getDay() + 1) / 7); };
+AS.weekly = P => {
+  const wk = AS.week();
+  if (!P.sem || P.sem.wk !== wk) { let h = 7; for (const c of wk) h = (h * 31 + c.charCodeAt(0)) >>> 0; const pool = AS.WEEK_POOL.slice(), L = [];
+    while (L.length < 3 && pool.length) { h = (h * 1103515245 + 12345) >>> 0; L.push({ id: pool.splice(h % pool.length, 1)[0].id, prog: 0, done: false }); }
+    P.sem = { wk, list: L }; }
+  return P.sem.list.map(x => Object.assign({}, AS.WEEK_POOL.find(M => M.id === x.id), x));
+};
+
+/* ---------------- bônus de entrada diária: dias seguidos pagam mais (até 7) ---------------- */
+AS.daily = P => {                                      // chama ao abrir o hub; devolve { v, seq } se pagou agora
+  const day = AS.today(), D = P.dias || (P.dias = { ult: '', seq: 0 });
+  if (D.ult === day) return null;
+  const y = new Date(Date.now() - 864e5), ontem = y.getFullYear() + '-' + (y.getMonth() + 1) + '-' + y.getDate();
+  D.seq = D.ult === ontem ? Math.min(7, (D.seq | 0) + 1) : 1; D.ult = day;
+  const v = 100 + D.seq * 60; P.dinheiro = (P.dinheiro | 0) + v; return { v, seq: D.seq };
+};
+
 AS.applyResult = (P, r) => {
   const S = P.stats; S.partidas++; S.vitorias += r.vitoria | 0; S.abates += r.abates | 0; S.mortes += r.mortes | 0; S.tiros += r.tiros | 0; S.acertos += r.acertos | 0; S.cabeca += r.cabeca | 0;
-  let g = AS.reward(r);
+  S.mvp = (S.mvp | 0) + (r.mvp | 0);
+  let g = AS.reward(r), pxp = AS.xpOf(r) + (r.mvp ? 40 : 0);
   // patente
   const r0 = AS.rank(P.xp | 0).i; P.xp = (P.xp | 0) + AS.xpOf(r); const r1 = AS.rank(P.xp).i; P.subiu = r1 > r0 ? AS.rank(P.xp).nome : '';
-  // missões do dia
-  AS.missions(P); P.missOk = [];
-  P.miss.list.forEach(x => { const M = AS.MISS_POOL.find(m => m.id === x.id); if (!M || x.done) return; const v = M.key === 'partidas' ? 1 : (r[M.key] | 0);
-    x.prog = M.max ? Math.max(x.prog, v) : x.prog + v; if (x.prog >= M.meta) { x.prog = M.meta; x.done = true; g += M.premio; P.missOk.push(M.nome + ' +' + AS.money(M.premio)); } });
-  P.dinheiro = Math.max(0, (P.dinheiro | 0) + g); P.ultimoGanho = g; return g;
+  // maestria por arma
+  P.wk = P.wk || {}; P.mastUp = [];
+  Object.entries(r.wk || {}).forEach(([wid, n]) => { if (!AS.WEAP[wid]) return; const a = AS.mastery(P, wid).lv; P.wk[wid] = (P.wk[wid] | 0) + (n | 0); const b = AS.mastery(P, wid).lv; if (b > a) { P.mastUp.push(AS.WEAP[wid].name + ' nv ' + b); g += 150 * b; } });
+  // missões do dia e desafios da semana
+  AS.missions(P); AS.weekly(P); P.missOk = [];
+  const prog = (list, pool) => list.forEach(x => { const M = pool.find(m => m.id === x.id); if (!M || x.done) return; const v = M.key === 'partidas' ? 1 : (r[M.key] | 0);
+    x.prog = M.max ? Math.max(x.prog, v) : x.prog + v; if (x.prog >= M.meta) { x.prog = M.meta; x.done = true; g += M.premio; pxp += M.xp || 120; P.missOk.push(M.nome + ' +' + AS.money(M.premio)); } });
+  prog(P.miss.list, AS.MISS_POOL); prog(P.sem.list, AS.WEEK_POOL);
+  P.dinheiro = Math.max(0, (P.dinheiro | 0) + g);
+  P.passeUp = AS.passAdd(P, pxp);
+  P.ultimoGanho = g; return g;
 };
 AS.money = v => 'R$ ' + Math.round(v || 0).toLocaleString('pt-BR');
 // tela da loja (usada no Meu Soldado do online e no celular do modo TV)
@@ -336,7 +458,7 @@ AS.shopUI = (el, P, onChange) => {
       h += `<div class="it"><span class="ic">${G.icon}</span><div><b>${G.nome}${lv ? ' · nível ' + lv : ''}</b><small>${esc(nx ? 'Próximo: ' + nx[1] : G.lv[G.lv.length - 1][1])}</small><span class="lv">${G.lv.map((_, k) => `<i class="${k < lv ? 'on' : ''}"></i>`).join('')}</span></div>${nx ? btn('gear:' + G.id, nx[0], false) : '<button class="buy ok" disabled>MÁXIMO</button>'}</div>`;
     });
     h += `<h4>ARMAS</h4>`;
-    Object.entries(AS.SHOP.weapons).forEach(([id, p]) => { const W = AS.WEAP[id]; h += `<div class="it"><span class="ic">${W.slot === 'pri' ? '🔫' : '🔫'}</span><div><b>${W.name}</b><small>${esc({ ak: 'Fuzil pesado: mais dano, mais recuo.', burst: 'Rajada de 3 tiros, muito precisa.', mpistol: 'Secundária automática para combate de perto.', launcher: 'Granada explosiva que estoura no impacto.' }[id] || '')}</small></div>${btn('w:' + id, p, AS.owns(P, id))}</div>`; });
+    Object.entries(AS.SHOP.weapons).forEach(([id, p]) => { const W = AS.WEAP[id]; h += `<div class="it"><span class="ic">${W.slot === 'pri' ? '🔫' : '🔫'}</span><div><b>${W.name}</b><small>${esc({ ak: 'Fuzil pesado: mais dano, mais recuo.', burst: 'Rajada de 3 tiros, muito precisa.', mpistol: 'Secundária automática para combate de perto.', launcher: 'Granada explosiva que estoura no impacto.', fal: 'Poucos tiros, muito dano e alcance. Atravessa parede.', vetor: 'A cadência mais alta do jogo. Só de perto.', auto12: 'Escopeta automática com 8 cartuchos.', besta: 'Silenciosa. Um virote, quase sempre um abate.', rotativa: '150 tiros sem parar. Pesada: você anda devagar.', pesada: 'Um tiro no corpo derruba. Atravessa qualquer parede fina.', deagle: 'Secundária de dano alto e coice forte.', duplas: 'Duas pistolas, 24 tiros em sequência.', facao: 'Mais alcance e dano que a faca.' }[id] || '')}</small></div>${btn('w:' + id, p, AS.owns(P, id))}</div>`; });
     h += `<h4>CORES DE ARMA</h4>`;
     AS.PARTS.skin.ops.filter(o => o.p).forEach(o => { const lock = o.r && RK.i < o.r && !AS.owns(P, 'skin:' + o.id); h += `<div class="it"><span class="ic"><span class="sw" style="background:#${o.c.toString(16).padStart(6, '0')}"></span></span><div><b>${esc(o.nome)}</b><small>${lock ? '🔒 Libera na patente ' + esc(AS.RANKS[o.r][1]) : 'Aplica em qualquer arma no editor de kits.'}</small></div>${lock ? '<button class="buy" disabled>🔒</button>' : btn('s:' + o.id, o.p, AS.owns(P, 'skin:' + o.id))}</div>`; });
     el.innerHTML = h + '</div>';

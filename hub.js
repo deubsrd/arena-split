@@ -63,15 +63,28 @@
     $('meImg').src = img; $('stImg').src = img; $('meNome').textContent = P.nome; $('stNome').textContent = P.nome.toUpperCase();
     $('meUser').textContent = logado() ? (C.usuario ? '@' + C.usuario : C.user.email) : 'convidado · entrar';
     $('stUser').textContent = logado() ? (C.usuario ? '@' + C.usuario : '') : 'Jogando como convidado: o progresso fica só neste aparelho';
-    $('stRank').textContent = `🎖️ ${R.nome} · ${P.xp | 0} XP`;
+    $('stRank').textContent = `🎖️ ${R.nome} · ${P.xp | 0} XP` + (P.titulo ? ` · “${P.titulo}”` : '') + ` · 🎟️ ${AS.passLevel(P)}`;
+    const linha = M => `<div class="mi"><span>${M.done ? '✅' : '📅'}</span><div style="flex:1"><div>${esc(M.nome)} <small style="opacity:.6">${M.prog}/${M.meta}</small></div><div class="bar"><i style="width:${Math.round(M.prog / M.meta * 100)}%"></i></div></div><span class="pr">${AS.money(M.premio)}</span></div>`;
+    $('weekList').innerHTML = AS.weekly(P).map(linha).join('');
     $('missList').innerHTML = AS.missions(P).map(M => `<div class="mi"><span>${M.done ? '✅' : '🎯'}</span><div style="flex:1"><div>${esc(M.nome)} <small style="opacity:.6">${M.prog}/${M.meta}</small></div><div class="bar"><i style="width:${Math.round(M.prog / M.meta * 100)}%"></i></div></div><span class="pr">${AS.money(M.premio)}</span></div>`).join('');
   }
   function renderSoldado() {
-    $('chars').innerHTML = AS.charsLivres().map(c => `<button class="ch${c.id === P.char ? ' sel' : ''}" data-c="${c.id}"><img src="assets/chars/${c.id}.webp" alt=""><b>${esc(c.nome)}</b></button>`).join('');
+    $('chars').innerHTML = AS.charsLivres().map(c => `<button class="ch${c.id === P.char ? ' sel' : ''}" data-c="${c.id}"><img src="assets/chars/${c.id}.webp" alt=""><b>${esc(c.nome)}</b><small style="color:${AS.opOf(c.id).cor};font:700 11px Inter;letter-spacing:1.5px">${AS.opOf(c.id).papel}</small></button>`).join('');
+    AS.opCSS(); let oc = $('opBox'); if (!oc) { oc = document.createElement('div'); oc.id = 'opBox'; $('chars').after(oc); } oc.innerHTML = AS.opCard(P.char);
     $('kits').innerHTML = P.kits.map((k, i) => `<button class="kit${i === P.kit ? ' sel' : ''}" data-k="${i}" style="text-align:left;color:#fff"><b>${esc(k.nome)}</b><small>${esc(AS.WEAP[k.pri.id].name)} · ${esc(AS.WEAP[k.sec.id].name)}<br>${esc((AS.EXP[k.exp] || {}).nome || '')} · ${esc((AS.TAC[k.tac] || {}).nome || '')}</small></button>`).join('');
   }
   $('chars').onclick = e => { const b = e.target.closest('.ch'); if (!b) return; P.char = b.dataset.c; AS.saveProfile(P); renderSoldado(); renderTopo(); };
   $('kits').onclick = e => { const b = e.target.closest('.kit'); if (!b) return; P.kit = +b.dataset.k; AS.saveProfile(P); renderSoldado(); };
+  function renderPasse() {
+    AS.passFix(P); const lv = AS.passLevel(P), xp = P.passe.xp, into = lv >= 30 ? AS.PASS_XP : xp - lv * AS.PASS_XP;
+    $('passT').textContent = '🎟️ PASSE · ' + AS.seasonNome(); $('passLv').textContent = 'NÍVEL ' + lv + (lv >= 30 ? ' · COMPLETO' : '');
+    $('passXp').textContent = lv >= 30 ? 'Você pegou tudo desta temporada' : `${into} / ${AS.PASS_XP} XP para o nível ${lv + 1}`; $('passBar').style.width = Math.round(into / AS.PASS_XP * 100) + '%';
+    let h = ''; for (let n = 1; n <= 30; n++) { const R = AS.passReward(n); h += `<div class="pl${n <= lv ? ' ok' : n === lv + 1 ? ' next' : ''}"><u>NÍVEL ${n}</u>${R.t === 'cor' ? `<i style="background:#${R.c.toString(16).padStart(6, '0')}"></i>` : `<span>${R.ic}</span>`}<div>${esc(R.nome)}</div></div>`; }
+    $('passTrack').innerHTML = h;
+    const T = P.titulos || [];
+    $('titulos').innerHTML = T.length ? [''].concat(T).map(t => `<button class="kit${(P.titulo || '') === t ? ' sel' : ''}" data-t="${esc(t)}" style="text-align:left;color:#fff"><b>${t ? '“' + esc(t) + '”' : 'Sem título'}</b></button>`).join('') : '<div class="empty">Os títulos vêm nos níveis 3, 8, 14, 18, 24 e 28 do passe.</div>';
+  }
+  $('titulos').onclick = e => { const b = e.target.closest('[data-t]'); if (!b) return; P.titulo = b.dataset.t; AS.saveProfile(P); renderPasse(); renderTopo(); };
   function renderLoja() { AS.shopUI($('loja'), P, () => { AS.saveProfile(P); renderTopo(); }); }
   async function renderRanking() {
     const tb = $('rankB');
@@ -84,7 +97,7 @@
   document.querySelectorAll('.nav button').forEach(b => b.onclick = () => {
     document.querySelectorAll('.nav button').forEach(x => x.classList.toggle('sel', x === b));
     document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === 'p-' + b.dataset.p));
-    if (b.dataset.p === 'soldado') renderSoldado(); if (b.dataset.p === 'loja') renderLoja(); if (b.dataset.p === 'ranking') renderRanking();
+    if (b.dataset.p === 'soldado') renderSoldado(); if (b.dataset.p === 'loja') renderLoja(); if (b.dataset.p === 'passe') renderPasse(); if (b.dataset.p === 'ranking') renderRanking();
   });
   const ir = url => { location.href = url; };
   $('playBtn').onclick = () => ir('online.html?criar=1');
@@ -183,7 +196,8 @@
     renderAmigos();
   });
 
-  function renderTudo() { renderTopo(); renderAmigos(); }
+  function bonusDiario() { const b = AS.daily(P); if (!b) return; AS.saveProfile(P); toast(`🎁 Bônus de entrada: <b>${AS.money(b.v)}</b> · ${b.seq} dia${b.seq > 1 ? 's' : ''} seguido${b.seq > 1 ? 's' : ''}` + (b.seq < 7 ? ' · volte amanhã para ganhar mais' : ' · bônus máximo!'), 5000); }
+  function renderTudo() { P = AS.loadProfile(); bonusDiario(); renderTopo(); renderAmigos(); }
 
   /* ---------------- ligação com a conta ---------------- */
   if (C) {

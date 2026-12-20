@@ -753,6 +753,15 @@ function gunModel(kind, col = 0x1e1f1c, parts = {}) {
   else if (kind === 'rpg') { const tb = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 1.1, 10), gunMat(0x4b5530)); tb.rotation.x = Math.PI / 2; tb.position.set(0, .03, -.2); g.add(tb); const wh = new THREE.Mesh(new THREE.ConeGeometry(.09, .26, 8), gunMat(0x3a3a30)); wh.rotation.x = -Math.PI / 2; wh.position.set(0, .03, -.9); g.add(wh); add(.05, .14, .06, 0, -.1, -.1, m2); add(.05, .14, .06, 0, -.1, .1, m2); add(.04, .07, .1, -.07, .1, -.25, m2); mz = -1.05; }
   else if (kind === 'mpistol') { add(.06, .09, .3, 0, 0, -.1); add(.055, .16, .07, 0, -.1, 0, m2); add(.05, .16, .06, 0, -.22, 0, m2); add(.03, .03, .08, 0, .01, -.29); mz = -.34; top = .06; }
   else if (kind === 'dmr') { add(.07, .1, .85, 0, 0, -.25); add(.06, .14, .26, 0, -.02, .3, m2); add(.05, .15, .07, 0, -.12, -.05); add(.035, .035, .3, 0, .01, -.8); mz = -.95; }
+  else if (kind === 'fal') { add(.075, .11, .78, 0, 0, -.22); add(.06, .15, .26, 0, -.02, .3, m2); add(.055, .2, .09, 0, -.15, -.06, m2); add(.06, .07, .26, 0, -.01, -.42, m2); add(.035, .035, .34, 0, .02, -.76); add(.05, .05, .07, 0, .02, -.95, sightMat); mz = -1.0; }
+  else if (kind === 'vetor') { add(.075, .15, .38, 0, -.02, -.1); add(.05, .22, .06, 0, -.2, -.02, m2); add(.05, .1, .05, 0, -.1, .1, m2); add(.05, .05, .18, 0, .09, -.02, m2); add(.035, .035, .12, 0, .01, -.35); mz = -.42; top = .13; }
+  else if (kind === 'auto12') { add(.085, .1, .8, 0, 0, -.22); add(.07, .13, .25, 0, -.03, .3, m2); const dr = new THREE.Mesh(new THREE.CylinderGeometry(.1, .1, .08, 10), m2); dr.rotation.z = Math.PI / 2; dr.position.set(0, -.13, -.1); g.add(dr); add(.06, .06, .3, 0, -.06, -.4, m2); mz = -.66; }
+  else if (kind === 'besta') { add(.06, .07, .7, 0, 0, -.15, gunMat(0x4a3423)); add(.55, .035, .05, 0, .02, -.46); add(.05, .13, .22, 0, -.04, .26, m2); add(.05, .14, .06, 0, -.11, 0, m2); add(.015, .015, .5, 0, .05, -.2, lam({ color: 0xd8d8d0 })); mz = -.52; top = .1; }
+  else if (kind === 'rotativa') { add(.13, .15, .4, 0, -.02, 0, m2); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2, b = new THREE.Mesh(new THREE.CylinderGeometry(.016, .016, .6, 6), m); b.rotation.x = Math.PI / 2; b.position.set(Math.cos(a) * .045, Math.sin(a) * .045, -.48); g.add(b); } add(.12, .12, .05, 0, 0, -.2, sightMat); add(.12, .12, .04, 0, 0, -.76, sightMat); add(.06, .16, .07, 0, -.14, .12, m2); add(.16, .16, .2, -.02, -.16, -.02, m2); mz = -.8; top = .12; }
+  else if (kind === 'pesada') { add(.085, .1, 1.1, 0, 0, -.3); add(.08, .17, .34, 0, -.03, .35, m2); add(.04, .04, .5, 0, .01, -1.05); add(.09, .07, .1, 0, .01, -1.32, sightMat); const sc = new THREE.Mesh(new THREE.CylinderGeometry(.058, .058, .42, 8), sightMat); sc.rotation.x = Math.PI / 2; sc.position.set(0, .11, -.14); g.add(sc); add(.02, .2, .02, -.07, -.13, -.7, m2); add(.02, .2, .02, .07, -.13, -.7, m2); mz = -1.38; }
+  else if (kind === 'deagle') { add(.07, .11, .36, 0, .01, -.12); add(.06, .18, .08, 0, -.11, .02, m2); add(.035, .03, .1, 0, .0, -.34, sightMat); mz = -.32; top = .08; }
+  else if (kind === 'duplas') { add(.055, .085, .28, .07, 0, -.1); add(.05, .15, .065, .07, -.1, 0, m2); add(.055, .085, .28, -.07, 0, -.1); add(.05, .15, .065, -.07, -.1, 0, m2); mz = -.26; top = .06; }
+  else if (kind === 'facao') { add(.02, .075, .52, 0, .01, -.32, lam({ color: 0xc4c8cc })); add(.02, .04, .16, 0, .04, -.62, lam({ color: 0xc4c8cc })); add(.04, .07, .16, 0, -.01, .02, gunMat(0x5a3a22)); add(.07, .025, .03, 0, 0, -.06, m2); mz = -.6; }
   else { add(.08, .09, .85, 0, 0, -.25); add(.07, .12, .25, 0, -.03, .28, m2); add(.06, .06, .4, 0, -.07, -.35, m2); mz = -.7; }
   // peças visíveis
   const sight = parts.sight || 'iron';
@@ -762,6 +771,13 @@ function gunModel(kind, col = 0x1e1f1c, parts = {}) {
     if (parts.barrel === 'sil') { const s = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, .22, 8), sightMat); s.rotation.x = Math.PI / 2; s.position.set(0, .01, mz - .1); g.add(s); mz -= .22; }
     else if (parts.barrel === 'comp') { add(.06, .06, .08, 0, .01, mz - .03, sightMat); mz -= .07; }
     if (parts.mag === 'ext' && kind !== 'shotgun' && kind !== 'revolver') add(.05, .12, .07, 0, -.24, -.05, m2);
+    else if (parts.mag === 'tambor') { const dr = new THREE.Mesh(new THREE.CylinderGeometry(.085, .085, .07, 10), m2); dr.rotation.z = Math.PI / 2; dr.position.set(0, -.2, -.06); g.add(dr); }
+    if (sight === 'acog') { add(.05, .06, .16, 0, top + .03, -.08, sightMat); }
+    else if (sight === 'scope6' && !(WEAP[kind] || {}).scope) { const sc = new THREE.Mesh(new THREE.CylinderGeometry(.046, .046, .36, 8), sightMat); sc.rotation.x = Math.PI / 2; sc.position.set(0, top + .035, -.1); g.add(sc); }
+    if (parts.barrel === 'longo') { add(.03, .03, .2, 0, .01, mz - .1); mz -= .2; }
+    if (parts.laser === 'laser') { add(.03, .03, .1, .045, -.01, -.36, sightMat); const d = new THREE.Mesh(new THREE.BoxGeometry(.012, .012, .01), dotMat); d.position.set(.045, -.01, -.415); g.add(d); }
+    if (parts.grip === 'bipe') { add(.015, .16, .015, -.05, -.12, mz + .25, m2); add(.015, .16, .015, .05, -.12, mz + .25, m2); }
+    if (parts.stock === 'pesada') add(.065, .1, .1, 0, -.05, .42, m2);
     if (parts.grip === 'vert') add(.035, .12, .04, 0, -.1, -.4, m2); else if (parts.grip === 'angle') add(.04, .06, .1, 0, -.07, -.4, m2);
   }
   const muzzle = new THREE.Object3D(); muzzle.position.set(0, .01, mz); g.add(muzzle); g.userData.muzzle = muzzle;
@@ -1584,7 +1600,7 @@ function resetMatch() {
   if (TM() && SET.split === 'manual') BOTS.forEach(b => { if (!b.active) return; const n0 = AG.filter(a => a.active && a.team === 0).length, n1 = AG.filter(a => a.active && a.team === 1).length; b.team = n0 <= n1 ? 0 : 1; });
   if (mode === 'coop') AG.forEach(a => a.team = 0);
   if (NAV.map !== MAPID) { try { navBuild(); } catch (e) { NAV.cells = null; } }
-  matchId++; supplyT = 75; DOGS.forEach(d => { d.on = false; d.g.visible = false; }); npcReset(); objReset(); mxReset(); AG.forEach(a => { if (a.drone) endDrone(a, ''); a.droneReady = false; a.droneC = null; a.civK = a.facK = 0; a.kills = a.deaths = a.shots = a.hits = a.heads = a.zk = 0; a.streak = a.bestStreak = a.zs = 0; a.med = 1; a.markT = 0; a.won = false; if (a.char) a.char.setColor(agColor(a)); a.mk.material.color.set(agColor(a)); if (a.active) spawn(a, true); else { a.alive = false; a.body.visible = false; } });
+  matchId++; supplyT = 75; DOGS.forEach(d => { d.on = false; d.g.visible = false; }); npcReset(); objReset(); mxReset(); AG.forEach(a => { if (a.drone) endDrone(a, ''); a.droneReady = false; a.droneC = null; a.civK = a.facK = 0; a.kills = a.deaths = a.shots = a.hits = a.heads = a.zk = 0; a.wkills = {}; a.abN = a.ultN = 0; a.streak = a.bestStreak = a.zs = 0; a.med = 1; a.markT = 0; a.won = false; if (a.char) a.char.setColor(agColor(a)); a.mk.material.color.set(agColor(a)); if (a.active) spawn(a, true); else { a.alive = false; a.body.visible = false; } });
   PICK.forEach(k => { if (k.drop !== undefined) { k.active = false; k.mesh.visible = k.ring.visible = false; k.dead = true; } else { k.active = true; k.mesh.visible = k.ring.visible = true; } });
   BARRELS.forEach(b => { b.alive = true; b.m.visible = true; b.o.off = false; b.hp = 30; });
   CRATES.forEach(c => { c.alive = true; c.m.visible = true; c.o.off = false; c.hp = 55; });
@@ -1609,18 +1625,20 @@ function endMatch() {
     else if (mode === 'br') { const v = AG.filter(a => a.active && a.alive).sort((x, y) => y.kills - x.kills); modeWin = { ag: v[0] || null }; }
   }
   const prev = state; state = 'end';
-  const L = standings(), top = L[0];
+  const L = standings(), top = L[0], mvp = mvpOf();
   sfx('go');
   AG.forEach(p => {
     if (p.bot || !p.active) return;
     p.won = modeWin ? (modeWin.team !== undefined ? p.team === modeWin.team : p === modeWin.ag) : mode === 'coop' ? false : TM() ? TSCORE(p.team) > TSCORE(1 - p.team) : p === top && !(L[1] && L[1].kills === top.kills);
     vib(p, p.won ? [80, 60, 80, 60, 200] : 400);
-    const r = { cap: Math.floor(p.caps || 0), civ: p.civK | 0, fac: p.facK | 0, abates: mode === 'coop' ? p.zk : p.kills, mortes: p.deaths, tiros: p.shots, acertos: p.hits, cabeca: p.heads, vitoria: p.won ? 1 : 0, modo: mode, onda: wave, serie: p.bestStreak | 0 };
+    const r = { cap: Math.floor(p.caps || 0), civ: p.civK | 0, fac: p.facK | 0, abates: mode === 'coop' ? p.zk : p.kills, mortes: p.deaths, tiros: p.shots, acertos: p.hits, cabeca: p.heads, vitoria: p.won ? 1 : 0, modo: mode, onda: wave, serie: p.bestStreak | 0, wk: p.wkills || {}, hab: p.abN | 0, ult: p.ultN | 0, mvp: p === mvp ? 1 : 0 };
     if (ROLE === 'tv') { if (p.net) PEV(p, ['fim', r]); else send(p, Object.assign({ t: 'fim' }, r)); } else if (p.i === ME) addStats(r); else PEV(p, ['fim', r]);
   });
   onStateChange(prev, state);
 }
-function addStats(r) { const P = AS.loadProfile(); const g = AS.applyResult(P, r); AS.saveProfile(P); if (typeof PROF !== 'undefined') PROF = P; const e = $('ganho'); if (e) e.textContent = `+ ${AS.money(g)} nesta partida · saldo ${AS.money(P.dinheiro)}` + (P.subiu ? ` · 🎖️ PROMOVIDO A ${P.subiu.toUpperCase()}` : '') + ((P.missOk || []).length ? ` · 🎯 ${P.missOk.join(' · ')}` : ''); pushProf && pushProf(); }
+const mvpScore = a => (mode === 'coop' ? a.zk : a.kills * 3) + (a.heads | 0) + Math.floor(a.caps || 0) * 4 - a.deaths;
+function mvpOf() { let best = null, bs = -1e9; AG.forEach(a => { if (!a.active) return; const v = mvpScore(a); if (v > bs) { bs = v; best = a; } }); return bs > 0 ? best : null; }
+function addStats(r) { const P = AS.loadProfile(); const g = AS.applyResult(P, r); AS.saveProfile(P); if (typeof PROF !== 'undefined') PROF = P; const e = $('ganho'); if (e) e.textContent = `+ ${AS.money(g)} nesta partida · saldo ${AS.money(P.dinheiro)}` + (P.subiu ? ` · 🎖️ PROMOVIDO A ${P.subiu.toUpperCase()}` : '') + ((P.missOk || []).length ? ` · 🎯 ${P.missOk.join(' · ')}` : '') + ((P.mastUp || []).length ? ` · 🔫 MAESTRIA ${P.mastUp.join(', ')}` : '') + ((P.passeUp || []).length ? ` · 🎟️ PASSE nível ${P.passeUp[P.passeUp.length - 1].n}: ${P.passeUp.map(x => x.nome).join(', ')}` : '') + (r.mvp ? ' · ⭐ VOCÊ FOI O DESTAQUE' : ''); pushProf && pushProf(); }
 let supplyT = 75;
 const rewardOf = a => AS.reward({ cap: Math.floor(a.caps || 0), civ: a.civK | 0, fac: a.facK | 0, modo: mode, abates: mode === 'coop' ? a.zk : a.kills, cabeca: a.heads, vitoria: a.won ? 1 : 0, onda: wave, serie: a.bestStreak | 0 });
 function endScreen() {
@@ -1632,7 +1650,10 @@ function endScreen() {
   else if (TM()) { const s0 = TSCORE(0), s1 = TSCORE(1); title = s0 === s1 ? 'EMPATE' : `EQUIPE ${AS.TEAMNOME[s0 > s1 ? 0 : 1]} VENCEU`; col = s0 === s1 ? '#fff' : AS.TEAMCOL[s0 > s1 ? 0 : 1]; }
   else if (top) { const tie = L[1] && L[1].kills === top.kills; title = tie ? 'EMPATE' : `${top.name} VENCEU`; col = tie ? '#fff' : agColor(top); }
   $('winT').textContent = title; $('winT').style.color = col;
-  $('stats').innerHTML = `<table class="rank"><tr><th></th><th>Jogador</th><th>${mode === 'coop' ? 'Zumbis' : 'Abates'}</th><th>Mortes</th>${ROLE !== 'client' ? '<th>Ganhou</th>' : ''}</tr>` + L.map((a, k) => `<tr style="--c:${agColor(a)}"${a.i === ME ? ' class="me"' : ''}><td>${k + 1}º</td><td><b>${esc(a.name)}</b></td><td>${mode === 'coop' ? a.zk : a.kills}</td><td>${a.deaths}</td>${ROLE !== 'client' ? `<td style="color:#7ee06a">${a.bot ? '—' : AS.money(rewardOf(a))}</td>` : ''}</tr>`).join('') + '</table>';
+  const mv = mvpOf(), hs = AG.filter(a => a.active).sort((a, b) => (b.heads | 0) - (a.heads | 0))[0], sq = AG.filter(a => a.active).sort((a, b) => (b.bestStreak | 0) - (a.bestStreak | 0))[0];
+  const medal = (ic, t, a, v) => a && v > 0 ? `<span class="medal">${ic} <b style="color:${agColor(a)}">${esc(a.name)}</b><small>${t} · ${v}</small></span>` : '';
+  const medals = ROLE === 'client' ? (mv ? medal('⭐', 'DESTAQUE', mv, mode === 'coop' ? mv.zk : mv.kills) : '') : medal('⭐', 'DESTAQUE', mv, mv ? (mode === 'coop' ? mv.zk : mv.kills) : 0) + medal('🎯', 'NA CABEÇA', hs, hs ? hs.heads | 0 : 0) + medal('🔥', 'MAIOR SEQUÊNCIA', sq, sq ? sq.bestStreak | 0 : 0);
+  $('stats').innerHTML = (medals ? `<div class="medals">${medals}</div>` : '') + `<table class="rank"><tr><th></th><th>Jogador</th><th>${mode === 'coop' ? 'Zumbis' : 'Abates'}</th><th>Mortes</th>${ROLE !== 'client' ? '<th>Ganhou</th>' : ''}</tr>` + L.map((a, k) => `<tr style="--c:${agColor(a)}"${a.i === ME ? ' class="me"' : ''}><td>${k + 1}º</td><td><b>${esc(a.name)}</b></td><td>${mode === 'coop' ? a.zk : a.kills}</td><td>${a.deaths}</td>${ROLE !== 'client' ? `<td style="color:#7ee06a">${a.bot ? '—' : AS.money(rewardOf(a))}</td>` : ''}</tr>`).join('') + '</table>';
   $('endHost').style.display = ROLE === 'host' ? '' : 'none'; $('endGuest').style.display = ROLE === 'host' ? 'none' : '';
 }
 
@@ -1698,7 +1719,7 @@ function fire(p) {
   if (st.mag <= 0) { p.burstN = 0; if (st.res > 0) startReload(p); else if (!p.prevF) { sfx('empty'); note(p, 'SEM MUNIÇÃO — TROQUE DE ARMA'); } p.cd = .25; return; }
   if (W.proj) return launchProj(p, W, st);
   st.mag--; p.cd = W.rate; p.shots++; p.cloakT = 0; p.flashT = .05; p.sprint = false; p.firedT = 2; if (!W.silent) p.loudT = 2; p.healT = 0;
-  sfxAt('shot' + W.snd, p.pos, (W.silent ? .35 : W.snd === 4 ? 1 : .85), p);
+  sfxAt(W.snd < 0 ? 'zip' : 'shot' + W.snd, p.pos, (W.silent ? .35 : W.snd === 4 ? 1 : .85), p);
   EV(['mf', p.i]);
   eye(p, eyeV);
   const muzzle = p.drone ? eyeV.clone().add(new THREE.Vector3(0, -.15, 0)) : p.gun3 ? p.gun3.userData.muzzle.getWorldPosition(new THREE.Vector3()) : eyeV.clone();
@@ -1745,7 +1766,7 @@ function fire(p) {
     }
   }
   lagRestore(rw);
-  const kick = W.kick * (.7 + Math.random() * .6) * (p.crouch ? .7 : 1) * (p.ads > .5 ? .7 : 1);
+  const kick = W.kick * (.7 + Math.random() * .6) * (p.crouch ? .7 * (W.kickC || 1) : 1) * (p.ads > .5 ? .7 : 1);
   p.rec = Math.min(.2, p.rec + kick); PEV(p, ['kk', +kick.toFixed(4)]);
   if (!p.remote) p.yaw += (Math.random() - .5) * W.kick * .5;
   p.kickBack = .06;
@@ -1819,7 +1840,7 @@ function damage(v, d, a, what, from, quiet) {
   if (mode === 'inf') { v.rt = 2.5; if (!v.inf) infect(v); }
   if (v.bomb && MX.sd) { MX.sd.bombDrop = v.pos.clone(); v.bomb = false; }
   if (a && a !== v) {
-    a.kills++; opsOnKill(a, v); if (a.drone && !a.drone.end) { a.drone.kills++; a.drone.end = .8; } if (TM()) teamK[a.team]++; KST[what] = (KST[what] || 0) + 1;
+    a.kills++; opsOnKill(a, v); { const wid = WBYNAME[what]; if (wid) (a.wkills || (a.wkills = {}))[wid] = (a.wkills[wid] | 0) + 1; } if (a.drone && !a.drone.end) { a.drone.kills++; a.drone.end = .8; } if (TM()) teamK[a.team]++; KST[what] = (KST[what] || 0) + 1;
     a.streak = (a.streak | 0) + 1; a.bestStreak = Math.max(a.bestStreak | 0, a.streak); streakReward(a, a.streak);
     vib(a, [30, 40, 60]); note(a, 'ABATE  +1');
     feed(`${agLabel(a)} ✕ ${agLabel(v)} · ${what}`);
@@ -2371,6 +2392,7 @@ function sendRoster() {
   if (ROLE === 'host' && typeof onRoster === 'function') onRoster(list);
 }
 const ANIMS = ['', 'parado', 'andar', 'correr', 'agachar', 'agachar_andar', 'pular', 'deslizar', 'mirar', 'tirolesa', 'curar'];
+const WBYNAME = Object.fromEntries(Object.entries(WEAP).map(([k, w]) => [w.name, k]));
 const WIDS = Object.keys(WEAP), THK = ['grenade', 'molotov', 'smoke', 'flash', 'flare', 'lgren', 'rocket'];
 let BASEPICK = 0;
 const r2 = v => Math.round(v * 100) / 100;
@@ -3206,7 +3228,7 @@ function msRender() {
   const el = $('msBody');
   if (MS.tab === 'pers') {
     el.innerHTML = `<label class="fld">Nome<input class="tx" id="msNome" maxlength="16" value="${esc(PROF.nome)}"></label>
-      <div class="grid3">${AS.charsLivres().map(c => `<button class="ch${c.id === PROF.char ? ' sel' : ''}" data-c="${c.id}"><img src="assets/chars/${c.id}.webp" alt=""><b>${c.nome}</b><small>${esc(c.desc)}</small></button>`).join('')}</div>
+      <div class="grid3">${AS.charsLivres().map(c => `<button class="ch${c.id === PROF.char ? ' sel' : ''}" data-c="${c.id}"><img src="assets/chars/${c.id}.webp" alt=""><b>${c.nome}</b><small style="color:${AS.opOf(c.id).cor};font-weight:700;letter-spacing:1px">${AS.opOf(c.id).papel}</small><small>${esc(c.desc)}</small></button>`).join('')}</div>${(AS.opCSS(), AS.opCard(PROF.char))}
       <div class="st4">${[['Partidas', PROF.stats.partidas], ['Vitórias', PROF.stats.vitorias], ['Abates', PROF.stats.abates], ['Mortes', PROF.stats.mortes], ['Precisão', (PROF.stats.tiros ? Math.round(PROF.stats.acertos / PROF.stats.tiros * 100) : 0) + '%']].map(([a, b]) => `<div><b>${b}</b><span>${a}</span></div>`).join('')}</div>`;
     $('msNome').onchange = e => { PROF.nome = e.target.value.trim().slice(0, 16) || 'Soldado'; save(); };
   } else if (MS.tab === 'loja') {
@@ -3221,12 +3243,14 @@ function msRender() {
     if (isW) {
       const list = (MS.slot === 'pri' ? AS.PRI : AS.SEC).map(id => [id, WEAP[id].name + (AS.owns(PROF, id) ? '' : ' 🔒 ' + AS.money(AS.SHOP.weapons[id]))]);
       h += `<div class="ops">${opts(list, W.id, 'w')}</div>`;
-      ['sight', 'barrel', 'mag', 'grip', 'skin'].forEach(part => {
+      const ML = AS.mastery(PROF, W.id);
+      h += `<div class="prow"><span>Maestria</span><div class="ops"><span class="mast"><b>NÍVEL ${ML.lv}</b> · ${ML.k} abates${ML.ate ? ' · próximo nível com ' + ML.ate : ' · MÁXIMO'}<i style="width:${ML.ate ? Math.round((ML.k - ML.de) / (ML.ate - ML.de) * 100) : 100}%"></i></span></div></div>`;
+      AS.WPARTS.concat('skin').forEach(part => {
         if (!AS.partAllowed(W.id, part)) return;
-        h += `<div class="prow"><span>${AS.PARTS[part].nome}</span><div class="ops">${AS.PARTS[part].ops.map(o => `<button class="op${(W[part] || AS.PARTS[part].ops[0].id) === o.id ? ' sel' : ''}" data-part="${part}" data-v="${o.id}">${part === 'skin' ? `<i class="sw" style="background:#${o.c.toString(16).padStart(6, '0')}"></i>` : ''}${esc(o.nome)}${part === 'skin' && !AS.owns(PROF, 'skin:' + o.id) ? ' 🔒' : ''}</button>`).join('')}</div></div>`;
+        h += `<div class="prow"><span>${AS.PARTS[part].nome}</span><div class="ops">${AS.PARTS[part].ops.filter(o => AS.opOk(W.id, o)).map(o => `<button class="op${(W[part] || AS.PARTS[part].ops[0].id) === o.id ? ' sel' : ''}" data-part="${part}" data-v="${o.id}">${part === 'skin' ? `<i class="sw" style="background:#${o.c.toString(16).padStart(6, '0')}"></i>` : ''}${esc(o.nome)}${part === 'skin' && AS.skinLock(PROF, W.id, o) ? ' 🔒 ' + AS.skinLock(PROF, W.id, o) : ''}</button>`).join('')}</div></div>`;
       });
       if (WEAP[W.id].scope) h += `<p class="obs">A sniper usa a luneta própria.</p>`;
-      if (WEAP[W.id].melee) h += `<p class="obs">A faca não leva peças: ataque corpo a corpo, ${WEAP.knife.dmg} de dano.</p>`;
+      if (WEAP[W.id].melee) h += `<p class="obs">Arma branca não leva peças: ataque corpo a corpo, ${WEAP[W.id].dmg} de dano.</p>`;
       else h += `<h4>Números da arma <small>cinza = sem peças · cor = com as peças</small></h4>${bars(W.id, W)}`;
     } else {
       const C = MS.slot === 'exp' ? AS.EXP : AS.TAC;
@@ -3258,8 +3282,8 @@ $('msBody').addEventListener('click', e => {
   else if (d.kit) { MS.kit = +d.kit; MS.gunKey = ''; msGun(); }
   else if (d.slot) MS.slot = d.slot;
   else if (d.w && !AS.owns(PROF, d.w)) { MS.tab = 'loja'; }
-  else if (d.part === 'skin' && !AS.owns(PROF, 'skin:' + d.v)) { MS.tab = 'loja'; }
-  else if (d.w) { K[MS.slot] = { id: d.w, sight: 'iron', barrel: 'none', mag: 'std', grip: 'none', skin: K[MS.slot].skin || 'preto' }; save(); }
+  else if (d.part === 'skin' && !AS.skinOk(PROF, K[MS.slot].id, d.v)) { const o = AS.PARTS.skin.ops.find(x => x.id === d.v); if (o && o.p) MS.tab = 'loja'; else { toastMsg('🔒 Libera com ' + AS.skinLock(PROF, K[MS.slot].id, o) + ' desta arma'); return; } }
+  else if (d.w) { const sk = K[MS.slot].skin || 'preto'; K[MS.slot] = { id: d.w, sight: 'iron', barrel: 'none', mag: 'std', grip: 'none', skin: AS.skinOk(PROF, d.w, sk) ? sk : 'preto' }; save(); }
   else if (d.part) { K[MS.slot][d.part] = d.v; save(); }
   else if (d.x) { K[MS.slot] = d.x; save(); }
   else if (d.xs) { PROF.cross.style = d.xs; save(); }
@@ -5176,7 +5200,7 @@ const OPFX = {
     }, 1300 + k * 420);
   }
 };
-Object.assign(window.__AS, { WALLS, ZONES, opsUse, setChar, OPFX });
+Object.assign(window.__AS, { WALLS, ZONES, opsUse, setChar, OPFX, resetLoadout });
 function opsUse(p, slot) {
   if (state !== 'play' || !p.alive || p.drone || p.zip) return;
   const A = AS.opOf(p.charId)[slot]; if (!A || !OPFX[A.id]) return;
@@ -5278,6 +5302,8 @@ function opsVis(dt, t) {
 @keyframes ultp{to{box-shadow:0 0 18px 2px var(--opc,#ffd24a)}}
 .touchdev .abil{bottom:auto;top:calc(8% + env(safe-area-inset-top))}.touchdev .abil i s{display:none}
 .vp.small .abil i{width:34px;height:34px;font-size:16px}.vp.small .abil i.x{width:40px;height:40px}
+.mast{position:relative;display:block;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.07);font-size:13px;overflow:hidden;min-width:260px}.mast b{color:#ffd24a;font-family:Oswald,sans-serif;letter-spacing:1px}.mast i{position:absolute;left:0;bottom:0;height:3px;background:#ffd24a}
+.medals{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:0 0 12px}.medal{background:rgba(255,255,255,.08);border:1px solid rgba(255,210,74,.4);border-radius:12px;padding:8px 14px;font-size:15px}.medal small{display:block;font-size:11px;letter-spacing:1.5px;opacity:.7}
 .tb.cd{filter:brightness(.55)}.tb.rdy{box-shadow:0 0 12px 1px #ffd24a;border-color:#ffd24a}`; document.head.appendChild(s); })();
 function opsHUD(Hd, p) {
   if (!Hd.ab) {

@@ -96,6 +96,12 @@ table.rank td,table.rank th{padding:10px 12px;text-align:left;border-bottom:1px 
 table.rank tr.me td{background:rgba(255,210,74,.1)}
 .pos{font:700 18px Oswald,sans-serif;width:44px}
 .lojaBox{max-width:760px}
+.passHead{display:flex;align-items:center;gap:16px;margin-bottom:14px}.passHead b{font:700 26px Oswald,sans-serif;letter-spacing:2px;color:var(--ylw);display:block}.passHead small{opacity:.7;font-size:13px}
+.passBar{flex:1;height:12px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden}.passBar i{display:block;height:100%;background:linear-gradient(90deg,#ffd24a,#ff8a2a)}
+.passTrack{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.pl{position:relative;border:1px solid var(--ln);border-radius:12px;background:var(--pan);padding:10px 8px;text-align:center;font-size:12.5px;min-height:92px}
+.pl u{display:block;text-decoration:none;font:700 12px Oswald,sans-serif;letter-spacing:2px;opacity:.6}.pl span{display:block;font-size:24px;margin:4px 0}.pl.ok{border-color:var(--grn);background:rgba(95,208,74,.12)}.pl.ok::after{content:"✓";position:absolute;right:7px;top:5px;color:var(--grn);font-weight:700}
+.pl.next{border-color:var(--ylw);box-shadow:0 0 0 2px rgba(255,210,74,.25)}.pl i{display:inline-block;width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,.5);margin:5px 0}
 /* modal */
 .modal{position:fixed;inset:0;z-index:30;background:rgba(5,8,5,.85);display:none;align-items:center;justify-content:center;padding:16px}.modal.on{display:flex}
 .modal .card{width:min(420px,100%)}
@@ -155,7 +161,7 @@ table.rank tr.me td{background:rgba(255,210,74,.1)}
 <section id="hub" class="hide">
   <div class="top">
     <div class="logo">ARENA <em>SPLIT</em></div>
-    <nav class="nav"><button data-p="jogar" class="sel">JOGAR</button><button data-p="soldado">SOLDADO</button><button data-p="loja">LOJA</button><button data-p="ranking">RANKING</button></nav>
+    <nav class="nav"><button data-p="jogar" class="sel">JOGAR</button><button data-p="soldado">SOLDADO</button><button data-p="passe">PASSE</button><button data-p="loja">LOJA</button><button data-p="ranking">RANKING</button></nav>
     <div class="sp"></div>
     <div class="chip cash">💰 <span id="cash">R$ 0</span></div>
     <div class="chip" id="rkChip" title="Patente">🎖️ <span id="rkNome"></span><span class="xp"><i id="rkBar"></i></span></div>
@@ -179,7 +185,7 @@ table.rank tr.me td{background:rgba(255,210,74,.1)}
             <button class="tile" id="tvBtn"><span class="ic">📺</span><b>MODO TV</b><small>Tela dividida na TV, celulares como controle</small></button>
             <button class="tile" id="soloBtn"><span class="ic">🤖</span><b>TREINO</b><small>Sozinho contra bots, sem pressa</small></button>
           </div>
-          <div class="miss"><h4>🎯 MISSÕES DE HOJE</h4><div id="missList"></div></div>
+          <div class="miss"><h4>🎯 MISSÕES DE HOJE</h4><div id="missList"></div><h4 style="margin-top:12px">📅 DESAFIOS DA SEMANA</h4><div id="weekList"></div></div>
         </div>
       </div>
     </div>
@@ -190,6 +196,14 @@ table.rank tr.me td{background:rgba(255,210,74,.1)}
       <div class="sec">KITS</div>
       <div class="kits" id="kits"></div>
       <p style="margin-top:16px"><button class="btn" id="editKits">🛠️ EDITAR KITS, PEÇAS E RETÍCULO</button></p>
+    </div>
+    <!-- PASSE -->
+    <div class="pane" id="p-passe">
+      <div class="sec" id="passT">🎟️ PASSE DE TEMPORADA</div>
+      <div class="passHead"><div><b id="passLv">NÍVEL 0</b><small id="passXp"></small></div><div class="passBar"><i id="passBar"></i></div></div>
+      <div class="passTrack" id="passTrack"></div>
+      <p class="empty">O XP do passe vem de cada partida, das missões do dia e dos desafios da semana. As recompensas caem sozinhas quando você sobe de nível. A temporada zera todo mês.</p>
+      <div class="sec">🏷️ TÍTULO</div><div id="titulos" class="kits"></div>
     </div>
     <!-- LOJA -->
     <div class="pane" id="p-loja"><div class="lojaBox" id="loja"></div></div>
