@@ -40,6 +40,7 @@ body{background:radial-gradient(ellipse at 70% 60%,#252d1d,#0e110b 70%)}
 .btn{position:fixed;border-radius:50%;display:flex;align-items:center;justify-content:center;text-align:center;font:700 13px Oswald,sans-serif;letter-spacing:1px;color:#fff;background:rgba(255,255,255,.13);border:2px solid rgba(255,255,255,.32);pointer-events:none;opacity:var(--op);transform:translate(-50%,-50%);line-height:1.05}
 .btn.on{background:rgba(255,255,255,.38);transform:translate(-50%,-50%) scale(.93)}
 .btn.lit{border-color:#ffd36b;background:rgba(255,211,107,.3)}
+.btn.cd{filter:brightness(.5)}.btn.rdy{border-color:#ffd24a;box-shadow:0 0 14px 2px #ffd24a}
 .btn[data-id=fire],.btn[data-id=fire2]{background:rgba(255,75,62,.55);border-color:#ff8a7f;font-size:17px}
 .btn[data-id=fire].on,.btn[data-id=fire2].on{background:rgba(255,75,62,.92)}
 .btn[data-id=gren]{background:rgba(110,140,60,.5);border-color:#a9c46a}.btn[data-id=heal]{background:rgba(70,160,70,.45);border-color:#8fe08a}
@@ -191,12 +192,12 @@ const cfg = Object.assign({}, DEF_CFG, store('as-cfg') || {});
 const BTN = [ // id, rótulo, x, y (fração da tela), tamanho px
   ['fire', 'ATIRAR', .885, .72, 112], ['ads', 'MIRA', .885, .38, 64], ['jump', 'PULAR', .735, .88, 66],
   ['crouch', 'AGACHAR', .625, .9, 60], ['reload', 'RECAR.', .735, .6, 56], ['gren', 'EXPLOS.', .755, .33, 58],
-  ['tac', 'COMPL.', .64, .5, 52], ['heal', 'CURAR', .58, .72, 52], ['swap', 'TROCA', .955, .16, 50], ['mount', 'MONTAR', .955, .4, 50], ['fire2', 'ATIRAR', .1, .4, 84]
+  ['tac', 'COMPL.', .64, .5, 52], ['heal', 'CURAR', .58, .72, 52], ['swap', 'TROCA', .955, .16, 50], ['mount', 'MONTAR', .955, .4, 50], ['ab1', '①', .5, .88, 54], ['ab2', '②', .5, .66, 54], ['ult', '★', .83, .17, 58], ['fire2', 'ATIRAR', .1, .4, 84]
 ];
 function defLayout() { const b = {}; BTN.forEach(([id, , x, y, s]) => b[id] = { x, y, s }); return { mirror: false, op: .85, fire2: false, b }; }
 let L = store('as-hud') || defLayout();
 BTN.forEach(([id, , x, y, s]) => { if (!L.b[id]) L.b[id] = { x, y, s }; });
-const ROLE = { fire: 'f', fire2: 'f', ads: 'a', jump: 'j', crouch: 'c', reload: 'r', gren: 'g', swap: 's', tac: 't', heal: 'h', mount: 'm' };
+const ROLE = { fire: 'f', fire2: 'f', ads: 'a', jump: 'j', crouch: 'c', reload: 'r', gren: 'g', swap: 's', tac: 't', heal: 'h', mount: 'm', ab1: 'q', ab2: 'e', ult: 'x' };
 
 function buildButtons(host, editing) {
   host.innerHTML = BTN.filter(([id]) => id !== 'fire2' || L.fire2).map(([id, lab]) => `<div class="btn" data-id="${id}">${lab}</div>`).join('');
@@ -222,7 +223,7 @@ applyLayout();
 function inMoveZone(x) { return L.mirror ? x > innerWidth * .56 : x < innerWidth * .44; }
 
 /* ---------- entrada por toque (multitoque real) ---------- */
-const inp = { mx: 0, my: 0, sp: false, f: false, a: 0, ah: false, dx: 0, dy: 0, j: 0, r: 0, s: 0, c: 0, g: 0, t: 0, h: 0, m: 0 };
+const inp = { mx: 0, my: 0, sp: false, f: false, a: 0, ah: false, dx: 0, dy: 0, j: 0, r: 0, s: 0, c: 0, g: 0, t: 0, h: 0, m: 0, q: 0, e: 0, x: 0 };
 const touches = new Map();
 const stick = $('stick'), knob = $('knob'), R = 60;
 let editing = false, adsOn = false;
@@ -482,6 +483,10 @@ function render() {
   adsOn = !!m.ads;
   $('hp').querySelector('b').style.width = m.hp + '%'; $('hp').classList.toggle('low', m.hp <= 30);
   { const mb = document.querySelector('#touch [data-id=mount], .btn[data-id=mount]'); if (mb) { const lab = m.dk === 2 ? 'VOLTAR' : m.dk === 1 ? '🛸 DRONE' : 'MONTAR'; if (mb.textContent !== lab) mb.textContent = lab; mb.classList.toggle('dr', !!m.dk); } }
+  if (m.ab) { const O = AS.opOf(PROF.char), jam = !!m.ab[3];
+    [['ab1', 'q', 0], ['ab2', 'e', 1], ['ult', 'x', 2]].forEach(([id, k, i]) => { const el = document.querySelector(`#touch [data-id=${id}], .btn[data-id=${id}]`); if (!el) return;
+      const rdy = k === 'x' ? m.ab[2] >= 100 : !(m.ab[i] > 0), lab = O[k].ic + (k === 'x' ? (rdy ? '' : ' ' + m.ab[2] + '%') : rdy ? '' : ' ' + m.ab[i]);
+      if (el.textContent !== lab) el.textContent = lab; el.classList.toggle('cd', !rdy || jam); el.classList.toggle('rdy', k === 'x' && rdy && !jam); }); }
   $('score').textContent = m.mode === 'coop' ? `ONDA ${m.wave} · ${m.k} abates` : `${m.k} × ${m.ek}`;
   $('ammo').textContent = m.rl ? 'RECARREGANDO…' : `${m.w} ${m.mag}/${m.res}`;
   $('gren').textContent = '💣 ' + m.g + ' · ✚ ' + (m.med || 0);
@@ -533,12 +538,12 @@ function loop(now) {
   const quiet = now - lastHost;
   $('weak').classList.toggle('on', quiet > 2500);
   if (quiet > 5500) { lost('Sem resposta da TV. Reconectando…'); return; }
-  const key = `${inp.mx.toFixed(2)},${inp.my.toFixed(2)},${inp.sp},${inp.f},${inp.a},${inp.ah},${inp.j},${inp.r},${inp.s},${inp.c},${inp.g},${inp.t},${inp.h},${inp.m}`;
+  const key = `${inp.mx.toFixed(2)},${inp.my.toFixed(2)},${inp.sp},${inp.f},${inp.a},${inp.ah},${inp.j},${inp.r},${inp.s},${inp.c},${inp.g},${inp.t},${inp.h},${inp.m},${inp.q},${inp.e},${inp.x}`;
   const moved = inp.dx !== 0 || inp.dy !== 0;
   if (!moved && key === prevKey && now - lastSend < 150) return;
   if (now - lastSend < 12) return;
   const fl = (inp.f ? 1 : 0) | (inp.sp ? 2 : 0) | (inp.ah ? 4 : 0);
-  sendMsg([++seq, +inp.mx.toFixed(3), +inp.my.toFixed(3), fl, +inp.dx.toFixed(5), +inp.dy.toFixed(5), inp.j, inp.r, inp.s, inp.c, inp.a, inp.g, inp.h, inp.t, inp.m | 0]);
+  sendMsg([++seq, +inp.mx.toFixed(3), +inp.my.toFixed(3), fl, +inp.dx.toFixed(5), +inp.dy.toFixed(5), inp.j, inp.r, inp.s, inp.c, inp.a, inp.g, inp.h, inp.t, inp.m | 0, 0, inp.q, inp.e, inp.x]);
   inp.dx = inp.dy = 0; prevKey = key; lastSend = now;
 }
 requestAnimationFrame(loop);

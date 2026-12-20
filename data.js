@@ -13,6 +13,39 @@ AS.CHARS = [
   { id: 'bigode',  nome: 'Bigode',  desc: 'Gordão de bigode, boné para trás e mochila de saúde.', h: 1.72 },
   { id: 'albuquerque', nome: 'Ten Albuquerque', desc: 'Rosto escaneado, gandola camuflada e coturno. Exclusivo.', h: 1.80, exclusivo: true }
 ];
+/* ---------------- operadores: cada personagem tem um papel, 2 habilidades (recarga por tempo) e 1 suprema (carga) ----------------
+   q/e: { id, nome, ic, cd (s), desc }   x: { id, nome, ic, desc }  — a lógica de cada id está em game.js (opsUse) */
+AS.OPS = {
+  rainha: { papel: 'DUELISTA', cor: '#ff4d6d',
+    q: { id: 'dash', nome: 'IMPULSO', ic: '💨', cd: 10, desc: 'Arrancada rápida na direção em que você anda.' },
+    e: { id: 'clarao', nome: 'CLARÃO', ic: '✨', cd: 22, desc: 'Lança um clarão que cega quem estiver olhando.' },
+    x: { id: 'furia', nome: 'FÚRIA', ic: '🔥', desc: '10 s mais rápida, recarga veloz e cada abate cura 40 de vida.' } },
+  nordica: { papel: 'SENTINELA', cor: '#5ec8ff',
+    q: { id: 'muralha', nome: 'MURALHA', ic: '🧊', cd: 24, desc: 'Ergue uma parede de gelo que bloqueia tiros e passagem por 12 s.' },
+    e: { id: 'armadilha', nome: 'ARMADILHA', ic: '🪤', cd: 20, desc: 'Planta uma mina de proximidade onde você está.' },
+    x: { id: 'nevasca', nome: 'NEVASCA', ic: '❄️', desc: 'Tempestade numa área grande: inimigos ficam lentos e perdem vida.' } },
+  morena: { papel: 'BATEDORA', cor: '#ffb020',
+    q: { id: 'sonar', nome: 'SONAR', ic: '📡', cd: 22, desc: 'Pulso que revela inimigos próximos no radar e através das paredes.' },
+    e: { id: 'camuflagem', nome: 'CAMUFLAGEM', ic: '👻', cd: 24, desc: 'Fica quase invisível por 6 s. Atirar desfaz.' },
+    x: { id: 'aguia', nome: 'OLHO DE ÁGUIA', ic: '🦅', desc: 'Revela todos os inimigos do mapa para a sua equipe por 8 s.' } },
+  tanque: { papel: 'VANGUARDA', cor: '#ff8a2a',
+    q: { id: 'escudo', nome: 'ESCUDO', ic: '🛡️', cd: 22, desc: 'Por 5 s você recebe só 40% do dano.' },
+    e: { id: 'investida', nome: 'INVESTIDA', ic: '🐂', cd: 16, desc: 'Corre em linha reta derrubando e ferindo quem estiver na frente.' },
+    x: { id: 'terremoto', nome: 'TERREMOTO', ic: '💥', desc: 'Golpeia o chão: dano e atordoamento em volta.' } },
+  vareta: { papel: 'CONTROLADOR', cor: '#b46bff',
+    q: { id: 'cortina', nome: 'CORTINA', ic: '🌫️', cd: 18, desc: 'Fumaça instantânea no ponto em que você mira.' },
+    e: { id: 'interferencia', nome: 'INTERFERÊNCIA', ic: '📵', cd: 26, desc: 'Pulso que desliga radar e habilidades dos inimigos próximos por 6 s.' },
+    x: { id: 'bombardeio', nome: 'BOMBARDEIO', ic: '✈️', desc: 'Ataque aéreo em linha sobre o ponto em que você mira.' } },
+  bigode: { papel: 'SUPORTE', cor: '#4fd17a',
+    q: { id: 'cura', nome: 'ZONA DE CURA', ic: '💚', cd: 24, desc: 'Área que cura você e os aliados por 8 s.' },
+    e: { id: 'estimulante', nome: 'ESTIMULANTE', ic: '⚡', cd: 22, desc: 'Você e aliados próximos correm e recarregam mais rápido por 6 s.' },
+    x: { id: 'ressuprimento', nome: 'RESSUPRIMENTO', ic: '📦', desc: 'Vida e colete cheios para a equipe por perto e uma caixa de arma pesada.' } },
+  albuquerque: { papel: 'COMANDANTE', cor: '#d9c48f',
+    q: { id: 'sinalizador', nome: 'SINALIZADOR', ic: '🎇', cd: 22, desc: 'Marca os inimigos em volta do ponto em que você mira.' },
+    e: { id: 'cao', nome: 'CÃO DE GUERRA', ic: '🐕', cd: 40, desc: 'Solta um cão que caça o inimigo mais próximo.' },
+    x: { id: 'morteiro', nome: 'FOGO DE MORTEIRO', ic: '🎯', desc: 'Cinco granadas de morteiro caem no ponto em que você mira.' } }
+};
+AS.opOf = id => AS.OPS[id] || AS.OPS.rainha;
 // personagens exclusivos: só aparecem para a conta que tem o direito (lista vem do servidor ao entrar)
 AS.exclusivos = (() => { try { return JSON.parse(localStorage.getItem('as-excl')) || []; } catch (e) { return []; } })();
 AS.podeChar = id => { const c = AS.CHARS.find(x => x.id === id); return !!c && (!c.exclusivo || AS.exclusivos.includes(id)); };
