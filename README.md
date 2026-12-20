@@ -86,3 +86,22 @@ Celular ↔ TV por WebRTC (PeerJS). O pareamento usa o servidor público do Peer
 - `arena_exclusivos (email, personagem)` define quem pode escolher cada personagem exclusivo (`exclusivo: true` em `AS.CHARS`).
 - Ten Albuquerque (`assets/chars/albuquerque.glb`): cabeça escaneada + corpo no estilo do jogo, gerado por
   `tools/blender/albuquerque.py` (roda sem interface: `python3.11 albuquerque.py <scan.obj> <saída>` com `pip install bpy`).
+
+
+## v13 — reformulação
+- **Visual estilizado**: texturas chapadas e saturadas (`vivid`, `noise`), luz "assada" por vértice no mapa mesclado
+  (`mergeStatic`), céu e luz mais limpos, contorno vermelho nos inimigos (`setOutline` em chars.js; médio/alto/ultra, fora da TV).
+- **Operadores** (`AS.OPS` em data.js, bloco OPERADORES em game.js): cada personagem tem papel, 2 habilidades com recarga
+  (Q e E) e uma suprema com carga (X). Paredes, zonas, anéis e estados vão no snapshot (`op`, bits do agente, `me.ab`).
+  Bots usam (`opsBot`). No celular: botões ①, ② e ★ (online e controle da TV).
+- **Arsenal**: 23 armas (`AS.WEAP`), peças novas (munição, coronha, acessório, lunetas, canos, pentes, bipé — `AS.WPARTS`),
+  maestria por arma (`AS.mastery`) que libera cores só daquela arma.
+- **Mundo interativo**: portas que abrem (V / MONTAR), vidros e tábuas quebráveis (`brk`, uma malha instanciada por tipo),
+  teleportes (`teleport`), postos de munição (`station`). Bots abrem portas e quebram o que estiver no caminho.
+- **Mapa novo**: CIDADELA (`buildCidadela`, 120 × 120 m): 3 corredores, pontos A e B, praça, passarelas.
+- **Modo novo**: CORRIDA ARMADA (`gg`): cada abate troca de arma; vence quem matar com o facão.
+- **Progressão**: passe de temporada mensal com 30 níveis (`AS.pass*`), desafios da semana (`AS.weekly`), bônus de
+  entrada diária (`AS.daily`), destaque da partida e medalhas no fim, abates múltiplos.
+- Teclas: Q/E habilidades, X suprema, Z alterna mira, 3 ou roda do mouse troca de arma.
+- Testes novos em `/home/claude/test`: `tops.py` (habilidades), `tbrk.py` (portas/vidros), `tarsenal.py`, `tgg.py`,
+  `ttv.py` (TV + celular), `tdraw.py` (chamadas de desenho antes × depois).

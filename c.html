@@ -404,7 +404,7 @@ fetch('/api/turn', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then
 let fails = 0, connT = 0, connecting = false;
 function newPeer() {
   if (peer) try { peer.destroy(); } catch (e) { }
-  peer = new Peer({ debug: 1, config: ICE, pingInterval: 4000 });
+  peer = new Peer(Object.assign({ debug: 1, config: ICE, pingInterval: 4000 }, window.AS_PEER || {}));
   peer.on('open', open);
   peer.on('error', e => {
     connecting = false;

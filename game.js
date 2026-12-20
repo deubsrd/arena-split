@@ -106,9 +106,9 @@ function tex(w, h, draw, rx = 1, ry = 1) {
 }
 /* visual estilo "tático estilizado": cores chapadas e saturadas, quase sem granulado, luz pintada (topo mais claro,
    base mais escura) e manchas grandes e suaves, como pintura à mão */
-function vivid(hex, k = 1.22) {
+function vivid(hex, k = 1.38) {
   const c = new THREE.Color(hex), hsl = {}; c.getHSL(hsl);
-  c.setHSL(hsl.h, Math.min(1, hsl.s * k + .04), Math.min(.92, hsl.l * 1.04 + .02)); return '#' + c.getHexString();
+  c.setHSL(hsl.h, Math.min(1, hsl.s * k + .06), Math.min(.92, hsl.l * 1.07 + .03)); return '#' + c.getHexString();
 }
 function noise(g, w, h, base, amt, n = 2500) {
   base = vivid(base);
@@ -5388,7 +5388,7 @@ const OPFX = {
     }, 1300 + k * 420);
   }
 };
-Object.assign(window.__AS, { WALLS, ZONES, opsUse, setChar, OPFX, resetLoadout, CRATES, breakCrate, renderer });
+Object.assign(window.__AS, { WALLS, ZONES, opsUse, setChar, OPFX, resetLoadout, CRATES, breakCrate, renderer }); Object.defineProperty(window.__AS, 'room', { get: () => room });
 function opsUse(p, slot) {
   if (state !== 'play' || !p.alive || p.drone || p.zip) return;
   const A = AS.opOf(p.charId)[slot]; if (!A || !OPFX[A.id]) return;
