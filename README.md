@@ -119,3 +119,9 @@ saco de areia, pneu, cavalo...) são modelados por código no Blender e ficam nu
   objeto no mapa. A colisão continua sendo as mesmas caixas de antes e os tiros testam caixas simples (`rayBox`), não a malha.
 - Se o arquivo não carregar, o jogo cai de volta nas formas antigas de caixa.
 - `tools/ver-modelos.html?so=g_` (ou `p_`, `a_`, `h_`) mostra as peças fora do jogo.
+
+### Armas em 1ª pessoa (v16)
+`gfx-armas.js` tem o material único das armas, luvas e miras (`GFX.arma`) e o vidro com ponto colimado (`GFX.vidroMira`). A classe
+de cada peça (aço, polímero, madeira, luva...) e o desgaste da aresta vão no alfa da cor do vértice, gravados por
+`tools/blender/modelos_lib.py`; a tabela de rugosidade e metal fica em `gfx-armas.js`, na mesma ordem. As miras de ferro são peças
+à parte (`i_<arma>`), que somem quando há óptica; a altura da linha de visada é o extra `za` da arma.

@@ -5,7 +5,11 @@ import bpy, bmesh, math
 from mathutils import Vector, Matrix, Euler
 from mathutils.bvhtree import BVHTree
 
-TINTA, FIXO = 0, 1
+TINTA, FIXO, TPOL = 0, 1, 2      # TPOL = tinta sobre polímero (mesma cor da arma, outro material)
+# classe de material das armas e mãos: vai no alfa da cor do vértice (classe * 16 + desgaste da aresta, 0 a 15).
+# A tabela de rugosidade e metal de cada classe fica em gfx-armas.js. Objetos p_* saem com alfa 1 (sem classe).
+PINT, ACO, ACOB, POLI, MAD, BOR, FURO, LENTE, LUVA, MANGA, VERDE, LATAO, MARCA = range(13)
+CLS = {}
 W = (1, 1, 1)
 CFG = {'low': False}
 MAT = []
@@ -56,12 +60,19 @@ class Model:
         bmesh.ops.transform(bm, matrix=M, verts=bm.verts)
         bmesh.ops.triangulate(bm, faces=bm.faces[:])
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
-        s.parts.append((bm, col if isinstance(col, tuple) else hx(col), mat)); return s
+        c = CLS.get(col, POLI) if mat == FIXO else POLI if mat == TPOL else PINT
+        if callable(col): s.parts.append((bm, col, FIXO, c)); return s
+        s.parts.append((bm, col if isinstance(col, tuple) else hx(col), FIXO if mat == FIXO else TINTA, c)); return s
     def _bev(s, bm, edges, off, seg):
         if CFG['low']:
             if off < .03: return
             seg = 1
-        if off > 0 and edges: bmesh.ops.bevel(bm, geom=edges, offset=off, segments=seg, affect='EDGES', profile=.5, clamp_overlap=True)
+        if off > 0 and edges:
+            bm.edges.index_update(); ix = [k.index for k in edges]
+            e = bm.faces.layers.int.new('e'); bm.edges.ensure_lookup_table(); edges = [bm.edges[k] for k in ix]      # criar a camada invalida as referências
+            r = bmesh.ops.bevel(bm, geom=edges, offset=off, segments=seg, affect='EDGES', profile=.5, clamp_overlap=True)
+            for f in r['faces']:
+                if f.is_valid: f[e] = 1
     def box(s, size, loc, col=W, mat=FIXO, bevel=.004, seg=1, rot=(0, 0, 0), taper=None, d=0):
         if d and CFG['low']: return s
         bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1)
@@ -100,6 +111,15 @@ class Model:
         if a < 360: bmesh.ops.holes_fill(bm, edges=bm.edges[:])
         R_ = {'z': (0, 0, 0), 'y': (-90, 0, 0), 'x': (0, 90, 0)}[axis]
         return s._fin(bm, loc, rot, col, mat, pre=rad3(R_))
+    def lathe(s, prof, loc, col=W, mat=FIXO, seg=20, d=0):
+        """sólido de revolução em torno de Y; prof = anel fechado de (raio, y): serve para tubo oco"""
+        if d and CFG['low']: return s
+        if CFG['low']: seg = max(8, seg // 3)
+        bm = bmesh.new(); L = [[bm.verts.new((r * math.cos(k * 2 * math.pi / seg), y, r * math.sin(k * 2 * math.pi / seg))) for k in range(seg)] for r, y in prof]
+        for i in range(len(L)):
+            a, b = L[i], L[(i + 1) % len(L)]
+            for k in range(seg): bm.faces.new((a[k], a[(k + 1) % seg], b[(k + 1) % seg], b[k]))
+        return s._fin(bm, loc, col=col, mat=mat)
     def ball(s, r, loc, col=W, mat=FIXO, scale=(1, 1, 1), sub=2, noise=0, seed=0, flat=None, rot=(0, 0, 0)):
         """esfera/pedra: icosfera com escala, ruído e base plana opcional"""
         if CFG['low']: sub = max(1, sub - 1)
@@ -130,21 +150,73 @@ class Model:
     def add(s, other, loc=(0, 0, 0), rot=(0, 0, 0), scale=1):
         """copia as peças de outro Model (já construídas, ainda não finalizadas)"""
         M = Matrix.Translation(Vector(loc)) @ rad3(rot) @ Matrix.Scale(scale, 4)
-        for bm, col, mat in other.parts:
-            b2 = bm.copy(); bmesh.ops.transform(b2, matrix=M, verts=b2.verts); s.parts.append((b2, col, mat))
+        for bm, col, mat, c in other.parts:
+            b2 = bm.copy(); bmesh.ops.transform(b2, matrix=M, verts=b2.verts); s.parts.append((b2, col, mat, c))
         return s
+    def organic(s, caps, col, voxel=.0035, smooth=4, tris=2000):
+        """forma orgânica (mão com luva): une cápsulas [(p, r), (p, r), ...], refaz a malha por voxel, alisa e reduz"""
+        bm = bmesh.new()
+        for chain in caps:
+            for (p, r) in chain:
+                bmesh.ops.create_icosphere(bm, subdivisions=2, radius=r, matrix=Matrix.Translation(Vector(p)))
+            for (p, r), (q, r2) in zip(chain, chain[1:]):
+                a, b = Vector(p), Vector(q); d = b - a
+                if d.length < 1e-6: continue
+                bmesh.ops.create_cone(bm, cap_ends=True, segments=14, radius1=r, radius2=r2, depth=d.length, matrix=Matrix.Translation((a + b) / 2) @ d.to_track_quat('Z', 'Y').to_matrix().to_4x4())
+        me = bpy.data.meshes.new('tmp'); bm.to_mesh(me); bm.free(); ob = bpy.data.objects.new('tmp', me); bpy.context.scene.collection.objects.link(ob)
+        m = ob.modifiers.new('r', 'REMESH'); m.mode = 'VOXEL'; m.voxel_size = voxel
+        m = ob.modifiers.new('s', 'SMOOTH'); m.factor = .5; m.iterations = smooth
+        dg = bpy.context.evaluated_depsgraph_get(); n = sum(len(p.vertices) - 2 for p in ob.evaluated_get(dg).data.polygons)
+        m = ob.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, tris / max(1, n)); dg = bpy.context.evaluated_depsgraph_get()
+        me2 = bpy.data.meshes.new_from_object(ob.evaluated_get(dg)); out = bmesh.new(); out.from_mesh(me2); bpy.data.objects.remove(ob)
+        return s._fin(out, col=col)
+    def sleeve(s, path, r0, r1, col, rings=22, seg=16, amp=.17, seed=0, cuff=True):
+        """manga de tecido: tubo com dobras irregulares, mais juntas perto do punho, e barra costurada"""
+        P = [Vector(p) for p in path]; L = [0]
+        for a, b in zip(P, P[1:]): L.append(L[-1] + (b - a).length)
+        def at(t):
+            d = t * L[-1]
+            for i in range(len(P) - 1):
+                if d <= L[i + 1] or i == len(P) - 2: return P[i].lerp(P[i + 1], (d - L[i]) / (L[i + 1] - L[i]))
+        bm = bmesh.new(); R = []; u = None
+        for i in range(rings + 1):
+            t = i / rings; c = at(t); d = (at(min(1, t + .06)) - at(max(0, t - .06))).normalized()
+            u = d.orthogonal().normalized() if u is None else (u - d * u.dot(d)).normalized(); v = d.cross(u); row = []
+            for k in range(seg):
+                a = k * 2 * math.pi / seg
+                f = 1 - abs(math.sin(t ** .8 * 17 + 1.5 * math.sin(a + seed) + .6 * math.sin(2 * a + seed * 2.1))); g = math.sin(t * 31 + 2 * math.sin(a * 2 + seed)) * .35
+                w = amp * (1.15 - .5 * t) * (f + g - .4) * min(1, t * 7 + .15)
+                if cuff and i < 3: w = (.09, .1, .02)[i]
+                r = (r0 + (r1 - r0) * t) * (1 + w); row.append(bm.verts.new(c + (u * math.cos(a) + v * math.sin(a)) * r))
+            R.append(row)
+        for a, b in zip(R, R[1:]):
+            for k in range(seg): bm.faces.new((a[k], a[(k + 1) % seg], b[(k + 1) % seg], b[k]))
+        bm.faces.new(R[0][::-1]); bm.faces.new(R[-1])
+        return s._fin(bm, col=col)
     def build(s, ao=.25, ground=False, k_ao=.6, dirt=0):
-        V = []; F = []; C = []; Mi = []
-        for bm, col, mat in s.parts:
-            o = len(V); V += [v.co.copy() for v in bm.verts]
-            for f in bm.faces: F.append(tuple(o + v.index for v in f.verts)); C.append(col); Mi.append(mat)
+        V = []; F = []; C = []; Mi = []; K = []; prop = 'p_' in s.name[:3]
+        for bm, col, mat, cl in s.parts:
+            o = len(V); V += [v.co.copy() for v in bm.verts]; el = bm.faces.layers.int.get('e'); bm.verts.index_update()
+            for f in bm.faces:
+                F.append(tuple(o + v.index for v in f.verts)); cc, c2 = col(f.calc_center_median(), f.normal) if callable(col) else (col, cl); C.append(cc); Mi.append(mat)
+                K.append(1 if prop else (c2 * 16 + (13 if el and f[el] else 0)) / 255)
         if not V: return None
         me = bpy.data.meshes.new(s.name); me.from_pydata([tuple(v) for v in V], [], F); me.update()
         bm = bmesh.new(); bm.from_mesh(me)
         for f in bm.faces: f.smooth = True
         for e in bm.edges:
             if len(e.link_faces) == 2 and e.calc_face_angle(0) > math.radians(40): e.smooth = False
+        nor = None
+        if not prop:       # normal ponderada pela área: face plana fica plana e o brilho corre só no chanfro
+            nor = []; bm.faces.ensure_lookup_table(); lim = math.cos(math.radians(52)); ar = [f.calc_area() for f in bm.faces]; fn = [f.normal.copy() for f in bm.faces]
+            for f in bm.faces:
+                for l in f.loops:
+                    q = Vector((0, 0, 0))
+                    for g in l.vert.link_faces:
+                        if fn[g.index].dot(fn[f.index]) > lim: q += fn[g.index] * ar[g.index]
+                    nor.append(tuple(q.normalized()) if q.length > 1e-12 else tuple(fn[f.index]))
         bm.to_mesh(me); bvh = BVHTree.FromBMesh(bm); bm.free()
+        if nor: me.normals_split_custom_set(nor)
         me.materials.append(MAT[0]); me.materials.append(MAT[1])
         ca = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER')
         dirs = []; ND = 6 if CFG['low'] else 10
@@ -163,7 +235,7 @@ class Model:
                     if ground: k *= .74 + .26 * min(1, (co.z - zmin) / .4)
                     cache[key] = k
                 kd = 1
-                ca.data[li].color = (c[0] * k, c[1] * k, c[2] * k, 1)
+                ca.data[li].color = (c[0] * k, c[1] * k, c[2] * k, K[p.index])
         ob = bpy.data.objects.new(s.name, me); bpy.context.scene.collection.objects.link(ob)
         for kk, v in s.extra.items(): ob[kk] = v
         return ob
