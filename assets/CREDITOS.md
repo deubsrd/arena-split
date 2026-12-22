@@ -1,0 +1,12 @@
+# Créditos e licenças dos arquivos de assets/
+
+## Texturas (assets/tex/)
+Todas geradas por código neste repositório, em `tools/texturas/` (C, numpy e OpenCV). Nenhuma foto, textura, fonte ou arte de terceiros foi usada.
+As pichações são traços inventados no próprio código, sem marca, nome ou assinatura real.
+
+| Arquivos | Origem | Licença |
+|---|---|---|
+| `TIPO_a`, `TIPO_n`, `TIPO_r`, `TIPO_a_m` (24 tipos) | `tools/texturas/gerar.py` | do projeto |
+| `decais_a`, `decais_n`, `decais_a_m`, `macro` | `tools/texturas/decalques.py` | do projeto |
+
+Quem acrescentar material externo: só CC0 conferida, com nome, endereço de origem, autor, licença e data nesta página.
