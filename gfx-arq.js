@@ -9,7 +9,7 @@
 (function (G) {
 'use strict';
 const T = G.THREE, GFX = G.GFX, PI = Math.PI;
-let E = null, low = false, BUF = {}, NM = {};
+let E = null, low = false, BUF = {}, DT = 0;
 const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1], neg = a => [-a[0], -a[1], -a[2]];
 const add = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -24,7 +24,7 @@ const CC = {};
 function C(t, hex) { if (hex == null) return [1, 1, 1]; const k = t + hex; if (CC[k]) return CC[k]; const D = GFX.TIPOS[t]; if (!D) return CC[k] = lin(hex); const l = lin(D.c), c = lin(hex); return CC[k] = [0, 1, 2].map(i => Math.min(2.6, c[i] / Math.max(.02, l[i]))); }
 const mul = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
 // tinta gasta: puxa a cor viva para o barro/poeira
-const gasta = (hex, k = .34) => { const a = _c.set(hex).convertLinearToSRGB().toArray(), b = [.66, .61, .54]; return new T.Color().setRGB(...a.map((v, i) => mix(v, b[i], k) * .93)).convertSRGBToLinear().getHex(); };
+const gasta = (hex, k = .46) => { const a = _c.set(hex).convertLinearToSRGB().toArray(), b = [.66, .61, .54]; return new T.Color().setRGB(...a.map((v, i) => mix(v, b[i], k) * .93)).convertSRGBToLinear().getHex(); };
 
 /* ---------- materiais e acumuladores ---------- */
 const MT = {};
@@ -38,7 +38,9 @@ function mat(t) {
   }
   return MT[t] = GFX.mat(t, { vertexColors: true });
 }
-const B = t => BUF[t] || (BUF[t] = { p: [], n: [], c: [], u: [], i: [], k: 0 });
+const B = t0 => { const t = DT && t0 !== 'decal' && t0 !== 'luz' && t0 !== 'feixe' ? t0 + '|d' : t0; return BUF[t] || (BUF[t] = { p: [], n: [], c: [], u: [], i: [], k: 0 }); };
+// detalhe miúdo (caixilho, grade, veneziana, mobília): malhas separadas por quadra, sem sombra, desenhadas só perto da câmera
+const miudo = f => function () { const o = DT; DT = 1; try { return f.apply(this, arguments); } finally { DT = o; } };
 function vtx(b, p, n, c, u = 0, v = 0) { b.p.push(p[0], p[1], p[2]); b.n.push(n[0], n[1], n[2]); b.c.push(c[0], c[1], c[2]); b.u.push(u, v); return b.k++; }
 function quad(t, c, a, b, d, e, n, uv) { // a,b,d,e em volta; a ordem é corrigida pela normal
   const f = B(t), w = dot(cross(sub(b, a), sub(d, a)), n) >= 0, C4 = Array.isArray(c[0]) ? c : [c, c, c, c], q = uv || [0, 0, 1, 0, 1, 1, 0, 1];
@@ -59,7 +61,7 @@ const HX = (() => { // vértice k do lado s do eixo a: tangentes nas pontas
   return { V, Q, TR };
 })();
 function hex(t, c, o, A, w, h, d, b = .012, k0 = 1) { // o centro · A = [eixo x, y, z] · w,h,d meias medidas não: medidas inteiras
-  const f = B(t), s = [w / 2, h / 2, d / 2]; b = low ? 0 : Math.min(b, s[0] * .6, s[1] * .6, s[2] * .6); const j = 1 + (h1(o[0], o[1], o[2]) - .5) * .13, i0 = f.k;
+  const f = B(t), s = [w / 2, h / 2, d / 2]; b = low || Math.min(w, h, d) < .045 ? 0 : Math.min(b, s[0] * .6, s[1] * .6, s[2] * .6); const j = 1 + (h1(o[0], o[1], o[2]) - .5) * .13, i0 = f.k;
   for (const { a, v } of HX.V) {
     const l = v.map((x, i) => x * (s[i] - (i === a ? 0 : b))), p = [0, 1, 2].map(i => o[i] + A[0][i] * l[0] + A[1][i] * l[1] + A[2][i] * l[2]);
     const g = j * k0 * (v[1] < 0 ? .9 : 1); vtx(f, p, A[a].map(x => x * v[a]), [c[0] * g, c[1] * g, c[2] * g]);
@@ -145,18 +147,18 @@ function janelaCega(F, h, s, o = {}) { // janela de fachada maciça: recuo, vidr
   const r = o.rec || .16, w = h.b - h.a, t = h.d - h.c, [tj, cj] = acab(h1(s, 3)), um = (h.a + h.b) / 2, pc = C('concreto', 0xb0aba0), kd = h1(s, 7), G2 = { O: pt(F, h.a, h.c, -r + .012), U: F.U, N: F.N };
   const cz = h1(s, 12) < .45 ? [.75, .72, .66] : [1, 1, 1];
   face('vidro', mul(C('vidro', K.vidro), .55 + h1(s, 5) * .5), G2, w, t, [], { flat: true, g: 0 });
-  if (!low && h1(s, 12) < .45) { const n = Math.max(2, Math.round(w / .13)); for (let i = 0; i < n; i++) { const a = h.a + w * i / n * (h1(s, 13) < .5 ? .45 : 1); quad('tecido', mul(C('tecido', [0x8d8576, 0x6f7a80, 0x8a6a5c, 0x9a978d][h1(s, 14) * 4 | 0]), .35 + .15 * (i % 2)), pt(F, a, h.c + .05, -r + .018), pt(F, a + w / n * .45, h.c + .05, -r + .018), pt(F, a + w / n * .45, h.d, -r + .018), pt(F, a, h.d, -r + .018), F.N); } }
-  const q = .05, z0 = -r, z1 = -r + .06; fb(tj, cj, F, h.a, h.a + q, h.c, h.d, z0, z1, .005); fb(tj, cj, F, h.b - q, h.b, h.c, h.d, z0, z1, .005); fb(tj, cj, F, h.a, h.b, h.c, h.c + q, z0, z1, .005); fb(tj, cj, F, h.a, h.b, h.d - q, h.d, z0, z1, .005);
-  if (w > .7) fb(tj, cj, F, um - .025, um + .025, h.c, h.d, z0, z1 + .01, .005); if (!low && t > 1.1) fb(tj, cj, F, h.a, h.b, h.c + t * .68, h.c + t * .68 + .035, z0, z1, .004);
+  if (!low && h1(s, 12) < .45) grade(() => { const n = Math.max(2, Math.round(w / .13)); for (let i = 0; i < n; i++) { const a = h.a + w * i / n * (h1(s, 13) < .5 ? .45 : 1); quad('tecido', mul(C('tecido', [0x8d8576, 0x6f7a80, 0x8a6a5c, 0x9a978d][h1(s, 14) * 4 | 0]), .35 + .15 * (i % 2)), pt(F, a, h.c + .05, -r + .018), pt(F, a + w / n * .45, h.c + .05, -r + .018), pt(F, a + w / n * .45, h.d, -r + .018), pt(F, a, h.d, -r + .018), F.N); } });
+  grade(() => { const q = .05, z0 = -r, z1 = -r + .06; fb(tj, cj, F, h.a, h.a + q, h.c, h.d, z0, z1, .005); fb(tj, cj, F, h.b - q, h.b, h.c, h.d, z0, z1, .005); fb(tj, cj, F, h.a, h.b, h.c, h.c + q, z0, z1, .005); fb(tj, cj, F, h.a, h.b, h.d - q, h.d, z0, z1, .005);
+  if (w > .7) fb(tj, cj, F, um - .025, um + .025, h.c, h.d, z0, z1 + .01, .005); if (!low && t > 1.1) fb(tj, cj, F, h.a, h.b, h.c + t * .68, h.c + t * .68 + .035, z0, z1, .004); });
   fb('concreto', pc, F, h.a - .09, h.b + .09, h.c - .07, h.c, -r, .05, .012); if (o.verga !== 0) fb('concreto', mul(pc, .92), F, h.a - .12, h.b + .12, h.d, h.d + .14, -.05, .025, .01);
   if (kd < .3 && w < 1.7) { const lw = w / 2; folha(F, h.a - lw - .02, h.a - .02, h.c, h.d, .006, tj, cj); folha(F, h.b + .02, h.b + lw + .02, h.c, h.d, .006, tj, cj); }
   else if (kd < .48) { folha(F, h.a + .04, um, h.c + .04, h.d - .04, -r + .05, tj, mul(cj, .92)); if (h1(s, 8) < .6) folha(F, um, h.b - .04, h.c + .04, h.d - .04, -r + .05, tj, mul(cj, .92)); }
-  else if (kd < .72 && !low) { const n = Math.round(w / .13), cg = C('metal_pintado', 0x4a4844); for (let i = 1; i < n; i++) { const u = h.a + w * i / n; tube('metal_pintado', cg, pt(F, u, h.c, -.03), pt(F, u, h.d, -.03), .008, 4); } for (const v of [h.c + t * .25, h.c + t * .75]) fb('metal_pintado', cg, F, h.a, h.b, v, v + .025, -.036, -.026, 0); }
+  else if (kd < .72 && !low) grade(() => { const n = Math.round(w / .13), cg = C('metal_pintado', 0x4a4844); for (let i = 1; i < n; i++) { const u = h.a + w * i / n; tube('metal_pintado', cg, pt(F, u, h.c, -.03), pt(F, u, h.d, -.03), .008, 4); } for (const v of [h.c + t * .25, h.c + t * .75]) fb('metal_pintado', cg, F, h.a, h.b, v, v + .025, -.036, -.026, 0); });
   fdec('esc', F, um, h.c - .55, w / 1.45, [.75, .7, .65], .7);
 }
 function portaCega(F, h, s, r = .14) { // porta fechada em fachada maciça
   const [t, c0] = acab(h1(s, 21)), c = mul(c0, .9), w = h.b - h.a, H = h.d - h.c, z = -r + .01; fb(t, c, F, h.a, h.b, h.c, h.d, z - .02, z + .02, .004);
-  if (!low) { const n = w > 1.5 ? 2 : 1; for (let i = 0; i < n; i++) { const a = h.a + w * i / n + .09, b = h.a + w * (i + 1) / n - .09; for (const [y0, y1] of [[.14, .42], [.48, .94]]) { fb(t, mul(c, .8), F, a, b, h.c + H * y0, h.c + H * y1, z + .02, z + .028, 0); fb(t, c, F, a + .05, b - .05, h.c + H * y0 + .05, h.c + H * y1 - .05, z + .02, z + .04, .008); } } fb('aco', [1, 1, 1], F, h.b - .11, h.b - .05, h.c + 1, h.c + 1.12, z + .02, z + .06, .006); }
+  if (!low) grade(() => { const n = w > 1.5 ? 2 : 1; for (let i = 0; i < n; i++) { const a = h.a + w * i / n + .09, b = h.a + w * (i + 1) / n - .09; for (const [y0, y1] of [[.14, .42], [.48, .94]]) { fb(t, mul(c, .8), F, a, b, h.c + H * y0, h.c + H * y1, z + .02, z + .028, 0); fb(t, c, F, a + .05, b - .05, h.c + H * y0 + .05, h.c + H * y1 - .05, z + .02, z + .04, .008); } } fb('aco', [1, 1, 1], F, h.b - .11, h.b - .05, h.c + 1, h.c + 1.12, z + .02, z + .06, .006); });
   batente({ O: F.O, U: F.U, N: F.N }, h, r - .02, t, mul(c, .75), .06);
 }
 function enrolar(F, h, c, r = .13, cx = true) { // porta de enrolar: lâminas, guias, caixa do eixo e soleira
@@ -168,13 +170,15 @@ function toldo(F, u0, u1, v, dp, cor, s) { // aba de telha ondulada sobre mão f
   const w = u1 - u0, dir = norm(add(F.N, Y, -.3)), n = norm(add(Y, F.N, .3)), len = dp * 1.05, O = pt(F, u0, v, 0);
   const t = cor === 'telha' ? 'telha' : cor === 'chapa' ? 'chapa' : 'concreto', c = C(t, cor === 'telha' ? 0x8e5f4a : cor === 'chapa' ? 0x9a9c98 : K.amianto), wv = { wave: { p: t === 'telha' ? .2 : .177, a: t === 'telha' ? .035 : .024, sin: true }, flat: true, g: .3 };
   face(t, c, { O, U: F.U, V: dir, N: n }, w, len, [], wv); face(t, mul(c, .6), { O: add(O, n, -.012), U: F.U, V: dir, N: neg(n) }, w, len, [], wv);
-  if (low) return; const cb = C('madeira', K.pinusE), k = Math.max(2, Math.round(w / 1.6) + 1); for (let i = 0; i < k; i++) { const u = u0 + .08 + (w - .16) * i / (k - 1), a = pt(F, u, v - .06, .01), b = add(add(a, dir, len * .94), Y, 0); bar('madeira', cb, a, b, .05, .07); bar('madeira', cb, pt(F, u, v - .42, .02), add(a, dir, len * .7), .04, .05); } bar('madeira', cb, add(pt(F, u0, v - .03, 0), dir, len * .85), add(pt(F, u1, v - .03, 0), dir, len * .85), .05, .05);
+  if (low) return; grade(() => { const cb = C('madeira', K.pinusE), k = Math.max(2, Math.round(w / 1.6) + 1); for (let i = 0; i < k; i++) { const u = u0 + .08 + (w - .16) * i / (k - 1), a = pt(F, u, v - .06, .01), b = add(add(a, dir, len * .94), Y, 0); bar('madeira', cb, a, b, .05, .07); bar('madeira', cb, pt(F, u, v - .42, .02), add(a, dir, len * .7), .04, .05); } bar('madeira', cb, add(pt(F, u0, v - .03, 0), dir, len * .85), add(pt(F, u1, v - .03, 0), dir, len * .85), .05, .05); });
 }
-function balcao(F, u0, u1, v, dp, s) { const c = C('concreto', K.conc), cg = C('metal_pintado', 0x3a3a3a); fb('concreto', c, F, u0, u1, v - .14, v, -.02, dp, .015); if (low) return; const n = Math.round((u1 - u0) / .14); for (const [a, b] of [[u0 + .03, u1 - .03]]) { fb('metal_pintado', cg, F, a, b, v + .92, v + .96, dp - .06, dp - .02, .006); fb('metal_pintado', cg, F, a, b, v + .06, v + .09, dp - .05, dp - .03, 0); for (let i = 0; i <= n; i++) { const u = a + (b - a) * i / n; tube('metal_pintado', cg, pt(F, u, v, dp - .04), pt(F, u, v + .93, dp - .04), .009, 4); } } for (const u of [u0 + .03, u1 - .03]) { fb('metal_pintado', cg, F, u - .02, u + .02, v + .92, v + .96, 0, dp - .04, .006); for (let k = 1; k < 4; k++) tube('metal_pintado', cg, pt(F, u, v, dp * k / 4), pt(F, u, v + .93, dp * k / 4), .009, 4); } }
+function balcao(F, u0, u1, v, dp, s) { const c = C('concreto', K.conc), cg = C('metal_pintado', 0x3a3a3a); fb('concreto', c, F, u0, u1, v - .14, v, -.02, dp, .015); if (low) return; grade(() => { const n = Math.round((u1 - u0) / .14); for (const [a, b] of [[u0 + .03, u1 - .03]]) { fb('metal_pintado', cg, F, a, b, v + .92, v + .96, dp - .06, dp - .02, .006); fb('metal_pintado', cg, F, a, b, v + .06, v + .09, dp - .05, dp - .03, 0); for (let i = 0; i <= n; i++) { const u = a + (b - a) * i / n; tube('metal_pintado', cg, pt(F, u, v, dp - .04), pt(F, u, v + .93, dp - .04), .009, 4); } } for (const u of [u0 + .03, u1 - .03]) { fb('metal_pintado', cg, F, u - .02, u + .02, v + .92, v + .96, 0, dp - .04, .006); for (let k = 1; k < 4; k++) tube('metal_pintado', cg, pt(F, u, v, dp * k / 4), pt(F, u, v + .93, dp * k / 4), .009, 4); } }); }
 function cano(F, u, v0, v1, r = .045, c = C('metal_pintado', K.pvc)) { tube('metal_pintado', c, pt(F, u, v0, r + .012), pt(F, u, v1, r + .012), r, 8); if (low) return; for (let v = v0 + .6; v < v1; v += 1.9) fb('metal_pintado', mul(c, .8), F, u - r - .02, u + r + .02, v, v + .04, 0, r * 2 + .018, .004); }
 function luzParede(F, u, v) { fb('metal_pintado', C('metal_pintado', K.acoE), F, u - .07, u + .07, v, v + .2, 0, .09, .015); }
 const RYN = N => N[2] < -.5 ? 0 : N[2] > .5 ? PI : N[0] > .5 ? -PI / 2 : PI / 2;
 const arCond = (F, u, v) => { const p = pt(F, u, v, .17); E.mdl('p_ac', p[0], p[1], p[2], RYN(F.N)); };
+
+folha = miudo(folha); vaoJanela = miudo(vaoJanela); batente = miudo(batente); luzParede = miudo(luzParede); const grade = miudo(f => f());
 
 /* ---------- fachada inteira de um volume maciço ---------- */
 function fachada(F, L, H, o) { // o: tipo, cor, s (semente), terreo ('loja' | 'cego' | 'mix'), v0 (altura do piso), rica
@@ -182,7 +186,7 @@ function fachada(F, L, H, o) { // o: tipo, cor, s (semente), terreo ('loja' | 'c
   for (let i = 0; i < n; i++) {
     const um = bw * (i + .5), r = h1(s, i, 1), ok = (a, b) => !(o.livre || []).some(q => b > q[0] && a < q[1]);
     if (o.terreo !== 'cego' && bw > 2.2 && H > 2.7) {
-      if (r < .42 && bw > 3) { const w = Math.min(2.7, bw - .7), h = { a: um - w / 2, b: um + w / 2, c: 0, d: 2.55 }; if (ok(h.a, h.b)) { holes.push(h); J.push(() => enrolar(F, h, C('metal_pintado', [0x7e8583, 0x5b6f7c, 0x8a5a48, 0x6e7a62][h1(s, i, 2) * 4 | 0]))); if (h1(s, i, 9) < .5) J.push(() => fdec('pich1', F, um, 1.2, Math.min(1, w / 2.6))); if (H > 3.4 && h1(s, i, 3) < .55) J.push(() => toldo(F, h.a - .3, h.b + .3, 3.15, .75, h1(s, i, 4) < .5 ? 'chapa' : 'telha')); } }
+      if (r < .42 && bw > 3) { const w = Math.min(2.7, bw - .7), h = { a: um - w / 2, b: um + w / 2, c: 0, d: 2.55 }; if (ok(h.a, h.b)) { holes.push(h); J.push(() => enrolar(F, h, C('metal_pintado', [0x7e8583, 0x5b6f7c, 0x8a5a48, 0x6e7a62][h1(s, i, 2) * 4 | 0]))); if (h1(s, i, 9) < .25) J.push(() => fdec('pich1', F, um, 1.2, Math.min(1, w / 2.6))); if (H > 3.4 && h1(s, i, 3) < .55) J.push(() => toldo(F, h.a - .3, h.b + .3, 3.15, .75, h1(s, i, 4) < .5 ? 'chapa' : 'telha')); } }
       else if (r < .66) { const h = { a: um - .5, b: um + .5, c: 0, d: 2.2 }; if (ok(h.a, h.b)) { holes.push(h); J.push(() => portaCega(F, h, s + i)); if (h1(s, i, 6) < .5 && bw > 2.9) { const g = { a: um + .85, b: um + 1.5, c: 1.1, d: 2.05 }; holes.push(g); J.push(() => janelaCega(F, g, s + i + .5)); } J.push(() => luzParede(F, um - .85, 2.3)); } }
       else if (r < .92) { const h = { a: um - .65, b: um + .65, c: 1.05, d: 2.2 }; if (ok(h.a, h.b)) { holes.push(h); J.push(() => janelaCega(F, h, s + i * 1.3)); } }
     }
@@ -214,12 +218,12 @@ function casario(m, face0, cores, o = {}) {
 /* muro: pilaretes, chapim, base suja */
 function muro(m, o = {}) {
   const b = dims(m), t = o.t || 'bloco', c = C(t, o.c), dc = C('concreto', K.conc), ax = b.w >= b.d, L = ax ? b.w : b.d, th = ax ? b.d : b.w; esconde(m);
-  const grande = b.h > 3 && th > .8; lados(b.x0, b.x1, b.z0, b.z1, b.y0).forEach(([F, l]) => { if (o.so && !o.so.includes(F === undefined)) return; face(t, c, F, l, b.h, [], { v0: 0 }); if (!low && l > 3) for (let i = 0; i < l / 7; i++) { const s = b.x0 + b.z0 + i * 3.7 + F.N[0] * 9 + F.N[2] * 4, u = h1(s, 1) * (l - 2.6) + 1.3; fdec(['rach1', 'desc', 'rach2', 'pich1', 'rach1', 'pich2'][h1(s, 2) * 6 | 0], F, u, Math.min(b.h - .7, .8 + h1(s, 3) * 1.2), .9 + h1(s, 4) * .5); fdec('esc', F, h1(s, 5) * (l - 2) + 1, b.h - .75, 1.4, [.7, .66, .6], 1); } });
-  const F = ax ? { O: [b.x0, b.y0, (b.z0 + b.z1) / 2], U: X, N: Z } : { O: [(b.x0 + b.x1) / 2, b.y0, b.z0], U: Z, N: X }, n = Math.max(1, Math.round(L / 3.8)), e = .035;
-  if (b.h > .8) for (let i = 0; i <= n; i++) { const u = cl(L * i / n, .16 - e, L - .16 + e); fb('concreto', dc, F, u - .16, u + .16, 0, b.h, -th / 2 - e, th / 2 + e, .015); }
+  const grande = b.h > 3 && th > .8; lados(b.x0, b.x1, b.z0, b.z1, b.y0).forEach(([F, l]) => { if (o.so && !o.so.includes(F === undefined)) return; face(t, c, F, l, b.h, [], { v0: 0, band: o.faixa && b.h > 1.6 ? 1.15 : 0, bandC: o.faixa && C(t, o.faixa) }); if (!low && l > 3) for (let i = 0; i < l / 7; i++) { const s = b.x0 + b.z0 + i * 3.7 + F.N[0] * 9 + F.N[2] * 4, u = h1(s, 1) * (l - 2.6) + 1.3; fdec(['rach1', 'desc', 'rach2', 'rach1', 'queim', 'desc', 'pich1', 'pich2'][h1(s, 2) * 8 | 0], F, u, Math.min(b.h - .7, .8 + h1(s, 3) * 1.2), .9 + h1(s, 4) * .5); fdec('esc', F, h1(s, 5) * (l - 2) + 1, b.h - .75, 1.4, [.7, .66, .6], 1); } });
+  const F = ax ? { O: [b.x0, b.y0, (b.z0 + b.z1) / 2], U: X, N: Z } : { O: [(b.x0 + b.x1) / 2, b.y0, b.z0], U: Z, N: X }, n = Math.max(1, Math.round(L / 3.8)), e = .055;
+  if (b.h > .8) for (let i = 0; i <= n; i++) { const u = cl(L * i / n, .16 - e, L - .16 + e); fb('concreto', mul(dc, 1.22), F, u - .16, u + .16, 0, b.h, -th / 2 - e, th / 2 + e, .015); }
   fb('concreto', mul(dc, 1.05), F, -.04, L + .04, b.h - .1, b.h + .015, -th / 2 - .05, th / 2 + .05, .02); if (b.h > 1.6) fb('concreto', mul(dc, .85), F, -.02, L + .02, 0, .24, -th / 2 - .02, th / 2 + .02, .015);
-  if (grande) fb('concreto', dc, F, 0, L, b.h * .5, b.h * .5 + .2, -th / 2 - .03, th / 2 + .03, .012);
-  if (grande && !low) { const cf = C('metal_pintado', 0x6a6c6a); for (const [o2, y] of [[0, .25], [0, .45], [0, .65]]) for (let u = 0; u < L; u += 8) bar('metal_pintado', cf, pt(F, u, b.h + y, o2), pt(F, Math.min(L, u + 8), b.h + y, o2), .012, .012, 0); for (let u = .2; u < L; u += 4) fb('metal_pintado', cf, F, u - .02, u + .02, b.h, b.h + .7, -.02, .02, 0); }
+  if (grande) fb('concreto', dc, F, 0, L, b.h * .5, b.h * .5 + .22, -th / 2 - .045, th / 2 + .045, .015, 1.2);
+  if (grande && !low) grade(() => { const cf = C('metal_pintado', 0x6a6c6a); for (const [o2, y] of [[0, .25], [0, .45], [0, .65]]) for (let u = 0; u < L; u += 8) bar('metal_pintado', cf, pt(F, u, b.h + y, o2), pt(F, Math.min(L, u + 8), b.h + y, o2), .012, .012, 0); for (let u = .2; u < L; u += 4) fb('metal_pintado', cf, F, u - .02, u + .02, b.h, b.h + .7, -.02, .02, 0); });
 }
 function caixaDagua(p, r, h, c = 0x3d6f9e) { // caixa d'água de plástico com frisos e tampa
   const k = C('polimero', c), n = low ? 8 : 16, R = [[0, .86], [.08, .9], [.3, .95], [.32, .98], [.36, .98], [.38, .96], [.62, .99], [.64, 1.02], [.68, 1.02], [.7, 1], [.86, 1.02], [.88, 1.08], [.92, 1.08], [.94, .9], [1, .3], [1.01, 0]].filter((_, i) => !low || i % 3 === 0 || i > 13);
@@ -289,7 +293,7 @@ function rampa(m) {
     if (wood) { const d = s ? -W + .025 : -.025, a = pt(F, 0, r.h0 - .16, d), b = pt(F, L, r.h1 - .16, d); bar('madeira', mul(c, .85), a, b, .05, .3, .008); const k = Math.max(2, Math.round(L / .61)); for (let i = 0; i <= k; i++) { const u = cl(L * i / k, .03, L - .03), hh = r.h0 + dh * u / L - .2; if (hh > base + .25) fb('madeira', c, F, u - .022, u + .022, base, hh, d - .02, d + .02, .004); } }
     const lo2 = y => r.susp ? Math.max(base, y - .42) : base, pn = i => { const u = L * i / 8; return [u, r.h0 + dh * i / 8 - (wood ? .1 : .04)]; }; for (let i = 0; i < 8; i++) { const [a, ya] = pn(i), [b, yb] = pn(i + 1), dd = wood ? (s ? -W + .06 : -.06) : (s ? -W + .004 : -.004), cc = wood ? [.8, .8, .8] : c; if (Math.max(ya, yb) <= base) continue; if (r.susp && !s) quad('concreto', mul(c, .6), pt(F, a, lo2(ya), 0), pt(F, b, lo2(yb), 0), pt(F, b, lo2(yb), -W), pt(F, a, lo2(ya), -W), neg(Y)); quad(wood ? 'osb' : 'concreto', [mul(cc, .6), mul(cc, .6), cc, cc], pt(F, a, lo2(ya), dd), pt(F, b, lo2(yb), dd), pt(F, b, Math.max(base, yb), dd), pt(F, a, Math.max(base, ya), dd), N); } }
   const fim = up ? L : 0, hy = Math.max(r.h0, r.h1); if (!r.susp) quad(wood ? 'osb' : 'concreto', mul(c, .7), pt(F, fim, base, 0), pt(F, fim, base, -W), pt(F, fim, hy - .1, -W), pt(F, fim, hy - .1, 0), up ? F.U : neg(F.U));
-  if (r.corrimao !== 0) { const cg = wood ? C('madeira', K.pinus) : C('metal_pintado', 0x6d6f6c); for (const d of r.corrimao || [-.04, -W + .04]) { const k = Math.max(2, Math.round(L / 1.4)); for (let i = 0; i <= k; i++) { const u = cl(L * i / k, .06, L - .06), y = r.h0 + dh * u / L; wood ? fb('madeira', cg, F, u - .03, u + .03, y - .1, y + .92, d - .03, d + .03, .006) : tube('metal_pintado', cg, pt(F, u, y - .05, d), pt(F, u, y + .92, d), .02, 6); } for (const q of [.92, .5]) wood ? bar('madeira', cg, pt(F, 0, r.h0 + q, d), pt(F, L, r.h1 + q, d), .06, q > .6 ? .045 : .07) : tube('metal_pintado', cg, pt(F, 0, r.h0 + q, d), pt(F, L, r.h1 + q, d), q > .6 ? .024 : .014, 6); } }
+  if (r.corrimao !== 0) grade(() => { const cg = wood ? C('madeira', K.pinus) : C('metal_pintado', 0x6d6f6c); for (const d of r.corrimao || [-.04, -W + .04]) { const k = Math.max(2, Math.round(L / 1.4)); for (let i = 0; i <= k; i++) { const u = cl(L * i / k, .06, L - .06), y = r.h0 + dh * u / L; wood ? fb('madeira', cg, F, u - .03, u + .03, y - .1, y + .92, d - .03, d + .03, .006) : tube('metal_pintado', cg, pt(F, u, y - .05, d), pt(F, u, y + .92, d), .02, 6); } for (const q of [.92, .5]) wood ? bar('madeira', cg, pt(F, 0, r.h0 + q, d), pt(F, L, r.h1 + q, d), .06, q > .6 ? .045 : .07) : tube('metal_pintado', cg, pt(F, 0, r.h0 + q, d), pt(F, L, r.h1 + q, d), q > .6 ? .024 : .014, 6); } });
   return true;
 }
 
@@ -371,7 +375,17 @@ function patamar(m, lado, livres) {
 }
 function cantos(x0, x1, z0, z1, y, hs, mt) { const tj = mt.tg.t === 'tijolo', t = tj ? 'concreto' : 'reboco', c = tj ? C('concreto', K.conc) : mul(C('reboco', gasta(mt._col.getHex())), .8); for (const [x, a] of [[x0, 'x-'], [x1, 'x+']]) for (const [z, b] of [[z0, 'z-'], [z1, 'z+']]) cunhal(x, z, y, Math.min(hs[a], hs[b]), t, c, .15); }
 function catenaria(P) { if (low) return P; const o = []; for (let i = 0; i + 1 < P.length; i += 2) { const a = P[i], b = P[i + 1], d = Math.hypot(a.x - b.x, a.z - b.z), s = Math.min(1.1, d * .055), n = 7; let p = a; for (let k = 1; k <= n; k++) { const t = k / n, q = a.clone().lerp(b, t); q.y -= Math.sin(t * PI) * s; o.push(p, q); p = q; } } return o; }
-/* cidadela: palco e chafariz */
+/* cidadela: arco de cantaria, gerador, palco e chafariz */
+function arco(z, cor) { // moldura de pedra no portal que já existe (vão de 5 m, 3,4 m de altura, parede de 50 cm)
+  const c = C('concreto', 0xb0a58f); for (const s of [-1, 1]) { const F = { O: [-7, 0, z + s * .25], U: X, N: [0, 0, s] }; for (const [a, d] of [[4.5, -1], [9.5, 1]]) for (let i = 0; i < 8; i++) { const w = i % 2 ? .62 : .4; fb('concreto', mul(c, .9 + h1(i, z + s, d) * .2), F, d < 0 ? a - w : a, d < 0 ? a : a + w, i * .425 + .006, (i + 1) * .425 - .006, -.02, .05, .025); }
+    for (let i = 0; i < 9; i++) { const u = 4.5 + i * 5 / 9, k = i === 4; fb('concreto', mul(c, .92 + h1(i, z, s) * .18), F, u + .006, u + 5 / 9 - .006, 3.4, k ? 4.1 : 3.92, -.02, k ? .09 : .055, .025); }
+    for (const u of [0, 13.4]) fb('concreto', c, F, u, u + .6, 0, 5.2, -.02, .05, .025); fb('concreto', mul(c, 1.05), F, 0, 14, 4.35, 4.5, -.02, .08, .03); fb('concreto', mul(c, .9), F, 0, 14, 0, .35, -.02, .045, .02); }
+  for (const [e, y, h] of [[.33, 5.12, .14], [.42, 5.26, .14], [.5, 5.4, .13]]) cube('concreto', c, -7, 7, y, y + h, z - e, z + e, .03);
+}
+function gerador(m) { const b = dims(m), c = C('metal_pintado', 0xb08a30), k = C('metal_pintado', 0x2c2e30); esconde(m); cube('metal_pintado', k, b.x0, b.x1, 0, .14, b.z0, b.z1, .02); cube('metal_pintado', c, b.x0 + .03, b.x1 - .03, .14, b.y1, b.z0 + .03, b.z1 - .03, .05); if (low) return;
+  lados(b.x0 + .03, b.x1 - .03, b.z0 + .03, b.z1 - .03, .14).forEach(([F, L]) => { const n = Math.round(L / .95), H = b.h - .14; for (let i = 0; i < n; i++) { const a = L * i / n + .05, e = L * (i + 1) / n - .05; if (i % 2 === 0) { fb('metal_pintado', mul(k, .7), F, a, e, H * .3, H * .85, -.01, .006, 0); for (let q = 0; q < 9; q++) fb('metal_pintado', mul(c, .8), F, a, e, H * (.31 + q * .06), H * (.335 + q * .06), 0, .03, 0); } else { fb('metal_pintado', mul(c, .93), F, a, e, .08, H - .08, 0, .018, .006); fb('metal_pintado', k, F, e - .1, e - .06, H * .5, H * .62, .018, .05, .006); } } });
+  tube('metal_pintado', k, [b.x1 - .4, b.y1, b.z0 + .4], [b.x1 - .4, b.y1 + .75, b.z0 + .4], .06, 10, .06, true); piso('oleo1', b.x0 - .3, b.z1 + .2, 1.4, 1); }
+
 function plinto(m, t, hx) { const b = dims(m), c = C(t, hx), dc = C('concreto', K.conc); esconde(m); tampo('concreto_piso', [1, 1, 1], b, { step: 1.5, g: .001 }); lados(b.x0, b.x1, b.z0, b.z1, b.y0).forEach(([F, L]) => { face(t, c, F, L, b.h, []); const n = Math.max(1, Math.round(L / 2.4)); for (let i = 0; i <= n; i++) { const u = cl(L * i / n, .15, L - .15); fb('concreto', dc, F, u - .15, u + .15, 0, b.h - .14, -.02, .04, .015); } fb('concreto', mul(dc, 1.08), F, -.05, L + .05, b.h - .15, b.h + .012, -.32, .055, .02); fb('concreto', mul(dc, .85), F, -.03, L + .03, 0, .3, -.02, .05, .015); for (let i = 0; i < n; i++) fdec(['rach1', 'desc', 'pich2', 'esc'][i % 4], F, L * (i + .5) / n, 1.1, 1); }); }
 function chafariz() {
   const c = C('concreto', 0xb5ac99), d = C('concreto', 0x9d9484), R = 2.5; for (const s of [-1, 1]) { cube('concreto', c, -R, R, 0, .66, s > 0 ? 1.75 : -R, s > 0 ? R : -1.75, .03); cube('concreto', c, s > 0 ? 1.75 : -R, s > 0 ? R : -1.75, 0, .66, -1.75, 1.75, .03); cube('concreto', d, -R - .05, R + .05, .66, .81, s > 0 ? 1.7 : -R - .05, s > 0 ? R + .05 : -1.7, .035); cube('concreto', d, s > 0 ? 1.7 : -R - .05, s > 0 ? R + .05 : -1.7, .66, .81, -1.7, 1.7, .035); }
@@ -407,7 +421,7 @@ function telhado(m) { const b = dims(m), c = C('chapa', m.material._tint ? m.mat
 /* ---------- acabamento automático: tudo que ainda for caixa lisa ganha quina, cor por peça e sujeira ---------- */
 function auto(m) {
   const t = m.material.tg && m.material.tg.t; if (!t || m.material.transparent || m.material.emissive && m.material.emissive.getHex()) return; const s = m.scale, r = m.rotation, rot = r.x || r.y || r.z, mn = Math.min(s.x, s.z), mx = Math.max(s.x, s.z), hx = m.material._tint ? m.material._col.getHex() : null;
-  if (!rot && s.y > .8 && t === 'bloco' && mn < 1.3) return muro(m);
+  if (!rot && s.y > .8 && t === 'bloco' && mn < 1.3) return muro(m, { faixa: ARQ.faixa });
   if (!rot && t === 'bloco' && s.y > 3) return predio(m, null, { t: 'bloco' });
   if (!rot && t === 'madeira' && s.y <= .3 && mn > .7) return deck(m);
   if (!rot && t === 'madeira' && s.y > .5 && mn > .5) return caixaTabua(m);
@@ -429,16 +443,25 @@ function brkGeo(k) {
   const b = BUF.madeira, g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(b.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(b.c, 3)); const u = []; for (let i = 0; i < b.k; i++) { const nx = Math.abs(b.n[i * 3]) > .5; u.push(nx ? b.p[i * 3 + 2] * .2 : b.p[i * 3], b.p[i * 3 + 1] * 1.3); } g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); g.setIndex(b.i); g.computeBoundingSphere(); g.computeBoundingBox(); BUF = sv; low = lo; return BG[k] = g;
 }
 
+movel = miudo(movel); forro = miudo(forro); vergalhao = miudo(vergalhao);
 const ARQ = G.ARQ = {
   init(e) { E = e; },
-  begin() { BUF = {}; low = E.low(); },
+  begin(id) { BUF = {}; DT = 0; low = E.low(); ARQ.dets.length = 0; ARQ.faixa = id === 'campo' ? 0x66705a : id === 'galpao' ? 0x8a7a4a : null; },
+  dets: [],
+  // a cada desenho: só os blocos de detalhe perto desta câmera
+  perto(cam) { const e = cam.matrixWorld.elements, R = low ? 16 : GFX.level() === 'ultra' ? 40 : 26; for (const m of ARQ.dets) { const b = m.geometry.boundingBox, dx = Math.max(b.min.x - e[12], 0, e[12] - b.max.x), dz = Math.max(b.min.z - e[14], 0, e[14] - b.max.z); m.visible = dx * dx + dz * dz < R * R; } },
   // fecha as peças do mapa: uma malha por tipo, entregue ao mergeStatic
   flush() {
     const S = E.STATIC; for (const m of S.slice()) { if (m.userData.arq || m.userData.mdl || m.userData.rayOnly) continue; if (m.userData.ramp) { rampa(m); continue; } if (m.geometry === E.BOXG) auto(m); }
     let k = 0; for (const m of S) if (!m.userData.fora) S[k++] = m; S.length = k; ARQ.tris = {};
-    for (const t in BUF) { const b = BUF[t]; if (!b.k) continue; const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(b.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(b.c, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(b.u, 2)); g.setIndex(b.k > 65535 ? new T.Uint32BufferAttribute(b.i, 1) : new T.Uint16BufferAttribute(b.i, 1)); ARQ.tris[t] = b.i.length / 3; const m = new T.Mesh(g, mat(t)); m.userData = { noRay: true, arq: 1 }; E.MAPG.add(m); S.push(m); } BUF = {};
+    const malha = (t, b, cel) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(b.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(b.c, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(b.u, 2)); g.setIndex(b.k > 65535 ? new T.Uint32BufferAttribute(b.i, 1) : new T.Uint16BufferAttribute(b.i, 1)); ARQ.tris[t] = (ARQ.tris[t] || 0) + b.i.length / 3; const m = new T.Mesh(g, mat(t.split('|')[0])); m.userData = { noRay: true, arq: 1 }; if (cel) m.userData.cel = cel; E.MAPG.add(m); S.push(m); };
+    for (const t in BUF) {
+      const b = BUF[t]; if (!b.k) continue; if (!t.endsWith('|d')) { malha(t, b); continue; }
+      const Q = {}, S2 = 30; for (let i = 0; i < b.i.length; i += 3) { const a = b.i[i] * 3, k = Math.floor(b.p[a] / S2) + ':' + Math.floor(b.p[a + 2] / S2), q = Q[k] || (Q[k] = { p: [], n: [], c: [], u: [], i: [], k: 0, M: new Map() }); for (let j = 0; j < 3; j++) { const v = b.i[i + j]; let w = q.M.get(v); if (w === undefined) { w = q.k++; q.M.set(v, w); const o = v * 3; q.p.push(b.p[o], b.p[o + 1], b.p[o + 2]); q.n.push(b.n[o], b.n[o + 1], b.n[o + 2]); q.c.push(b.c[o], b.c[o + 1], b.c[o + 2]); q.u.push(0, 0); } q.i.push(w); } }
+      for (const k in Q) malha(t, Q[k], k);
+    } BUF = {};
   },
   C, K, X, Y, Z, neg, mul, pt, h1, gasta, cube, bar, tube, face, fb, quad, decal, fdec, piso, junta, lados, dims, esconde, hex,
-  parede, galpao, luminaria, lambri, predio, casario, muro, fachada, laje, forro, cunhal, caixaDagua, vergalhao, movel, entulho, estante, deck, toldo, cano, arCond, brkGeo, osb, obraGalpao, patamar, cantos, catenaria, plinto, chafariz, cerca, low: () => low
+  parede, galpao, luminaria, lambri, predio, casario, muro, fachada, laje, forro, cunhal, caixaDagua, vergalhao, movel, entulho, estante, deck, toldo, cano, arCond, brkGeo, osb, obraGalpao, patamar, cantos, catenaria, plinto, chafariz, arco, gerador, cerca, low: () => low
 };
 })(window);

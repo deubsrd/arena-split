@@ -804,12 +804,12 @@ function mergeStatic() {
   const cells = new Map();
   const groups = new Map();
   const rayOnly = [];
-  STATIC.forEach(m => { m.updateMatrixWorld(true); if (m.userData.rayOnly) { rayOnly.push(m); return; } const k = m.material.uuid; if (!groups.has(k)) groups.set(k, { mat: m.material, list: [] }); groups.get(k).list.push(m); });
+  STATIC.forEach(m => { m.updateMatrixWorld(true); if (m.userData.rayOnly) { rayOnly.push(m); return; } const k = m.material.uuid + (m.userData.cel || ''); if (!groups.has(k)) groups.set(k, { mat: m.material, list: [], cel: m.userData.cel }); groups.get(k).list.push(m); });
   const cellTri = (ax, ay, az, bx, by, bz, cx, cy, cz) => { const key = Math.floor((ax + bx + cx) / 36) + ':' + Math.floor((az + bz + cz) / 36); let L = cells.get(key); if (!L) cells.set(key, L = []); L.push(ax, ay, az, bx, by, bz, cx, cy, cz); };
   { const q = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
     rayOnly.forEach(m => { const P = m.geometry.attributes.position, I = m.geometry.index; for (let i = 0; i < I.count; i += 3) { for (let k = 0; k < 3; k++) q[k].fromBufferAttribute(P, I.getX(i + k)).applyMatrix4(m.matrixWorld); cellTri(q[0].x, q[0].y, q[0].z, q[1].x, q[1].y, q[1].z, q[2].x, q[2].y, q[2].z); } }); }
   const v = new THREE.Vector3(), nm = new THREE.Matrix3();
-  for (const { mat, list } of groups.values()) {
+  for (const { mat, list, cel } of groups.values()) {
     let vc = 0, ic = 0;
     list.forEach(m => { const g = m.geometry; vc += g.attributes.position.count; ic += g.index ? g.index.count : g.attributes.position.count; });
     const pos = new Float32Array(vc * 3), nor = new Float32Array(vc * 3), uv = new Float32Array(vc * 2), idx = vc > 65535 ? new Uint32Array(ic) : new Uint16Array(ic);
@@ -855,7 +855,7 @@ function mergeStatic() {
     if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.setAttribute('gocc', new THREE.BufferAttribute(occ, 1, true));
     const vm = !mat.isGfx ? mat : mat.userData.vcm || (mat.userData.vcm = GFX.occMat(mat));
-    const mm = new THREE.Mesh(geo, vm); MAPG.add(mm);
+    const mm = new THREE.Mesh(geo, vm); MAPG.add(mm); if (cel) { mm.userData.semSombra = true; ARQ.dets.push(mm); }
     let nr = 0;
     for (let i = 0; i < ic; i += 3) { // triângulos em blocos de 12 m: tiro e visão testam só os blocos no caminho
       while (nr < noRay.length && i >= noRay[nr + 1]) nr += 2;
@@ -4162,7 +4162,7 @@ const SHSMALL = [], _shv = new THREE.Vector3(), _shc = new THREE.Vector3(); let 
 function shadowNear(cam) { if (shTick++ % 15) return; _shc.setFromMatrixPosition(cam.matrixWorld); for (const o of SHSMALL) o.castShadow = _shv.setFromMatrixPosition(o.matrixWorld).distanceToSquared(_shc) < 196; }
 function shadowFlags() {
   const on = SHADOWS;
-  MAPG.traverse(o => { if (o.isMesh) { o.castShadow = on && !o.material.transparent && !o.material.isMeshBasicMaterial && o.geometry.type !== 'PlaneGeometry' && o.geometry.type !== 'RingGeometry'; o.receiveShadow = on; } });
+  MAPG.traverse(o => { if (o.isMesh) { o.castShadow = on && !o.userData.semSombra && !o.material.transparent && !o.material.isMeshBasicMaterial && o.geometry.type !== 'PlaneGeometry' && o.geometry.type !== 'RingGeometry'; o.receiveShadow = on; } });
   if (ground) ground.receiveShadow = on;
   // itens pequenos (munição, armas no chão, cones) só projetam sombra perto da câmera: longe ela não se vê e custa uma chamada cada
   SHSMALL.length = 0; if (on) MAPG.traverse(o => { if (!o.isMesh || !o.castShadow || o.isInstancedMesh) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); o.getWorldScale(_shv); if (g.boundingSphere.radius * Math.max(_shv.x, _shv.y, _shv.z) < 1.1) SHSMALL.push(o); });
@@ -4171,6 +4171,7 @@ function shadowFlags() {
 // sombra acompanha a câmera de cada tela (alinhada à grade para não tremer)
 const _rr = renderer.render.bind(renderer);
 renderer.render = (sc, cam) => {
+  if (cam && cam.isCamera && sc === scene) ARQ.perto(cam);
   if (SHADOWS && cam && cam.isCamera && sc === scene) {
     GFX.shadowFollow(sun, cam); shadowNear(cam);
   }
@@ -4310,7 +4311,7 @@ function buildFavela() {
     gaps[front].push(opt.wide ? { c: w / 2, w: Math.min(w - 1, 3.4), y0: 0, y1: 2.3 } : door(front));
     if (opt.through || rr() < .45) gaps[back].push(door(back)); else if (rr() < .7) gaps[back].push(win(back));
     ['x-', 'x+'].forEach(s => { const r = rr(); if (r < .3 && !opt.noSideDoor) gaps[s].push(door(s)); else if (r < .75) gaps[s].push(win(s)); });
-    const gz = k => hs[k] < h ? [] : gaps[k], V = o => ({ out: o, int: 0xb5b0a4 });
+    const gz = k => hs[k] < h ? [] : gaps[k], V = o => ({ out: o, int: mat.tg.t === 'tijolo' ? 0xa88f80 : 0xb5b0a4 });
     wallLine(x0, z0, x1, z0, hs['z-'], mat, gz('z-'), y0, .25, V(-1)); wallLine(x0, z1, x1, z1, hs['z+'], mat, gz('z+'), y0, .25, V(1));
     wallLine(x0, z0 + .125, x0, z1 - .125, hs['x-'], mat, gz('x-'), y0, .25, V(-1)); wallLine(x1, z0 + .125, x1, z1 - .125, hs['x+'], mat, gz('x+'), y0, .25, V(1));
     ARQ.cantos(x0, x1, z0, z1, y0, hs, mat);
@@ -4355,7 +4356,7 @@ function buildFavela() {
   function predio(x0, x1, z0, z1, y0, floors, front, obra) {
     const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, fh = 3;
     const mat = obra ? MM('brick') : MM(rr() < .5 ? 'brick' : 'paint' + (rr() * PAINTS.length | 0));
-    const bz = front === 'z+' ? z0 : z1, sgn = front === 'z+' ? 1 : -1, V = o => ({ out: o, int: 0xb5b0a4 }); // parede do fundo (onde fica a rampa)
+    const bz = front === 'z+' ? z0 : z1, sgn = front === 'z+' ? 1 : -1, V = o => ({ out: o, int: mat.tg.t === 'tijolo' ? 0xa88f80 : 0xb5b0a4 }); // parede do fundo (onde fica a rampa)
     for (let f = 0; f < floors; f++) {
       const y = y0 + f * fh, wins = n => Array.from({ length: n }, (_, k) => ({ c: (k + .5) * (w / n), w: 1.1, y0: 1, y1: 2 }));
       const fg = f === 0 ? [{ c: w / 2, w: 1.3, y0: 0, y1: 2.3 }] : wins(3);
@@ -4374,6 +4375,7 @@ function buildFavela() {
       const sy = y + fh - .22;
       if (front === 'z+') { box(cx, (rz1 + .05 + z1) / 2, w + .2, z1 - rz1 - .05 + .1, .22, MM('laje'), sy); box((x0 + 6.2 + x1) / 2, (z0 + rz1) / 2, x1 - x0 - 6.2, rz1 - z0, .22, MM('laje'), sy); }
       else { box(cx, (z0 + rz0 - .05) / 2, w + .2, rz0 - .05 - z0 + .1, .22, MM('laje'), sy); box((x0 + 6.2 + x1) / 2, (rz0 + z1) / 2, x1 - x0 - 6.2, z1 - rz0, .22, MM('laje'), sy); }
+      if (front === 'z+') ARQ.forro(x0 + .2, x1 - .2, rz1 + .1, z1 - .2, sy); else ARQ.forro(x0 + .2, x1 - .2, z0 + .2, rz0 - .1, sy);
       // cobertura dentro: sofá, mesa, entulho
       if (rr() < .8) ARQ[obra ? 'entulho' : 'movel'](box(cx + R(0, w / 3), cz - sgn * R(0, d / 5), R(1, 1.6), R(.6, .9), .85, obra ? MM('rubble') : M.plank, y));
       if (rr() < .5) ARQ[obra ? 'entulho' : 'movel'](box(x1 - .7, cz, .6, R(1.2, 2), 1.1, obra ? MM('laje') : MM('paint' + (rr() * PAINTS.length | 0)), y), obra ? null : 0x7a6a55);
@@ -5481,7 +5483,7 @@ function buildCidadela() {
     lamp(sx * 6.5, sz * 30, 6, sx, 0);
   }
   for (const sz of [-1, 1]) {
-    wallLine(-7, sz * 30, 7, sz * 30, 5.5, paintM(C.gold), [{ c: 7, w: 5, y0: 0, y1: 3.4 }], 0, .5);          // arco
+    wallLine(-7, sz * 30, 7, sz * 30, 5.5, paintM(C.gold), [{ c: 7, w: 5, y0: 0, y1: 3.4 }], 0, .5, { band: 0, cor: 0xbfa468, semBase: true }); ARQ.arco(sz * 30);          // arco
     car(sz * 3.2, sz * 38, false, sz > 0 ? 1 : 2); crate(-sz * 4, sz * 24); barrel(-sz * 4.6, sz * 36);
     brk('wood', sz * 3, sz * 19, 3, .3, 1.5); box(-sz * 3.5, sz * 18, 2.6, 1.2, 1.2, M.sand);                      // barraca da praça
     station(sz * 20, sz * 53); station(-sz * 50, sz * 44);
@@ -5493,7 +5495,7 @@ function buildCidadela() {
   station(-7.5, -9);
   // PONTO A (oeste): palco elevado, gerador, sacos de areia
   ARQ.plinto(box(-42, 0, 10, 12, 2.2, paintM(C.mint)), 'reboco', 0xb3bdb0); ramp(-37, -33, -2, 2, 'x', 2.2, 0, M.plank); wallLine(-47, -6, -37, -6, 1, paintM(C.mint), [], 2.2, .25); wallLine(-47, 6, -37, 6, 1, paintM(C.mint), [], 2.2, .25);
-  box(-28, 3.5, 3, 2, 1.5, MM('yellow')); box(-28, 3.5, 2, 1.2, .6, MM('dark'), 1.5); texBox(-24, -4, .9, 5, 1.2, M.sand, 2.5, 1); crate(-31, -6); crate(-22.5, 6.5); barrel(-26, -7.5); barrel(-44, 3, ); crate(-44, -3, 1.2, 2.2);
+  ARQ.gerador(box(-28, 3.5, 3, 2, 1.5, MM('yellow'))); box(-28, 3.5, 2, 1.2, .6, MM('dark'), 1.5); texBox(-24, -4, .9, 5, 1.2, M.sand, 2.5, 1); crate(-31, -6); crate(-22.5, 6.5); barrel(-26, -7.5); barrel(-44, 3, ); crate(-44, -3, 1.2, 2.2);
   station(-34.5, 8);
   // PONTO B (leste): contêineres, tanque e caminhão
   container(41, -3, false, true, 1); container(34, 5.5, true, false, 3); container(27, -5, true, false, 0); ladder(41, -3 + 3.27, 'z+', 5.2);
@@ -5542,7 +5544,7 @@ function loadMap(id) {
   if (!MAPS[id]) id = 'campo';
   const D = MAPS[id], E = D.env;
   clearMap(); MAPID = id; CFG.half = D.half;
-  ARQ.begin(); buildGround(D); D.build(); mergeStatic(); brkFinish();
+  ARQ.begin(id); buildGround(D); D.build(); mergeStatic(); brkFinish();
   D.spawns.forEach(s => SPAWNS.push(s));
   D.coop.forEach(s => COOP_SPAWN.push(s));
   for (const [cx, cz] of D.coop.slice()) for (const [dx, dz] of [[-2, 0], [2, 0], [0, 2], [0, -2], [-2, 2], [2, -2], [2, 2], [-2, -2]]) if (COOP_SPAWN.length < 12 && freeSpot(cx + dx, cz + dz, .5)) COOP_SPAWN.push([cx + dx, cz + dz]);
