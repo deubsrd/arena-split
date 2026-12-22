@@ -195,7 +195,7 @@ acc('color', function () {
 acc('defines', function () {
   const s = real(this), k = this._uvk || (this._uvk = { value: new T.Vector2(1, 1) });
   if (s) { const t = this.userData.tile || [this.tg.m, this.tg.m]; k.value.set(t[0] / this.tg.m, t[1] / this.tg.m); } else k.value.set(1, 1);
-  return defs((HI ? '1' : '0') + (HI && s && s.r ? '1' : '0') + (HI && s ? '1' : '0') + (this.tg ? '1' : '0') + (this.occA ? '1' : '0'));
+  return defs((HI ? '1' : '0') + (HI && s && s.r ? '1' : '0') + (HI && s && !this.tg.semMacro ? '1' : '0') + (this.tg ? '1' : '0') + (this.occA ? '1' : '0'));
 });
 
 /* ================= oclusão do céu e sol por grade =================

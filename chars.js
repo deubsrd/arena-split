@@ -7,7 +7,9 @@ const cache = {};        // id -> Promise<gltf>
 AS.loadChar = id => {
   if (!cache[id]) cache[id] = new Promise((res, rej) => new THREE.GLTFLoader().load(BASE + id + '.glb', g => {
     // cores por vértice já vêm lineares e o jogo agora faz a conta em luz linear (gfx-core.js): nada a converter
-    res(g);
+    // corpos v16: a cor vem de assets/chars/tex/ID_a.webp (relevo e rugosidade só em alto/ultra, por gfx-corpo.js)
+    const ex = g.asset && g.asset.extras; g.v16 = !!(ex && ex.v === 16); g.id = id;
+    if (!g.v16) { AS.alisa(g.scene); res(g); } else CORPO.carrega(id).then(() => res(g), () => res(g));
   }, undefined, rej));
   return cache[id];
 };
@@ -16,6 +18,13 @@ AS.preloadChars = (ids, onProgress) => {
   return Promise.all(ids.map(id => AS.loadChar(id).then(g => { n++; onProgress && onProgress(n, ids.length); return g; }).catch(e => { console.warn('personagem', id, e); n++; return null; })));
 };
 
+// personagem antigo (rosto escaneado): o corpo vinha facetado; junta as normais de quinas suaves. O rosto não muda.
+AS.alisa = scene => scene.traverse(o => {
+  if (!o.isMesh || o.geometry.userData.liso) return; const g = o.geometry, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, M = new Map(), n = P.count, rosto = i => U && U.getY(i) < .5 && U.getX(i) + U.getY(i) > 0, key = i => Math.round(P.getX(i) * 4e3) + ',' + Math.round(P.getY(i) * 4e3) + ',' + Math.round(P.getZ(i) * 4e3); g.userData.liso = true;
+  for (let i = 0; i < n; i++) { const k = key(i); (M.get(k) || M.set(k, []).get(k)).push(i); } const out = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) { let x = N.getX(i), y = N.getY(i), z = N.getZ(i); if (!rosto(i)) { let a = 0, b = 0, c = 0; for (const j of M.get(key(i))) { const d = N.getX(j) * x + N.getY(j) * y + N.getZ(j) * z; if (d > .35) { a += N.getX(j); b += N.getY(j); c += N.getZ(j); } } const l = Math.hypot(a, b, c) || 1; x = a / l; y = b / l; z = c / l; } out[i * 3] = x; out[i * 3 + 1] = y; out[i * 3 + 2] = z; }
+  g.setAttribute('normal', new THREE.BufferAttribute(out, 3));
+});
 const LOOP = { parado: 1, andar: 1, correr: 1, agachar: 1, agachar_andar: 1, mirar: 1, tirolesa: 1, comemorar: 1, curar: 1 };
 // cria uma cópia animável. opts: { cor: '#rrggbb', lod: true }
 AS.makeChar = (gltf, opts = {}) => {
@@ -35,12 +44,14 @@ AS.makeChar = (gltf, opts = {}) => {
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       const nm = mats.map(m => {
         const c = m.clone();
+        // corpo v16: um material só, com a pele, o tecido, o couro e o metal no mapa de rugosidade
+        if (c.name === 'Corpo') return CORPO.material(gltf.id, { name: 'Corpo' });
+        if (c.name === 'Base') return new GFX.GMat({ vertexColors: true, roughness: .84, metalness: 0, name: 'Base' });
+        if (/EQUIPE/.test(c.name)) { const E = new GFX.GMat({ color: 0xffffff, roughness: .8, metalness: 0, name: 'EQUIPE' }); E.emissive = new THREE.Color(0x0a0a0a); teamMats.push(E); return E; }
         // materiais Lambert são bem mais leves na TV
         // "Textura" (personagens com rosto escaneado): usa a imagem do atlas em vez das cores por vértice
-        if (c.map) { c.map.encoding = THREE.sRGBEncoding; c.map.anisotropy = 4; return new THREE.MeshLambertMaterial({ map: c.map, name: c.name }); }
-        const L = new THREE.MeshLambertMaterial({ color: /EQUIPE/.test(c.name) ? c.color : 0xffffff, vertexColors: !/EQUIPE/.test(c.name), name: c.name });
-        if (/EQUIPE/.test(c.name)) { L.emissive = new THREE.Color(0x111111); teamMats.push(L); }
-        return L;
+        if (c.map) { c.map.encoding = THREE.sRGBEncoding; c.map.anisotropy = 4; return CORPO.material(gltf.id, { name: c.name }, c.map); }
+        return new GFX.GMat({ vertexColors: true, roughness: .8, metalness: 0, name: c.name });
       });
       o.material = Array.isArray(o.material) ? nm : nm[0];
     }
@@ -65,6 +76,7 @@ AS.makeChar = (gltf, opts = {}) => {
   const outlineMat = () => { const m = new THREE.MeshBasicMaterial({ color: 0xff3b4e, side: THREE.BackSide });
     m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(objectNormal) * 0.028;'); }; return m; };
   const C = {
+    esq: CORPO.esqueleto(root, gltf.asset && gltf.asset.extras && gltf.asset.extras.garra),      // antes da 1ª animação: guarda a pose de repouso
     g, root, mixer, acts, sockets, lods, cur: null, curName: '', lod: 0,
     setOutline(hex) {
       const on = hex !== null && hex !== undefined; if (!on && !outl) return;
@@ -84,11 +96,11 @@ AS.makeChar = (gltf, opts = {}) => {
       C.cur = a; C.curName = name;
     },
     // ação curta por cima (atirar, recarregar, arremessar, dano): troca e depois volta
-    once(name, fade = .08, speed = 1) { const a = acts[name]; if (!a) return; C.curName = ''; C.play(name, fade, speed); C.lock = (a.getClip().duration / speed) * .92; },
+    once(name, fade = .08, speed = 1) { const a = acts[name]; if (!a) return; C.curName = ''; C.play(name, fade, speed); C._once = name; C.lock = (a.getClip().duration / speed) * .92; },
     lock: 0,
     acc: 0, skip: 0,
     // longe da câmera a animação é atualizada menos vezes por segundo
-    update(dt, far) { if (C.lock > 0) C.lock -= dt; C.acc += dt; if (far && ++C.skip % 3) return; mixer.update(C.acc); C.acc = 0; },
+    update(dt, far) { if (C.lock > 0) C.lock -= dt; C.acc += dt; if (far && ++C.skip % 3) return; CORPO.solta(C.esq); mixer.update(C.acc); C.acc = 0; },
     setLayer(l) { g.traverse(o => o.layers.set(l)); }
   };
   if (opts.cor) C.setColor(opts.cor);
