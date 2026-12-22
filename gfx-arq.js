@@ -61,7 +61,7 @@ const HX = (() => { // vértice k do lado s do eixo a: tangentes nas pontas
   return { V, Q, TR };
 })();
 function hex(t, c, o, A, w, h, d, b = .012, k0 = 1) { // o centro · A = [eixo x, y, z] · w,h,d meias medidas não: medidas inteiras
-  const f = B(t), s = [w / 2, h / 2, d / 2]; b = low || Math.min(w, h, d) < .045 ? 0 : Math.min(b, s[0] * .6, s[1] * .6, s[2] * .6); const j = 1 + (h1(o[0], o[1], o[2]) - .5) * .13, i0 = f.k;
+  const f = B(t), s = [w / 2, h / 2, d / 2]; b = low || Math.min(w, h, d) < .05 ? 0 : Math.min(b, s[0] * .6, s[1] * .6, s[2] * .6); const j = 1 + (h1(o[0], o[1], o[2]) - .5) * .13, i0 = f.k;
   for (const { a, v } of HX.V) {
     const l = v.map((x, i) => x * (s[i] - (i === a ? 0 : b))), p = [0, 1, 2].map(i => o[i] + A[0][i] * l[0] + A[1][i] * l[1] + A[2][i] * l[2]);
     const g = j * k0 * (v[1] < 0 ? .9 : 1); vtx(f, p, A[a].map(x => x * v[a]), [c[0] * g, c[1] * g, c[2] * g]);
@@ -453,7 +453,7 @@ function brkGeo(k) {
 movel = miudo(movel); forro = miudo(forro); vergalhao = miudo(vergalhao);
 const ARQ = G.ARQ = {
   init(e) { E = e; },
-  begin(id) { BUF = {}; DT = 0; low = E.low(); ARQ.dets.length = 0; ARQ.faixa = id === 'campo' ? 0x66705a : id === 'galpao' ? 0x8a7a4a : null; },
+  begin(id) { BUF = {}; DT = 0; low = E.low(); ARQ.dets.length = 0; ARQ.claro = id === 'galpao' ? [17.95, 7.6, 11.95, 2.8] : null; ARQ.faixa = id === 'campo' ? 0x66705a : id === 'galpao' ? 0x8a7a4a : null; },
   dets: [],
   // a cada desenho: só os blocos de detalhe perto desta câmera
   perto(cam) { const e = cam.matrixWorld.elements, R = low ? 16 : GFX.level() === 'ultra' ? 40 : 26; for (const m of ARQ.dets) { const b = m.geometry.boundingBox, dx = Math.max(b.min.x - e[12], 0, e[12] - b.max.x), dz = Math.max(b.min.z - e[14], 0, e[14] - b.max.z); m.visible = dx * dx + dz * dz < R * R; } },
@@ -461,6 +461,7 @@ const ARQ = G.ARQ = {
   flush() {
     const S = E.STATIC; for (const m of S.slice()) { if (m.userData.arq || m.userData.mdl || m.userData.rayOnly) continue; if (m.userData.ramp) { rampa(m); continue; } if (m.geometry === E.BOXG) auto(m); }
     let k = 0; for (const m of S) if (!m.userData.fora) S[k++] = m; S.length = k; ARQ.tris = {};
+    if (low && ARQ.claro) for (const t in BUF) if (t !== 'luz' && t !== 'feixe') { const b = BUF[t], [x, y, z, k] = ARQ.claro; for (let i = 0; i < b.k * 3; i += 3) if (Math.abs(b.p[i]) < x && b.p[i + 1] < y && Math.abs(b.p[i + 2]) < z) { b.c[i] *= k; b.c[i + 1] *= k; b.c[i + 2] *= k; } }   // níveis leves não têm as luzes do teto: o interior clareia pela cor
     const malha = (t, b, cel) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(b.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(b.c, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(b.u, 2)); g.setIndex(b.k > 65535 ? new T.Uint32BufferAttribute(b.i, 1) : new T.Uint16BufferAttribute(b.i, 1)); ARQ.tris[t] = (ARQ.tris[t] || 0) + b.i.length / 3; const m = new T.Mesh(g, mat(t.split('|')[0])); m.userData = { noRay: true, arq: 1 }; if (cel) m.userData.cel = cel; E.MAPG.add(m); S.push(m); };
     for (const t in BUF) {
       const b = BUF[t]; if (!b.k) continue; if (!t.endsWith('|d')) { malha(t, b); continue; }

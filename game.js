@@ -4463,7 +4463,7 @@ Object.assign(MMF, {
   lama: () => surf('lama', { map: TX.lama, tile: 4 }),
   snowMud: () => { const m = lam({ map: TX.snowMud }); m.userData.tile = [4, 4]; return m; },
   tankG: () => lam({ color: 0x3d4430 }), tankD: () => lam({ color: 0x23251e }), rust: () => lam({ color: 0x6b3f22 }), trunk: () => lam({ color: 0x2e2620 }),
-  conc2: () => lam({ color: 0x8a8d8c }), wire2: () => new THREE.LineBasicMaterial({ color: 0x3a3632 })
+  conc2: () => surf('concreto', { color: 0x8a8d8c }), wire2: () => new THREE.LineBasicMaterial({ color: 0x3a3632 })
 });
 let SNOW = null;
 function updSnow(dt) {
