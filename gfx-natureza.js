@@ -193,9 +193,12 @@ function ondas() {            // normal repetível, soma de senos em frequência
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { let dx = 0, dy = 0; for (const [a, b, f, p] of W) { const c = Math.cos((a * x + b * y) / S * 6.283 + f) * p; dx += a * c; dy += b * c; } const n = new V3(-dx * .055, -dy * .055, 1).normalize(), i = (y * S + x) * 4; D[i] = n.x * 127 + 128; D[i + 1] = n.y * 127 + 128; D[i + 2] = n.z * 127 + 128; D[i + 3] = 255; }
   ONDA = new T.DataTexture(D, S, S); ONDA.wrapS = ONDA.wrapT = T.RepeatWrapping; ONDA.minFilter = T.LinearMipmapLinearFilter; ONDA.magFilter = T.LinearFilter; ONDA.generateMipmaps = true; ONDA.anisotropy = HIW ? 4 : 1; ONDA.needsUpdate = true; return ONDA;
 }
+let ONDC = null;
+// nos níveis leves não há reflexo: o céu refletido na ondulação vai pintado na cor
+function ondasCor() { if (ONDC) return ONDC; const n = ondas(), S = n.image.width, D = new Uint8Array(S * S * 4); for (let i = 0; i < S * S; i++) { const q = Math.max(0, Math.min(1, .42 + (n.image.data[i * 4] - 128) / 52 + (n.image.data[i * 4 + 1] - 128) / 90)), k = q * q; D[i * 4] = 78 + 118 * k; D[i * 4 + 1] = 82 + 132 * k; D[i * 4 + 2] = 74 + 156 * k; D[i * 4 + 3] = 255; } ONDC = new T.DataTexture(D, S, S); ONDC.encoding = T.sRGBEncoding; ONDC.wrapS = ONDC.wrapT = T.RepeatWrapping; ONDC.minFilter = T.LinearMipmapLinearFilter; ONDC.magFilter = T.LinearFilter; ONDC.generateMipmaps = true; ONDC.needsUpdate = true; return ONDC; }
 NAT.aguaMat = (c, opac, forca = .5, vel = [.02, .012]) => {
-  const a = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); a.wrapS = a.wrapT = T.RepeatWrapping; a.needsUpdate = true; const m = new G.GFX.GMat({ roughness: .06, metalness: 0, transparent: opac < 1, opacity: opac }); m.name = 'agua'; m.tg = { t: 'agua', gen: 0, m: 1, lin: [1, 1, 1], hi: { a, n: ondas(), r: null }, lo: { a }, st: { hi: 1, lo: 1 } };
-  m._tint = true; m._col.set(c); m.normalScale.set(forca, forca); m.userData.noBump = true; AG.push([a, vel]); return m;
+  const a = new T.DataTexture(new Uint8Array([52, 52, 52, 255]), 1, 1); a.wrapS = a.wrapT = T.RepeatWrapping; a.needsUpdate = true; const la = ondasCor().clone(); la.needsUpdate = true; const m = new G.GFX.GMat({ roughness: .06, metalness: 0, transparent: opac < 1, opacity: opac }); m.name = 'agua'; m.tg = { t: 'agua', gen: 0, m: 1, lin: [1, 1, 1], hi: { a, n: ondas(), r: null }, lo: { a: la }, st: { hi: 1, lo: 1 } };
+  m._tint = true; m._col.set(c); m.normalScale.set(forca, forca); m.userData.noBump = true; AG.push([a, vel], [la, vel]); return m;
 };
 NAT.plano = (w, d, m, esc) => { const g = new T.PlaneGeometry(w, d), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * w / esc, u.getY(i) * d / esc); const q = new T.Mesh(g, m); q.rotation.x = -Math.PI / 2; q.userData.noRay = true; return q; };
 NAT.anima = t => { uT.value = t % 6283; AG.forEach(([a, v]) => a.offset.set(t * v[0] % 1, t * v[1] % 1)); };
