@@ -188,7 +188,7 @@ function primeira(p, dt) {
   const C = p.char; 
   if (C && C.esq) { if (p.anim && C.lock <= 0) { const v2 = Math.hypot(p.vel.x, p.vel.y); C.play(p.anim, .18, /andar|correr/.test(p.anim) ? clamp(v2 / (p.anim === 'correr' ? 9 : p.anim === 'andar' ? 5.6 : 2.8), .6, 1.5) : 1); }
     const Q = C.esq; LEG.forEach(k => { if (k !== 'Hips' || p.slideT > 0) q1.copy(Q.rest[k]).invert().premultiply(Q.mexido ? Q.sv[k] : Q.o[k].quaternion), o[k].quaternion.copy(q1.multiply(S.rest[k])); }); if (p.anim !== 'pular') o.Hips.position.y = F.h0.y * Math.min(1.02, Q.o.Hips.position.y / Q.hy); }
-  const s = Math.sin(p.yaw), c = Math.cos(p.yaw), rec = p.crouch ? .22 : .25; if (!p.crouch && p.slideT <= 0) ['Left', 'Right'].forEach(N => { q1.setFromAxisAngle(t1.set(1, 0, 0), .17); o[N + 'UpLeg'].quaternion.multiply(q1); q1.invert(); o[N + 'Foot'].quaternion.multiply(q1); }); F.g.position.set(p.pos.x + s * rec, p.pos.y, p.pos.z + c * rec); F.g.rotation.y = p.yaw;
+  const s = Math.sin(p.yaw), c = Math.cos(p.yaw), rec = p.crouch ? .20 : .12; if (!p.crouch && p.slideT <= 0) ['Left', 'Right'].forEach(N => { q1.setFromAxisAngle(t1.set(1, 0, 0), -.26); o[N + 'UpLeg'].quaternion.multiply(q1); q1.invert(); o[N + 'Foot'].quaternion.multiply(q1); }); F.g.position.set(p.pos.x + s * rec, p.pos.y, p.pos.z + c * rec); F.g.rotation.y = p.yaw;
 }
 /* ================= zumbis, moradores, bonde, refém e cão (assets/chars/npc.glb) =================
    vesteNpc(grupo, juntas, tipo, tons): troca as caixas do grupo por uma malha com esqueleto. Quem anima continua girando os mesmos
@@ -207,12 +207,13 @@ function vesteNpc(grupo, J, tipo, tons, pronto) {
     // tira as caixas antigas (as de acerto são invisíveis e ficam)
     const velho = []; grupo.traverse(o => { if (o.isMesh && o.material.visible !== false && !o.userData.fica) velho.push(o); }); velho.forEach(o => o.parent.remove(o));
     root.updateMatrixWorld(true); const m = new T.SkinnedMesh(geo, mat); m.bind(new T.Skeleton(L), new M4()); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.raycast = () => { }; root.add(m); m.bindMode = 'attached'; root.updateMatrixWorld(true); m.bind(m.skeleton, m.matrixWorld); L.forEach((b, i) => m.skeleton.boneInverses[i].copy(b.matrixWorld).invert()); grupo.add(root);
+    const cai = {}; ['E', 'D'].forEach(s => { if (B['Ante' + s]) cai[s] = new Q4().setFromUnitVectors(B['Ante' + s].position.clone().normalize(), new V3(0, -1, 0)); }); if (cai.D) { B.maoD = new T.Group(); B.maoD.quaternion.copy(cai.D).invert(); B.AnteD.add(B.maoD); B.BracoE.quaternion.copy(cai.E); B.BracoD.quaternion.copy(cai.D); }      // a malha é feita de braço aberto
     const an = { pv: {}, k: {} }, dobra = (b, f, r, max) => { const d = r - (an.pv[b] === undefined ? r : an.pv[b]); an.pv[b] = r; const w = Math.abs(d) < 1e-5 ? .06 : d * f > 0 ? max : .08; an.k[b] = (an.k[b] || 0) + (w - (an.k[b] || 0)) * .22; return an.k[b]; }, up = grupo.updateMatrixWorld;
     grupo.updateMatrixWorld = function (f) {
       if (this.visible) {
         if (J.legL) {
           B.CoxaE.rotation.x = J.legL.rotation.x; B.CoxaD.rotation.x = J.legR.rotation.x; B.CanelaE.rotation.x = dobra('CanelaE', -1, J.legL.rotation.x, .95); B.CanelaD.rotation.x = dobra('CanelaD', -1, J.legR.rotation.x, .95);
-          B.BracoE.rotation.copy(J.armL.rotation); B.BracoD.rotation.copy(J.armR.rotation); const z = tipo[0] === 'z'; B.AnteE.rotation.x = z ? -.18 + J.legL.rotation.x * .2 : J.armL.rotation.x < -1 ? -.12 : -.35; B.AnteD.rotation.x = z ? -.34 - J.legR.rotation.x * .2 : J.armR.rotation.x < -1 ? -.10 : -.35;
+          B.BracoE.quaternion.copy(J.armL.quaternion).multiply(cai.E); B.BracoD.quaternion.copy(J.armR.quaternion).multiply(cai.D); const z = tipo[0] === 'z'; B.AnteE.rotation.x = z ? -.18 + J.legL.rotation.x * .2 : J.armL.rotation.x < -1 ? -.12 : -.35; B.AnteD.rotation.x = z ? -.34 - J.legR.rotation.x * .2 : J.armR.rotation.x < -1 ? -.10 : -.35;
           if (z) { B.Cabeca.rotation.set(.10, 0, .16 + J.legL.rotation.x * .12); B.Tronco.rotation.x = .10; B.Tronco.rotation.y = J.legL.rotation.x * .16; } else B.Tronco.rotation.y = J.legL.rotation.x * .12;
         } else if (J.legs) { [1, 0, 3, 2].forEach((k, i) => { const r = J.legs[i].rotation.x; B['Perna' + k].rotation.x = r; B['Canela' + k].rotation.x = dobra('Canela' + k, -1, r, .9) * (k < 2 ? 1 : .8); }); B.Rabo.rotation.y = J.tail.rotation.y; B.Cabeca.rotation.x = .04 * Math.sin(performance.now() / 500); }
       }
@@ -222,7 +223,7 @@ function vesteNpc(grupo, J, tipo, tons, pronto) {
   }).catch(e => console.warn('npc', tipo, e));
 }
 /* prende uma arma (gunModel) na mão direita de um morador do bonde */
-function armaNpc(B, arma, M) { arma.traverse(o => { if (o.isMesh) o.raycast = () => { }; }); const m = new M4().makeBasis(new V3(-1, 0, 0), new V3(0, 0, 1), new V3(0, 1, 0)), gr = M && M.gr ? new V3(0, M.gr[1], -M.gr[0]) : new V3(0, -.1, 0); arma.quaternion.setFromRotationMatrix(m); arma.position.set(0, -.325, .025).sub(gr.applyMatrix4(m)); B.AnteD.add(arma); }
+function armaNpc(B, arma, M) { arma.traverse(o => { if (o.isMesh) o.raycast = () => { }; }); const m = new M4().makeBasis(new V3(-1, 0, 0), new V3(0, 0, 1), new V3(0, 1, 0)), gr = M && M.gr ? new V3(0, M.gr[1], -M.gr[0]) : new V3(0, -.1, 0); arma.quaternion.setFromRotationMatrix(m); arma.position.set(0, -.325, .025).sub(gr.applyMatrix4(m)); B.maoD.add(arma); }
 const BL = { x: 0, y: 0, rolo: 0 };
 function balanco(p) { const l = p.alive && escadaDe(p); if (!l) { BL.x = BL.y = BL.rolo = 0; return BL; } const u = p.pos.y / PASSO * Math.PI; BL.rolo = Math.sin(u) * .018; BL.x = Math.sin(u) * .022; BL.y = Math.abs(Math.sin(u)) * -.018; return BL; }
 G.CORPO = { solta, guarda, init(c) { CX = c; fpCarrega(); return G.CORPO; }, material, carrega, conj, relevo, ik, agarra, pisa, esqueleto, escadaDe, tirolesaDe, poseEscada, poseTirolesa, terceira, primeira, balanco, arma, vesteNpc, armaNpc, PASSO,
