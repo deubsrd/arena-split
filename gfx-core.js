@@ -53,7 +53,7 @@ C.lights_fragment_begin = `
 	#if GFX_OCC == 2
 		gOcc = texture( gOccT, ( vGW + inverseTransformDirection( normal, viewMatrix ) * .7 - gOccO ) * gOccS ).rg;
 	#else
-		gOcc = vGO;
+		gOcc = vec2( vGO.x, .22 + .78 * vGO.y );        // sem mapa de sombra a grade é grosseira: não apaga o sol por inteiro
 	#endif
 	gOcc = mix( vec2( 1. ), gOcc, gOccK );
 #endif
@@ -92,22 +92,22 @@ C.worldpos_vertex += `
 			vGO = texture( gOccT, ( vGW + inverseTransformDirection( transformedNormal, viewMatrix ) * .7 - gOccO ) * gOccS ).rg;
 		#endif
 		#ifdef GFX_OCCA
-			vGO.x *= gocc;
+			vGO.x *= .35 + .65 * gocc;
 		#endif
 	#endif
 #endif`;
 C.metalnessmap_fragment += '\n#ifdef GFX_ORM\n\tmetalnessFactor = texelRoughness.b;\n#endif\n';
 C.uv_vertex += '\n#if defined( USE_UV ) && defined( GFX_UV )\n\tvUv *= gUvK;\n#endif\n';
-// variação larga: a própria textura, bem ampliada e borrada, quebra a repetição vista de longe
+// variação larga (assets/tex/macro.webp, uma repetição a cada 17 m do mundo): quebra a repetição vista de longe
 C.map_fragment += `
-#if defined( USE_MAP ) && defined( GFX_MACRO )
-	{ const vec3 W = vec3( .2126, .7152, .0722 ); float m = dot( texture2D( map, vUv * .087 + .31, 2.5 ).rgb, W ) / max( .01, dot( texture2D( map, vUv, 14. ).rgb, W ) );
-		diffuseColor.rgb *= clamp( .35 + .65 * m, .7, 1.3 ); }
+#ifdef GFX_MACRO
+	diffuseColor.rgb *= .62 + .76 * texture2D( gMacT, vec2( vGW.x + vGW.y * .6, vGW.z + vGW.y * .37 ) / 17. ).r;
 #endif`;
 
 /* ================= uniformes comuns a todos os materiais iluminados ================= */
 const empty3 = new T.Data3DTexture(new Uint8Array([255, 255]), 1, 1, 1); empty3.format = T.RGFormat; empty3.unpackAlignment = 1; empty3.needsUpdate = true;
-const U = { gOccT: { value: empty3 }, gOccO: { value: new T.Vector3() }, gOccS: { value: new T.Vector3(1, 1, 1) }, gOccK: { value: 1 }, gFloor: { value: new T.Vector3(.25, .23, .2) }, gEnvK: { value: 1 } };
+const grey = new T.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); grey.needsUpdate = true;
+const U = { gMacT: { value: grey }, gOccT: { value: empty3 }, gOccO: { value: new T.Vector3() }, gOccS: { value: new T.Vector3(1, 1, 1) }, gOccK: { value: 1 }, gFloor: { value: new T.Vector3(.25, .23, .2) }, gEnvK: { value: 1 } };
 let LEVEL = 'baixo', HI = false, GEN = 0, GL2 = true;
 const occMode = () => HI && GL2 ? 2 : 1;
 const HEADV = () => `#define GFX_OCC ${occMode()}
@@ -124,7 +124,7 @@ varying vec3 vGW; varying vec2 vGO;
 #if GFX_OCC == 2
 uniform highp sampler3D gOccT;
 #endif
-uniform vec3 gOccO, gOccS, gFloor; uniform float gOccK, gEnvK;
+uniform vec3 gOccO, gOccS, gFloor; uniform float gOccK, gEnvK; uniform sampler2D gMacT;
 `;
 // o mesmo material troca de Lambert para Standard: os uniformes ficam num conjunto único por renderer
 function patch(sh, r) {
@@ -159,6 +159,7 @@ function loadTex(file, srgb) { return new Promise((ok, no) => LD.load(BASE + fil
 function want(g) {
   const k = HI ? 'hi' : 'lo'; if (g.st[k]) return; g.st[k] = 1;
   loadIdx().then(() => { if (!IDX[g.t]) return;
+    if (HI && U.gMacT.value === grey && !want.mac) { want.mac = 1; loadTex('macro.webp').then(t => { U.gMacT.value = t; }).catch(() => { }); }
     const L = k === 'hi' ? [loadTex(g.t + '_a.webp', true), loadTex(g.t + '_n.webp').catch(() => null), loadTex(g.t + '_r.webp').catch(() => null)] : [loadTex(g.t + '_a_m.webp', true).catch(() => loadTex(g.t + '_a.webp', true))];
     return Promise.all(L).then(([a, n, r]) => { g[k] = { a, n: n || null, r: r || null }; g.gen++; GFX.dirty = true; });
   }).catch(() => { });
@@ -189,7 +190,7 @@ acc('metalness', function () { return this._metal; }, function (v) { this._metal
 // com a textura definitiva, a cor pedida vira tinta relativa à cor média: o resultado médio continua sendo a cor pedida
 acc('color', function () {
   const s = real(this); if (!s) return this._white ? WHITE : this._col; const c = this._cr || (this._cr = new T.Color()); if (!this._tint) return c.setRGB(1, 1, 1);
-  const l = this.tg.lin; return c.setRGB(Math.min(4, this._col.r / Math.max(.02, l[0])), Math.min(4, this._col.g / Math.max(.02, l[1])), Math.min(4, this._col.b / Math.max(.02, l[2])));
+  const l = this.tg.lin; return c.setRGB(Math.min(2, this._col.r / Math.max(.02, l[0])), Math.min(2, this._col.g / Math.max(.02, l[1])), Math.min(2, this._col.b / Math.max(.02, l[2])));
 }, function (v) { this._col = v; });
 acc('defines', function () {
   const s = real(this), k = this._uvk || (this._uvk = { value: new T.Vector2(1, 1) });
