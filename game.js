@@ -5753,7 +5753,7 @@ function opsVis(dt, t) {
       if (st && a.fxS !== st) { a.fxS = st; a.fx.material.color.set(st === 1 ? 0x5ec8ff : st === 2 ? 0xff4d4d : 0x4fd17a); a.fx.material.opacity = st === 1 ? .28 : .16; }
     }
     if (a.char && ROLE !== 'tv') { const foe = me && a !== me && a.alive && !(a.cloakT > 0) && enemies(me, a), hi = gfxApplied === 'alto' || gfxApplied === 'ultra';
-      const want = foe && hi && a.char.lod < 2 ? 0xff3b4e : null, tint = foe && !(hi && a.char.lod < 2) ? 0x4a0c12 : null;
+      const want = foe && hi && a.char.lod < 2 ? 0xc42e3c : null, tint = foe && !(hi && a.char.lod < 2) ? 0x30080c : null;
       if (a.olC !== want) { a.olC = want; a.char.setOutline(want); } if (a.tnC !== tint) { a.tnC = tint; a.char.setTint(tint); } }
     const cl = a.cloakT > 0 && a.alive;
     if (cl !== !!a.cl && a.char) { a.cl = cl; a.char.g.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.transparent = cl; m.opacity = cl ? .1 : 1; m.depthWrite = !cl; }); }); }
