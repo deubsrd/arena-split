@@ -60,6 +60,7 @@ C.lights_fragment_begin = `
 ` + C.lights_fragment_begin.replace('( NUM_HEMI_LIGHTS > 0 )', '( NUM_HEMI_LIGHTS > 0 ) && ! ( defined( USE_ENVMAP ) && defined( STANDARD ) )')
   .replace(/(getDirectionalLightInfo\([^;]*;)/, `$1
 		#ifdef GFX_OCC
+			directLight.color *= smoothstep( 0., .1, dot( geometryNormal, directLight.direction ) );   // face de costas para o sol não acende pelo relevo
 			#if defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS )
 				directLight.color *= receiveShadow ? mix( 1., gOcc.y, smoothstep( .8, 1., 2. * max( abs( vDirectionalShadowCoord[ i ].x - .5 ), abs( vDirectionalShadowCoord[ i ].y - .5 ) ) ) ) : gOcc.y;
 			#else
@@ -72,10 +73,11 @@ C.aomap_fragment += `
 	#ifdef GFX_ORM
 		gA *= texelRoughness.r;
 	#endif
-	reflectedLight.indirectDiffuse *= mix( gFloor, vec3( 1. ), gA );
 	#if defined( USE_ENVMAP ) && defined( STANDARD )
 		reflectedLight.indirectDiffuse *= gEnvK; reflectedLight.indirectSpecular *= gEnvK * mix( .06, 1., gA * gA );
 	#endif
+	// onde não se vê céu, a luz ambiente é o rebote das paredes: neutro e quase sem direção
+	reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * gA + material.diffuseColor * gFloor * ( 1. - gA ) * ( .9 + .1 * inverseTransformDirection( normal, viewMatrix ).y );
 #endif`;
 C.worldpos_vertex += `
 #ifdef GFX_OCC
@@ -243,13 +245,13 @@ function buildOcc(OBS, RAMPS, half, sun) {
    zen/hor = céu no alto e no horizonte · sun = cor e força · gnd = cor média do chão (rebote) · expo = exposição
    floor = fração da luz ambiente que chega onde não se vê céu (rebote interno) · lamp = força das lâmpadas */
 const ENVS = {
-  campo: { zen: [0x3f74b4, .95], hor: [0xc4d2dc, 1.15], sun: [0xfff0d8, 3.3], gnd: 0x86806f, cloud: .8, expo: .62, floor: [.3, .28, .25] },
-  porto: { zen: [0x6680a4, .7], hor: [0xf0c49a, 1.05], sun: [0xffb877, 3.6], gnd: 0x85807a, cloud: .7, expo: .72, floor: [.34, .31, .28], lamp: 1.4 },
-  galpao: { zen: [0x1c2b46, .5], hor: [0x3a4a66, .55], sun: [0xa9c0ff, .5], gnd: 0x85837e, cloud: .3, expo: 1.75, floor: [.62, .6, .58], lamp: 1.5, night: 1 },
-  selva: { zen: [0x5e8cb8, .85], hor: [0xd4dccc, 1.1], sun: [0xfff0cf, 3], gnd: 0x5c5a38, cloud: .8, expo: .74, floor: [.36, .38, .26] },
-  favela: { zen: [0x5a88bc, .85], hor: [0xf2d8b8, 1.1], sun: [0xffd9a4, 3.5], gnd: 0x948672, cloud: .6, expo: .6, floor: [.33, .29, .24] },
-  trincheira: { zen: [0xa8b4c0, 1.05], hor: [0xd4dade, 1.1], sun: [0xeef2fa, .95], gnd: 0x7a7266, cloud: .5, expo: .78, floor: [.32, .31, .29] },
-  cidadela: { zen: [0x3d78c0, .95], hor: [0xc8dcea, 1.15], sun: [0xffeccc, 3.4], gnd: 0x8c8880, cloud: .75, expo: .6, floor: [.32, .3, .27] }
+  campo: { zen: [0x2f6cb8, .95], hor: [0xc0d4e4, 1.15], sun: [0xffecd0, 4.3], gnd: 0x86806f, cloud: .6, expo: .8, floor: [.56, .52, .46] },
+  porto: { zen: [0x6680a4, .7], hor: [0xf0c49a, 1.05], sun: [0xffbd80, 4.2], gnd: 0x85807a, cloud: .6, expo: .92, floor: [.95, .9, .82], lamp: 1.4 },
+  galpao: { zen: [0x1c2b46, .5], hor: [0x3a4a66, .55], sun: [0xa9c0ff, .5], gnd: 0x85837e, cloud: .3, expo: 1.75, floor: [.78, .78, .8], lamp: 1.5, night: 1 },
+  selva: { zen: [0x4c86c0, .9], hor: [0xd4dfd2, 1.1], sun: [0xfff0cf, 4], gnd: 0x5c5a38, cloud: .6, expo: 1.12, floor: [.62, .64, .46] },
+  favela: { zen: [0x4a82c4, .9], hor: [0xf0dcc4, 1.1], sun: [0xffd9a4, 4.3], gnd: 0x948672, cloud: .5, expo: .78, floor: [.62, .55, .46] },
+  trincheira: { zen: [0xa8b4c0, 1.05], hor: [0xd4dade, 1.1], sun: [0xeef2fa, .95], gnd: 0x7a7266, cloud: .5, expo: .95, floor: [.58, .56, .52] },
+  cidadela: { zen: [0x2c6ec4, .95], hor: [0xc8dcea, 1.15], sun: [0xffeccc, 4.3], gnd: 0x8c8880, cloud: .55, expo: .78, floor: [.56, .52, .47] }
 };
 const NIGHT = { zen: [0x101c34, .42], hor: [0x26344e, .5], sun: [0x9db8ff, .42], expo: 1.7 };
 const col = (a, out = new T.Color()) => out.set(a[0]).multiplyScalar(a[1]);
@@ -268,7 +270,7 @@ const skyFrag = `uniform vec3 top, hor, gnd, sunCol, sunDir; uniform float night
       vec2 uv = d.xz / (d.y + .16) * 1.1 + vec2(t * .006, t * .002);
       float q = n(uv) * .5 + n(uv * 2.1 + 3.7) * .26 + n(uv * 4.4 + 9.1) * .14 + n(uv * 9.3) * .1, cl = smoothstep(.44, .8, q) * smoothstep(.0, .22, d.y) * cloud;
       float lit = clamp(1. - (n(uv + normalize(sunDir.xz + .001) * .22) - n(uv)) * 1.3, .55, 1.25);
-      c = mix(c, (hor * .62 + top * .2 + sunCol * .17 * day) * lit, cl * .85);
+      c = mix(c, (hor * .8 + top * .2 + sunCol * .2 * day) * lit, cl * .9);
       #ifndef ENVPASS
         if (night > .5) { vec2 g = floor(d.xz / (d.y + .25) * 260.); c += vec3(step(.9972, h(g)) * smoothstep(.08, .45, d.y)) * .35 * (1. - cl); }
       #endif
@@ -293,7 +295,7 @@ const lum = c => c.r * .2126 + c.g * .7152 + c.b * .0722;
 // luz que o céu entrega para cima e para baixo: a luz hemisférica dos níveis leves sai da mesma conta que a imagem de ambiente
 function skyIrr() {
   const h = SKYU.hor.value, z = SKYU.top.value, s = SKYU.sunCol.value, cl = SKYU.cloud.value * .22; eUp.setRGB(0, 0, 0); let w = 0;
-  for (let i = 0; i < 12; i++) { const y = (i + .5) / 12, k = Math.sqrt(y); tmpA.copy(h).lerp(z, k); tmpB.copy(h).multiplyScalar(.62).add(tmpA.clone().set(0).copy(z).multiplyScalar(.2)); eUp.r += (tmpA.r * (1 - cl) + tmpB.r * cl) * y; eUp.g += (tmpA.g * (1 - cl) + tmpB.g * cl) * y; eUp.b += (tmpA.b * (1 - cl) + tmpB.b * cl) * y; w += y; tmpA.copy(h).lerp(z, k); }
+  for (let i = 0; i < 12; i++) { const y = (i + .5) / 12, k = Math.sqrt(y); tmpA.copy(h).lerp(z, k); tmpB.copy(h).multiplyScalar(.85).add(tmpA.clone().set(0).copy(z).multiplyScalar(.2)); eUp.r += (tmpA.r * (1 - cl) + tmpB.r * cl) * y; eUp.g += (tmpA.g * (1 - cl) + tmpB.g * cl) * y; eUp.b += (tmpA.b * (1 - cl) + tmpB.b * cl) * y; w += y; tmpA.copy(h).lerp(z, k); }
   eUp.multiplyScalar(1 / w); eUp.r += s.r * .02; eUp.g += s.g * .02; eUp.b += s.b * .02;
 }
 function envBake(k) {
@@ -315,7 +317,7 @@ function setTime(k, force) {
   const x = GFX.exposure = E.expo * Math.pow(NIGHT.expo / E.expo, E.night ? 0 : k * .85); R.toneMappingExposure = x;
   const c = curveJS(scene.fog.color.r * x, scene.fog.color.g * x, scene.fog.color.b * x); (scene.background || (scene.background = new T.Color())).setRGB(c[0], c[1], c[2]);
   // rebote interno: neutro/quente mesmo com céu azul (senão o piso coberto fica azul-marinho)
-  const fl = E.floor, q = 1.4 + .3 * k, le = lum(eUp), f = i => Math.min(1, fl[i] * q * Math.pow(le / Math.max(.02, [eUp.r, eUp.g, eUp.b][i]), .8)); U.gFloor.value.set(f(0), f(1), f(2));
+  const fl = E.floor, q = (lum(eUp) * .75 + lum(eDn) * .45) * (1 + .3 * k); U.gFloor.value.set(fl[0] * q, fl[1] * q, fl[2] * q);
   // de dia para a noite a imagem de ambiente é refeita em poucos degraus; entre eles só a força acompanha
   const now = performance.now(); if (force || (Math.abs(k - envK) > .001 && (Math.abs(k - envK) > .22 || k === 0 || k >= .9) && now - envT > 900)) envBake(k); else U.gEnvK.value = lum(eUp) / envE;
 }
@@ -363,7 +365,7 @@ const GFX = G.GFX = {
   },
   /* céu, ambiente, exposição e neblina do mapa. E = env do mapa (posição do sol e distâncias) */
   env(id, E, OBS, RAMPS, half) {
-    const P = ENVS[id] || { zen: [E.hemi[0], .9], hor: [E.bg, 1], sun: [E.sun[0], E.sun[1] * 4], gnd: E.hemi[1], cloud: .6, expo: .65, floor: [.32, .3, .28] };
+    const P = ENVS[id] || { zen: [E.hemi[0], .9], hor: [E.bg, 1], sun: [E.sun[0], E.sun[1] * 4], gnd: E.hemi[1], cloud: .6, expo: .65, floor: [.58, .54, .5] };
     cur = Object.assign({ near: E.near, far: E.far * (LEVEL === 'baixo' ? .9 : LEVEL === 'ultra' ? 1.2 : 1.05) }, P); SKYU.sunDir.value.set(E.sun[2], E.sun[3], E.sun[4]).normalize();
     if (OBS && GL2) buildOcc(OBS, RAMPS, half, SKYU.sunDir.value); setTime(0, true); return cur;
   },

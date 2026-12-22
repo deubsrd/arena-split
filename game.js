@@ -145,7 +145,7 @@ function contTex(col) {
   return tex(256, 128, (g, w, h) => { noise(g, w, h, col, 24, 1500); for (let x = 0; x < w; x += 12) { g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(x, 0, 4, h); g.fillStyle = 'rgba(255,255,255,.08)'; g.fillRect(x + 5, 0, 2, h); } g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, 0, w, 6); g.fillRect(0, h - 6, w, 6); });
 }
 // lam: cor ou desenho próprio · surf: superfície do contrato GFX (textura definitiva quando existir; até lá, o desenho provisório)
-const lam = o => GFX.lam(o), surf = (t, o) => GFX.mat(t, o), CONTCOL = ['#8f2f22', '#2f5568', '#4d5d2c', '#a8692a', '#6b6f73'], CARCOL = [0x8a2c22, 0x2a4c6e, 0xd0c8b0, 0x3d4a2a, 0x1f2124, 0x8d9094];
+const lam = o => GFX.lam(o), surf = (t, o) => GFX.mat(t, o), CONTCOL = ['#9a4034', '#3f687e', '#637247', '#b07640', '#80848a'], CARCOL = [0x8a2c22, 0x2a4c6e, 0xd0c8b0, 0x3d4a2a, 0x1f2124, 0x8d9094];
 const M = {
   wall: surf('bloco', { map: TX.wall, tile: [4, 2] }), crate: lam({ map: TX.crate }), crateB: lam({ map: TX.crateB }), plank: surf('madeira', { mapCor: true, map: TX.plank, color: 0x8a6a46, tile: 2 }), sand: lam({ map: TX.sand }),
   tire: surf('borracha', { color: 0x262626 }), metal: surf('metal_pintado', { color: 0x5b5f55 }), ladder: lam({ color: 0xb8923a, roughness: .55 }), barrel: lam({ map: TX.barrel }),
@@ -1022,13 +1022,13 @@ function gunModel(kind, col = 0x1e1f1c, parts = {}, hi = 0) {
 const VCMAT = lam({ vertexColors: true }), _mi = new THREE.Matrix4(), _mr = new THREE.Matrix4(), _n3 = new THREE.Matrix3(), _v3 = new THREE.Vector3();
 function mergeModel(g) {
   g.updateMatrixWorld(true); _mi.copy(g.matrixWorld).invert();
-  const list = []; g.traverse(o => { if (o.isMesh && o.material && (o.material.isGfx || o.material.isMeshLambertMaterial) && !o.material.tg && !o.material.transparent && !o.material.map && !o.material.vertexColors && o !== g.userData.led) list.push(o); });
+  const list = []; g.traverse(o => { if (o.isMesh && o.material && (o.material.isGfx ? !o.material._map : o.material.isMeshLambertMaterial && !o.material.map) && !o.material.transparent && !o.material.vertexColors && o !== g.userData.led) list.push(o); });
   if (list.length < 2) return g;
   let vc = 0, ic = 0; list.forEach(m => { const G = m.geometry; vc += G.attributes.position.count; ic += G.index ? G.index.count : G.attributes.position.count; });
   const pos = new Float32Array(vc * 3), nor = new Float32Array(vc * 3), col = new Float32Array(vc * 3), idx = new Uint16Array(ic);
   let vo = 0, io = 0;
   list.forEach(m => {
-    const G = m.geometry, P = G.attributes.position, N = G.attributes.normal, c = m.material.color, e = m.material.emissive;
+    const G = m.geometry, P = G.attributes.position, N = G.attributes.normal, c = m.material._col || m.material.color, e = m.material.emissive;
     _mr.multiplyMatrices(_mi, m.matrixWorld); _n3.getNormalMatrix(_mr);
     for (let i = 0; i < P.count; i++) {
       _v3.fromBufferAttribute(P, i).applyMatrix4(_mr); pos.set([_v3.x, _v3.y, _v3.z], (vo + i) * 3);
@@ -4143,17 +4143,21 @@ function applyGfx(force) {
 function bumpApply() {
   // v16: o relevo passou para o próprio material (GMat em gfx-core.js usa o desenho como relevo só enquanto não há mapa normal)
 }
+const SHSMALL = [], _shv = new THREE.Vector3(), _shc = new THREE.Vector3(); let shTick = 0;
+function shadowNear(cam) { if (shTick++ % 15) return; _shc.setFromMatrixPosition(cam.matrixWorld); for (const o of SHSMALL) o.castShadow = _shv.setFromMatrixPosition(o.matrixWorld).distanceToSquared(_shc) < 196; }
 function shadowFlags() {
   const on = SHADOWS;
   MAPG.traverse(o => { if (o.isMesh) { o.castShadow = on && !o.material.transparent && !o.material.isMeshBasicMaterial && o.geometry.type !== 'PlaneGeometry' && o.geometry.type !== 'RingGeometry'; o.receiveShadow = on; } });
   if (ground) ground.receiveShadow = on;
+  // itens pequenos (munição, armas no chão, cones) só projetam sombra perto da câmera: longe ela não se vê e custa uma chamada cada
+  SHSMALL.length = 0; if (on) MAPG.traverse(o => { if (!o.isMesh || !o.castShadow || o.isInstancedMesh) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); o.getWorldScale(_shv); if (g.boundingSphere.radius * Math.max(_shv.x, _shv.y, _shv.z) < 1.1) SHSMALL.push(o); });
   AG.forEach(a => { if (a.char) a.char.g.traverse(o => { if (o.isMesh || o.isSkinnedMesh) o.castShadow = on; }); });
 }
 // sombra acompanha a câmera de cada tela (alinhada à grade para não tremer)
 const _rr = renderer.render.bind(renderer);
 renderer.render = (sc, cam) => {
   if (SHADOWS && cam && cam.isCamera && sc === scene) {
-    GFX.shadowFollow(sun, cam);
+    GFX.shadowFollow(sun, cam); shadowNear(cam);
   }
   _rr(sc, cam);
 };
