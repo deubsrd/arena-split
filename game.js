@@ -1040,7 +1040,12 @@ function mergeModel(g) {
   return g;
 }
 const VMO = [.16, -.13, -.3], VMO0 = [.22, -.22, -.42];   // posição da arma em 1ª pessoa: modelada / de caixas
-const flashMat = new THREE.MeshBasicMaterial({ color: 0xffd36b, transparent: true, opacity: .95, depthWrite: false });
+// clarão do tiro: sprite aditivo em estrela, curto e translúcido (nunca uma forma sólida na frente da mira)
+const flashTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.translate(32, 32);
+  const r = g.createRadialGradient(0, 0, 0, 0, 0, 30); r.addColorStop(0, 'rgba(255,250,225,1)'); r.addColorStop(.18, 'rgba(255,205,110,.75)'); r.addColorStop(.5, 'rgba(255,130,40,.18)'); r.addColorStop(1, 'rgba(255,90,20,0)'); g.fillStyle = r;
+  g.beginPath(); for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2, d = i % 2 ? 11 : 22 + (i * 7 % 9); g.lineTo(Math.cos(a) * d, Math.sin(a) * d); } g.closePath(); g.fill(); return new THREE.CanvasTexture(c); })();
+const flashMat = new THREE.SpriteMaterial({ map: flashTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+const mkFlash = s => { const f = new THREE.Sprite(flashMat); f.scale.setScalar(s); f.userData.s = s; f.visible = false; f.raycast = () => { }; return f; };
 
 /* ================= pickups ================= */
 const crossTex = tex(64, 64, (g, w, h) => { g.fillStyle = '#eee'; g.fillRect(0, 0, w, h); g.fillStyle = '#d22'; g.fillRect(24, 10, 16, 44); g.fillRect(10, 24, 44, 16); });
@@ -1261,7 +1266,7 @@ function syncGun3(a) {
   const g = gunModel(a.cur, a.st[a.cur] ? a.st[a.cur].color : 0x1e1f1c, parts);
   const k = AS.charById(a.charId).h / 1.8;
   g.position.set(.1, 1.24 * k, -.42); g.scale.setScalar(.95);
-  const fl = new THREE.Mesh(new THREE.SphereGeometry(.12, 6, 4), flashMat); fl.position.copy(g.userData.muzzle.position); fl.visible = false; g.add(fl); g.userData.flash = fl;
+  const fl = mkFlash(.55); fl.position.copy(g.userData.muzzle.position); fl.visible = false; g.add(fl); g.userData.flash = fl;
   g.traverse(o => o.layers.set(a.char && a.char._l ? a.char._l : 0));
   a.char.g.add(g); a.gun3 = g; a.gun3k = key;
 }
@@ -1277,7 +1282,7 @@ function vmFor(a, wid) {
   if (a.vm[wid] && a.vm[wid].userData.key === key) return a.vm[wid];
   if (a.vm[wid]) a.cam.remove(a.vm[wid]);
   const gm = gunModel(wid, st ? st.color : 0x1e1f1c, (a.w[wid] && a.w[wid].parts) || {}, 1); gm.scale.setScalar(.6); gm.position.set(.2, -.2, -.4);
-  const f = new THREE.Mesh(new THREE.SphereGeometry(.06, 6, 4), flashMat); f.position.copy(gm.userData.muzzle.position); f.visible = false; gm.add(f); gm.userData.flash = f;
+  const f = mkFlash(.34); f.position.copy(gm.userData.muzzle.position); f.visible = false; gm.add(f); gm.userData.flash = f;
   gm.traverse(o => o.layers.set(vmLayer(a.i))); gm.visible = false; gm.userData.key = key; a.cam.add(gm); a.vm[wid] = gm;
   return gm;
 }
@@ -3087,7 +3092,8 @@ function syncLocalCam(p, t, dt) {
   vm.rotation.set(-rl * 1.5 + p.kickBack * 2 - run * .5, run * .7 + ml * .8, rl * .6);
   vm.visible = p.alive && !(W.scope && a > .7) && !(W.zoom <= 20 && a > .7) && !p.onLadder && !p.zip;
   p.hg.visible = p.throwT > .2; if (p.hg.visible) p.hg.position.set(-.2, -.25 + (p.throwT - .2), -.5 - (.5 - p.throwT));
-  vm.userData.flash.visible = p.flashT > 0 && vm.visible;
+  const vf = vm.userData.flash; vf.visible = p.flashT > 0 && vm.visible;
+  if (vf.visible) { flashMat.rotation = Math.random() * 6.28; vf.scale.setScalar(vf.userData.s * (.8 + Math.random() * .4) * (1 - a * .6)); }      // mirando: clarão bem menor para não tapar o alvo
 }
 function placeBody(p, t) {
   if (gfxApplied === 'medio') { const b = blobFor(p); b.visible = p.alive && p.body.visible; if (b.visible) { const gy = groundAt(p.pos.x, p.pos.y + .3, p.pos.z); b.position.set(p.pos.x, gy + .03, p.pos.z); const k = clamp(1 - (p.pos.y - gy) * .25, .3, 1); b.scale.setScalar(k * (p.mount ? 1.8 : 1)); } } else if (p.blob) p.blob.visible = false;
@@ -3285,6 +3291,7 @@ function frame(now) { FRAMES++;
     if (hostConn && performance.now() - lastSnapT > 4000 && state !== 'menu') showWarn('Sem resposta do anfitrião…'); else if ($('warn').textContent.startsWith('Sem resposta')) showWarn('');
   }
   // visual comum
+  if (ROLE !== 'client') AG.forEach(a => { if (a.flashT > 0) a.flashT -= Math.min(dt, .03); });      // min: aparece ao menos 1 quadro em aparelho lento; no convidado já é descontado acima
   if (ROLE === 'client') HORSES.forEach(h => { if (h.rider === H[ME] && PRED.on) return; const k = Math.min(1, dt * 12); h.pos.x += (h.tx - h.pos.x) * k; h.pos.y += (h.ty - h.pos.y) * k; h.pos.z += (h.tz - h.pos.z) * k; let d = h.tyaw - h.yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; h.yaw += d * k; });
   updHorseVis(dt, t); opsVis(dt, t); worldVis(t);
   updDebris(dt);
