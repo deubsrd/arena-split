@@ -21,7 +21,7 @@ if __name__ == '__main__':
         lin = []
         for q in a.niveis.split(','):
             k = f'{m}/{q}'; P = A.get(k, {}).get('pontos', {}); N = B.get(k, {}).get('pontos', {})
-            nomes = [n for n in ['aberto', 'interior', 'corredor', 'combate', 'dono'] if n in P or n in N]
+            O = ['aberto', 'interior', 'corredor', 'combate', 'dono']; nomes = [n for n in O if n in P or n in N] + [n for n in {**P, **N} if n not in O]
             for n in nomes:
                 x, y = P.get(n), N.get(n)
                 if a.nova and x and y:
