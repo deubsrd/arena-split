@@ -5,12 +5,13 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 MAPAS = ['cidadela', 'campo', 'porto', 'galpao', 'selva', 'favela', 'trincheira']
 NIVEIS = ['baixo', 'medio', 'alto', 'ultra']   # baixo = tv.html com navegador de TV; medio = celular com toque; alto/ultra = PC
 ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio',
-        '--disable-background-networking', '--disable-component-update', '--disable-sync', '--no-first-run']
+        '--disable-background-networking', '--disable-component-update', '--disable-sync', '--no-first-run',
+        '--proxy-server=direct://', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost, EXCLUDE 127.0.0.1, EXCLUDE *.local', '--disable-features=WebRtcHideLocalIpsWithMdns']   # nada sai para a internet
 CHROME = '/usr/bin/google-chrome'
 PEER = "window.AS_PEER={host:'127.0.0.1',port:9000,path:'/',secure:false,config:{iceServers:[]}};"
 SEMENTE = "(()=>{let s=1234567;Math.random=()=>{s=(s+0x6D2B79F5)|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}})();"
 UA_TV = 'Mozilla/5.0 (SMART-TV; Linux; Tizen 6.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 TV Safari/537.36'
-_trava = None
+_trava = None; _desde = 0
 
 def ja_travado():
     if os.environ.get('BANCADA_TRAVADO'): return True
@@ -21,14 +22,15 @@ def ja_travado():
     return False
 
 def travar():
-    global _trava
-    if ja_travado(): return
-    t = time.time(); f = open('/tmp/pesado.lock', 'a'); fcntl.flock(f, fcntl.LOCK_EX); _trava = f
+    global _trava, _desde
+    if _trava or ja_travado(): return
+    t = time.time(); f = open('/tmp/pesado.lock', 'a'); fcntl.flock(f, fcntl.LOCK_EX); _trava = f; _desde = time.time()
     if time.time() - t > 2: print(f'(esperei {time.time() - t:.0f} s pela trava)', flush=True)
 
 def soltar():
+    """solta entre etapas, mas só depois de 150 s de uso: a fila é disputada"""
     global _trava
-    if _trava: _trava.close(); _trava = None
+    if _trava and time.time() - _desde > 150: _trava.close(); _trava = None
 
 def contexto(b, nivel='alto', semente=False, tam=None, escotilha=True):
     if nivel == 'baixo': o = dict(viewport={'width': 960, 'height': 540}, user_agent=UA_TV)

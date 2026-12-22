@@ -3,7 +3,7 @@
 uso: regressao.py PORTA --saida PASTA [--so sweep1,sweep2,csweep,tanom,ttv,tflash,taf,tbrk,tops] [--comparar base/regressao.json]
 A trava é pega e solta a cada teste. Inteira passa de 10 min: em primeiro plano, divida com --so (o json vai somando)."""
 import argparse, json, os, re, signal, subprocess, sys, tempfile, time
-from comum import AQUI, travar, soltar
+from comum import AQUI, ARGS, travar, soltar
 T = {
  'sweep1': ('sweep', ['12', 'porto:teams', 'campo:ffa', 'galpao:gg', 'selva:ctf', 'favela:dom', 'trincheira:rei', 'cidadela:sd']),
  'sweep2': ('sweep', ['12', 'porto:ref', 'campo:cmb', 'favela:inf', 'cidadela:br', 'galpao:coop', 'selva:solo']),
@@ -68,7 +68,10 @@ if __name__ == '__main__':
     os.makedirs(a.saida, exist_ok=True); arq = a.saida + '/regressao.json'; R = json.load(open(arq)) if os.path.exists(arq) else {}
     tmp = tempfile.mkdtemp(prefix='bancada-')
     for k in a.so.split(','):
-        n, args = T[k]; src = open(f'{AQUI}/antigos/{n}.py').read().replace('localhost:8766', 'localhost:' + a.porta).replace('/home/claude/shots/', a.saida + '/'); f = f'{tmp}/{k}.py'; open(f, 'w').write(src)
+        n, args = T[k]; src = open(f'{AQUI}/antigos/{n}.py').read().replace('localhost:8766', 'localhost:' + a.porta).replace('/home/claude/shots/', a.saida + '/')
+        src = src.replace("'--enable-unsafe-swiftshader'", ', '.join(map(repr, ARGS[2:])))   # sem internet: só localhost
+        src = src.replace('me.hp=100; me.alive=true;', 'me.hp=100; me.alive=true; me.inv=1e6;')   # tops: robô matava o jogador no meio e parecia falha
+        f = f'{tmp}/{k}.py'; open(f, 'w').write(src)
         travar(); t = time.time(); P = subprocess.Popen([sys.executable, f, *args], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True, cwd=tmp)
         try: s, _ = P.communicate(timeout=420)
         except subprocess.TimeoutExpired: os.killpg(P.pid, signal.SIGKILL); s = (P.communicate()[0] or '') + '\nTraceback: estourou 420 s'
