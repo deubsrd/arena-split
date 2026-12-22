@@ -59,8 +59,8 @@ def corpo(pr, J, P):
     k = J['Hips'][2] / .98; cw, cd, ww, wd, hw = P['cw'], P['cd'], P['ww'], P['wd'], P['hw']; ar, lr = P['ar'], P['lr']; Z = lambda z: z * k
     cloth(pr, 'camisa', 'calca'); pr.part('bota', noise=.0012, nf=160., cloth=.18); pr.part('sola', noise=.001, nf=90.); pr.part('pele', noise=.00030, nf=520.)
     LS, RS = J['LeftArm'], J['RightArm']; sx = LS[0]; by = P.get('belly', 0.)
-    tr = U(.055, ell(V(0, .004, Z(1.300)), (.158 * cw, .112 * cd, .190 * k)), ell(V(0, .006 - by * .5, Z(1.105)), (.138 * ww, .100 * wd, .160 * k)))
-    tr = U(.045, tr, cone(LS + V(-.045, .006, -.022), RS + V(.045, .006, -.022), .062 * P.get('sh', 1.), sq=(0, 1, 0), s=.92), ell(V(0, .030, Z(1.40)), (.120 * cw, .062, .085)), *[cone(V(s * .030, .022, J['Neck'][2] + .012), V(s * (sx - .02), .010, Z(1.452)), .034, .046) for s in (1, -1)])
+    tr = U(.055, ell(V(0, .004, Z(1.300)), (.158 * cw, .112 * cd, .190 * k)), ell(V(0, .008 - by * .5, Z(1.090)), (.144 * ww, .104 * wd, .165 * k)))
+    tr = U(.045, tr, cone(LS + V(-.045, .006, -.022), RS + V(.045, .006, -.022), .056 * P.get('sh', 1.), sq=(0, 1, 0), s=.92), ell(V(0, .030, Z(1.40)), (.120 * cw, .062, .085)), *[cone(V(s * .030, .022, J['Neck'][2] + .012), V(s * (sx - .02), .010, Z(1.452)), .034, .046) for s in (1, -1)])
     if P.get('bust'): tr = U(.035, tr, *[ell(V(s * .066, -.078, Z(1.300)), (.058, .050, .056)) for s in (1, -1)])
     if by: tr = U(.06, tr, ell(V(0, -by * .62, Z(1.115)), (.175 * ww, .150 + by * .35, .150)))
     pr.let('tr', tr); pv = U(.05, ell(V(0, .010, Z(.955)), (.150 * hw, .112 * P.get('pd', 1.), .115)), *[ell(V(s * .066 * hw, .048, Z(.915)), (.074 * hw, .074, .080)) for s in (1, -1)])
@@ -73,7 +73,7 @@ def corpo(pr, J, P):
     sl = P['sleeve']; arms = []
     for sd in ('Left', 'Right'):
         S_, E_, W_ = J[sd + 'Arm'], J[sd + 'ForeArm'], J[sd + 'Hand']; u, f = unit(E_ - S_), unit(W_ - E_); sg = 1 if sd == 'Left' else -1
-        full = U(.03, sph(S_ + V(-sg * .010, 0, -.010), .061 * ar), cone(S_, E_, .057 * ar, .046 * ar), cone(E_, W_, .0475 * ar, .036 * ar), cone(lerp(E_, W_, .12), lerp(E_, W_, .45), .049 * ar, .044 * ar))
+        full = U(.03, sph(S_ + V(-sg * .012, 0, -.016), .057 * ar), cone(S_, E_, .057 * ar, .046 * ar), cone(E_, W_, .0475 * ar, .036 * ar), cone(lerp(E_, W_, .12), lerp(E_, W_, .45), .049 * ar, .044 * ar))
         bare = U(.025, sph(S_, .052 * ar), cone(S_, E_, .046 * ar, .039 * ar), cone(lerp(S_, E_, .3) + V(0, -.012, 0), lerp(S_, E_, .7) + V(0, -.010, 0), .040 * ar, .036 * ar), cone(E_, W_, .038 * ar, .0265 * ar), cone(lerp(E_, W_, .1), lerp(E_, W_, .42), .041 * ar, .035 * ar))
         L1 = np.linalg.norm(E_ - S_); L2 = np.linalg.norm(W_ - E_); pr.let('br' + sd, full); mid = lerp(S_, W_, .5)
         if sl >= 1: e = I(.004, full, pl(f, W_ - f * .012))
@@ -102,8 +102,8 @@ def corpo(pr, J, P):
         sole = I(.0025, O(.0055, U(.02, ft)), I(0, plane((0, 0, 1), .026), plane((0, 0, -1), -.002))); arch = box(V(A[0], A[1] - .030, .0), V(.09, .022, .008), .003); pr.emit('sola', S(.003, sole, arch), (V(A[0], A[1] - .06, .02), .16))
     pr.emit('calca', S(.004, pv, plane((0, 0, -1), -Z(1.0) - .0))); pr.seam('calca', V(1, 0, 0), V(0, 0, 0), bn=V(0, 1, 0), bd=.0)
     # cinto
-    zc = Z(.988); pr.emit('cinto', I(.003, O(.0145, U(.03, pv, tr)), slab(zc - .024, zc + .024)), None)
-    fy = frente(pr, U(.03, pv, tr), 0, zc); pr.emit('metal', box(V(0, fy - .017, zc), V(.026, .006, .020), .004), (V(0, fy, zc), .05))
+    zc = Z(.988); pr.emit('cinto', I(.003, O(.0095, U(.05, pv, tr)), slab(zc - .022, zc + .022)), None)
+    fy = frente(pr, U(.03, pv, tr), 0, zc); pr.emit('metal', box(V(0, fy - .014, zc), V(.026, .006, .020), .004), (V(0, fy, zc), .05))
     return k
 _cache = {}
 def frente(pr, e, x, z, sgn=-1):
@@ -195,14 +195,14 @@ def _ini(J, **kw):
 def _fim(pr, J, P): return dict(pr=pr.done(), eq=faixa(J, P), P=P, J=J)
 
 def rainha(J):
-    pr, P = _ini(J, fem=1, cw=.90, cd=.93, ww=.86, wd=.90, hw=1.0, ar=.84, lr=.93, sleeve=.50, neck=.046, nk=.88, bust=1, lip=1.45, nose=1.12, jaw=.90, sh=.90)
+    pr, P = _ini(J, fem=1, cw=.90, cd=.93, ww=.97, wd=.90, hw=1.0, ar=.84, lr=.93, sleeve=.50, neck=.046, nk=.88, bust=1, lip=1.45, nose=1.12, jaw=.90, sh=.90)
     k = corpo(pr, J, P); hc = V(0, -.005, 1.665 * k + .004); h = cabeca(pr, hc, P); G = {s[0]: mao(pr, J, s, s=.93) for s in ('Left', 'Right')}; colete(pr, J, P, k); coldre(pr, J, k, .93)
     cabelo_base(pr, h, (.079, .099, .086), amp=.006, nf=150.); b = [((0, .088, .098), .062), ((.040, .080, .118), .046), ((-.040, .080, .118), .046), ((0, .070, .146), .050), ((.030, .118, .088), .044), ((-.030, .118, .088), .044), ((0, .135, .112), .040)]
     pr.part('crespo', noise=.016, nf=95.); pr.emit('crespo', U(.018, *[sph(h(*c), r) for c, r in b]), (h(0, .09, .11), .13)); pr.emit('ouro', tor(h(0, .058, .083), .040, .0050, rot(-48, 0, 0)), (h(0, .058, .083), .06))
     oculos(pr, h, z=.072, y=.010, testa=True); pr.emit('cinto', I(.002, O(.0095, ell(h(0, .016, .048), (.079, .099, .086))), slab(h(0, 0, .060)[2], h(0, 0, .082)[2])), (h(0, 0, .07), .14))
     pr.emit('ouro', U(0, *[sph(h(s * .080, .004, -.034), .0052) for s in (1, -1)]), (h(0, 0, -.034), .10)); sobrancelha(pr, h, .85); return _fim(pr, J, P), G
 def nordica(J):
-    pr, P = _ini(J, fem=1, cw=.92, cd=.93, ww=.86, wd=.90, hw=.98, ar=.85, lr=.93, sleeve=1., neck=.046, nk=.88, bust=1, lip=1.05, nose=.92, jaw=.93, sh=.92)
+    pr, P = _ini(J, fem=1, cw=.92, cd=.93, ww=.97, wd=.90, hw=.98, ar=.85, lr=.93, sleeve=1., neck=.046, nk=.88, bust=1, lip=1.05, nose=.92, jaw=.93, sh=.92)
     k = corpo(pr, J, P); hc = V(0, -.005, 1.665 * k + .004); h = cabeca(pr, hc, P); G = {s[0]: mao(pr, J, s, s=.95) for s in ('Left', 'Right')}; colete(pr, J, P, k); joelheira(pr, J, .93); coldre(pr, J, k, .93)
     cabelo_base(pr, h, (.079, .099, .086), amp=.004, nf=200., back=-.075); pts = [h(.030, .092, -.045), h(.050, .098, -.095), h(.068, .070, -.150), h(.092, .010, -.195), h(.100, -.070, -.235), h(.098, -.135, -.285), h(.094, -.160, -.345), h(.090, -.168, -.400)]
     tr = []
@@ -211,20 +211,20 @@ def nordica(J):
     pr.part('tranca', noise=.003, nf=260.); pr.emit('tranca', U(.004, *tr), (lerp(pts[1], pts[5], .5), .24)); pr.emit('cinto', sph(pts[-1] + V(0, 0, -.004), .011), (pts[-1], .03)); pr.emit('tranca', cone(pts[-1], pts[-1] + V(0, 0, -.045), .011, .004), (pts[-1], .06))
     fones(pr, h); capacete(pr, h, 1.0); sobrancelha(pr, h, .8); return _fim(pr, J, P), G
 def morena(J):
-    pr, P = _ini(J, fem=1, cw=.92, cd=.93, ww=.87, wd=.90, hw=1.0, ar=.86, lr=.95, sleeve=.40, neck=.047, nk=.88, bust=1, lip=1.2, nose=1.0, jaw=.94, sh=.92)
+    pr, P = _ini(J, fem=1, cw=.92, cd=.93, ww=.97, wd=.90, hw=1.0, ar=.86, lr=.95, sleeve=.40, neck=.047, nk=.88, bust=1, lip=1.2, nose=1.0, jaw=.94, sh=.92)
     k = corpo(pr, J, P); hc = V(0, -.005, 1.665 * k + .004); h = cabeca(pr, hc, P); G = {s[0]: mao(pr, J, s, s=.94) for s in ('Left', 'Right')}; colete(pr, J, P, k); coldre(pr, J, k, .95)
     cabelo_base(pr, h, (.079, .099, .086), amp=.004, nf=200., back=-.04); pts = [(0, .102, .030), (0, .145, .012), (0, .158, -.050), (.004, .155, -.120), (.008, .150, -.190), (.004, .146, -.250)]; R = (.026, .034, .036, .034, .026, .008)
     pr.part('rabo', noise=.006, nf=150.); pr.emit('rabo', U(.012, *[cone(h(*a), h(*b), r1, r2) for a, b, r1, r2 in zip(pts, pts[1:], R, R[1:])]), (h(0, .14, -.1), .19)); pr.emit('cinto', tor(h(0, .112, .026), .024, .0055, rot(70, 0, 0)), (h(0, .112, .026), .04))
     bone(pr, h); oculos(pr, h, escuro=True); n = J['Neck'][2]; pr.part('lenco', cloth=1.6, noise=.004, nf=55.); pr.emit('lenco', U(.016, tor(V(0, .012, n + .030), .070, .023, rot(14, 0, 0), 1.05), tor(V(0, .004, n + .004), .080, .021, rot(18, 0, 0), 1.0), ell(V(0, -.088, n - .030), (.055, .022, .048))), (V(0, 0, n), .15)); pr.fold(V(0, 0, n + .01), V(.2, .3, 1), .12, .008, 30., 1.4)
     sobrancelha(pr, h, .85); return _fim(pr, J, P), G
 def tanque(J):
-    pr, P = _ini(J, cw=1.30, cd=1.20, ww=1.18, wd=1.16, hw=1.12, ar=1.32, lr=1.12, sleeve=.40, neck=.070, nk=1.18, jaw=1.12, nose=1.14, fat=.003, sh=1.22, pd=1.08)
+    pr, P = _ini(J, cw=1.30, cd=1.20, ww=1.30, wd=1.16, hw=1.12, ar=1.32, lr=1.12, sleeve=.40, neck=.070, nk=1.18, jaw=1.12, nose=1.14, fat=.003, sh=1.22, pd=1.08)
     k = corpo(pr, J, P); hc = V(0, -.005, 1.665 * k + .002); h = cabeca(pr, hc, P); G = {s[0]: mao(pr, J, s, s=1.10) for s in ('Left', 'Right')}; colete(pr, J, P, k, pesado=1); coldre(pr, J, k, 1.12); joelheira(pr, J, 1.12)
     pr.part('barba', noise=.0065, nf=240.); face = pr.ref('cab'); b = I(.010, O(.0085, face), U(.02, pl(V(0, -.55, 1), h(0, -.07, -.062)), I(.01, pl(V(0, 0, 1), h(0, 0, -.034)), pl(V(0, 1, 0), h(0, -.080, 0)))), pl(V(0, 1, .25), h(0, .022, -.03)), plane((0, 0, -1), -h(0, 0, -.135)[2])); b = S(.004, b, ell(h(0, -.100, -.0565), (.024, .022, .0105))); pr.emit('barba', b, (h(0, -.04, -.07), .12))
     pr.part('raspado', noise=.0004, nf=700.); pr.emit('raspado', I(.004, O(.0016, ell(h(0, .014, .048), (.0742, .0942, .0802))), S(.02, plane((0, 0, 1), 99), ell(h(0, -.088, -.0), (.070, .080, .072))), pl(V(0, 0, -1), h(0, 0, -.030))), (h(0, .01, .04), .12))
     sobrancelha(pr, h, 1.3); return _fim(pr, J, P), G
 def vareta(J):
-    pr, P = _ini(J, cw=.88, cd=.86, ww=.82, wd=.84, hw=.86, ar=.84, lr=.84, sleeve=1., neck=.047, nk=.9, jaw=.90, nose=1.18, sh=.90)
+    pr, P = _ini(J, cw=.88, cd=.86, ww=.88, wd=.84, hw=.86, ar=.84, lr=.84, sleeve=1., neck=.047, nk=.9, jaw=.90, nose=1.18, sh=.90)
     k = corpo(pr, J, P); hc = V(0, -.005, 1.665 * k + .0); h = cabeca(pr, hc, P); G = {s[0]: mao(pr, J, s, s=1.02) for s in ('Left', 'Right')}; colete(pr, J, P, k); coldre(pr, J, k, .84)
     cabelo_base(pr, h, (.078, .098, .085), amp=.003, nf=260., back=-.03); capacete(pr, h, 1.03, alto=False); oculos(pr, h, escuro=False); sobrancelha(pr, h, 1.)
     y = frente(pr, pr.ref('tr'), 0, 1.25 * k, 1) + .038; pr.part('mochila', cloth=.8, molle=.0014, noise=.001, nf=120.); c = V(0, y + .060, 1.250 * k); pr.emit('mochila', U(.008, box(c, (.128, .062, .180), .030), box(c + V(0, .052, -.055), (.088, .026, .080), .018), box(c + V(0, .010, .165), (.126, .060, .035), .024)), (c, .27)); pr.fold(c, V(0, .2, 1), .24, .006, 9., 1.)

@@ -26,7 +26,7 @@ function conj(id, map) {
   g.pronto = map ? Promise.resolve(put(map)) : load(id + '_a', true).then(put); return g;
 }
 function relevo(g, id) { if (g.rel || !GFX.hi() || !g.hi.a) return; g.rel = 1; Promise.all([load((REL[id] || id) + '_n').catch(() => null), load((REL[id] || id) + '_r').catch(() => null)]).then(([n, r]) => { g.hi = { a: g.hi.a, n, r }; g.gen++; }); }
-function material(id, o = {}, map) { const m = new GFX.GMat(Object.assign({ roughness: .85, metalness: 0 }, o)); m.tg = conj(id, map); m._ver -= m.tg.gen; m._white = !o.tinta; m.userData.tile = [1, 1]; m.userData.noBump = true; relevo(m.tg, id); return m; }
+function material(id, o = {}, map) { const { tinta, ...r } = o, m = new GFX.GMat(Object.assign({ roughness: .85, metalness: 0 }, r)); m.tg = conj(id, map); m._ver -= m.tg.gen; m._white = !tinta; m.userData.tile = [1, 1]; m.userData.noBump = true; relevo(m.tg, id); return m; }
 const carrega = id => conj(id).pronto;
 
 /* ================= cinemática inversa ================= */
@@ -91,7 +91,7 @@ function poseEscada(p, l) {
   const V = l.vis, y = p.pos.y - l.y0 - D0, nm = Math.max(0, Math.ceil((l.top - l.y0 - .3) / PASSO) - 1); EP.dir.set(-V.nx, 0, -V.nz); EP.lado.set(V.nz, 0, -V.nx);            // dir = para a parede; lado = direita de quem sobe
   LADOS.forEach(s => {
     const sg = s === 'R' ? 1 : -1, H = EP[s].mao, F = EP[s].pe; membro(y, 1.80, s === 'R' ? 0 : 1, mb); H.solto = mb.solto; H.n = mb.n;
-    if (mb.deg > nm + .01) { H.p.set(V.x, Math.min(l.top + .8, l.y0 + D0 + mb.deg * PASSO), V.z).addScaledVector(EP.lado, sg * .3); H.b.set(0, 1, 0); }          // acabou o degrau: segura no montante, que passa da laje
+    if (mb.deg > nm + .01) { H.p.set(V.x, Math.min(l.top + .8, l.y0 + D0 + mb.deg * PASSO), V.z).addScaledVector(EP.lado, sg * .325).addScaledVector(EP.dir, -.022); H.b.set(0, 1, 0); }          // acabou o degrau: segura no montante, que passa da laje
     else { H.p.set(V.x, l.y0 + D0 + mb.deg * PASSO, V.z).addScaledVector(EP.lado, sg * .165); H.b.copy(EP.lado).multiplyScalar(-sg); }
     H.p.addScaledVector(EP.dir, -.11 * mb.solto);
     membro(y, .46, s === 'R' ? 1 : 0, mb); F.solto = mb.solto; F.n = mb.n; const fy = mb.deg < 0 ? 0 : D0 + .025 + Math.min(mb.deg, nm) * PASSO; F.p.set(V.x, l.y0 + fy, V.z).addScaledVector(EP.lado, sg * .125).addScaledVector(EP.dir, -.02 - .10 * mb.solto);
@@ -188,11 +188,44 @@ function primeira(p, dt) {
   const C = p.char; 
   if (C && C.esq) { if (p.anim && C.lock <= 0) { const v2 = Math.hypot(p.vel.x, p.vel.y); C.play(p.anim, .18, /andar|correr/.test(p.anim) ? clamp(v2 / (p.anim === 'correr' ? 9 : p.anim === 'andar' ? 5.6 : 2.8), .6, 1.5) : 1); }
     const Q = C.esq; LEG.forEach(k => { if (k !== 'Hips' || p.slideT > 0) q1.copy(Q.rest[k]).invert().premultiply(Q.mexido ? Q.sv[k] : Q.o[k].quaternion), o[k].quaternion.copy(q1.multiply(S.rest[k])); }); if (p.anim !== 'pular') o.Hips.position.y = F.h0.y * Math.min(1.02, Q.o.Hips.position.y / Q.hy); }
-  const s = Math.sin(p.yaw), c = Math.cos(p.yaw), rec = p.crouch ? .20 : .13; F.g.position.set(p.pos.x + s * rec, p.pos.y, p.pos.z + c * rec); F.g.rotation.y = p.yaw;
+  const s = Math.sin(p.yaw), c = Math.cos(p.yaw), rec = p.crouch ? .22 : .25; if (!p.crouch && p.slideT <= 0) ['Left', 'Right'].forEach(N => { q1.setFromAxisAngle(t1.set(1, 0, 0), .17); o[N + 'UpLeg'].quaternion.multiply(q1); q1.invert(); o[N + 'Foot'].quaternion.multiply(q1); }); F.g.position.set(p.pos.x + s * rec, p.pos.y, p.pos.z + c * rec); F.g.rotation.y = p.yaw;
 }
+/* ================= zumbis, moradores, bonde, refém e cão (assets/chars/npc.glb) =================
+   vesteNpc(grupo, juntas, tipo, tons): troca as caixas do grupo por uma malha com esqueleto. Quem anima continua girando os mesmos
+   grupos (legL, legR, armL, armR ou legs/tail); joelhos e cotovelos são deduzidos daqui. As caixas de acerto ficam como estavam. */
+let NPCF = null; const NMAT = { hi: null }, NB = 0x9a9a96, NGEO = new Map();
+const npcArq = () => NPCF || (NPCF = new Promise((ok, no) => new T.GLTFLoader().load(BASE + 'npc.glb', ok, undefined, no)));
+function npcGeo(g, tipo, tons) {
+  const key = tipo + JSON.stringify(tons); let q = NGEO.get(key); if (q) return q; let m = null; g.scene.traverse(o => { if (o.isMesh && o.name === tipo) m = o; }); q = m.geometry.clone(); const C = q.attributes.color, U = q.attributes.uv, c = new Float32Array(C.count * 3), b = new T.Color(NB), K = ['camisa', 'calca', 'pele'].map(k => tons && tons[k] !== undefined ? new T.Color(tons[k]) : null);
+  for (let i = 0; i < C.count; i++) { const k = K[Math.round(U.getX(i) * 4) - 1]; c[i * 3] = C.getX(i) * (k ? k.r / b.r : 1); c[i * 3 + 1] = C.getY(i) * (k ? k.g / b.g : 1); c[i * 3 + 2] = C.getZ(i) * (k ? k.b / b.b : 1); }
+  q.setAttribute('color', new T.BufferAttribute(c, 3)); q.deleteAttribute('uv'); NGEO.set(key, q); return q;
+}
+function vesteNpc(grupo, J, tipo, tons, pronto) {
+  return npcArq().then(g => {
+    const D = g.asset.extras.ossos[tipo], geo = npcGeo(g, tipo + (GFX.hi() ? '' : '_L'), tons), mat = NMAT.hi || (NMAT.hi = new GFX.GMat({ vertexColors: true, roughness: .86, metalness: 0 })), B = {}, root = new T.Group(); root.rotation.y = Math.PI;
+    const L = D.nomes.map((n, i) => { const b = new T.Bone(); b.name = n; const p = D.pos[i], q = D.pais[i] >= 0 ? D.pos[D.pais[i]] : [0, 0, 0]; b.position.set(p[0] - q[0], p[1] - q[1], p[2] - q[2]); B[n] = b; return b; }); L.forEach((b, i) => { if (D.pais[i] >= 0) L[D.pais[i]].add(b); else root.add(b); });
+    // tira as caixas antigas (as de acerto são invisíveis e ficam)
+    const velho = []; grupo.traverse(o => { if (o.isMesh && o.material.visible !== false && !o.userData.fica) velho.push(o); }); velho.forEach(o => o.parent.remove(o));
+    root.updateMatrixWorld(true); const m = new T.SkinnedMesh(geo, mat); m.bind(new T.Skeleton(L), new M4()); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.raycast = () => { }; root.add(m); m.bindMode = 'attached'; root.updateMatrixWorld(true); m.bind(m.skeleton, m.matrixWorld); L.forEach((b, i) => m.skeleton.boneInverses[i].copy(b.matrixWorld).invert()); grupo.add(root);
+    const an = { pv: {}, k: {} }, dobra = (b, f, r, max) => { const d = r - (an.pv[b] === undefined ? r : an.pv[b]); an.pv[b] = r; const w = Math.abs(d) < 1e-5 ? .06 : d * f > 0 ? max : .08; an.k[b] = (an.k[b] || 0) + (w - (an.k[b] || 0)) * .22; return an.k[b]; }, up = grupo.updateMatrixWorld;
+    grupo.updateMatrixWorld = function (f) {
+      if (this.visible) {
+        if (J.legL) {
+          B.CoxaE.rotation.x = J.legL.rotation.x; B.CoxaD.rotation.x = J.legR.rotation.x; B.CanelaE.rotation.x = dobra('CanelaE', -1, J.legL.rotation.x, .95); B.CanelaD.rotation.x = dobra('CanelaD', -1, J.legR.rotation.x, .95);
+          B.BracoE.rotation.copy(J.armL.rotation); B.BracoD.rotation.copy(J.armR.rotation); const z = tipo[0] === 'z'; B.AnteE.rotation.x = z ? -.18 + J.legL.rotation.x * .2 : J.armL.rotation.x < -1 ? -.12 : -.35; B.AnteD.rotation.x = z ? -.34 - J.legR.rotation.x * .2 : J.armR.rotation.x < -1 ? -.10 : -.35;
+          if (z) { B.Cabeca.rotation.set(.10, 0, .16 + J.legL.rotation.x * .12); B.Tronco.rotation.x = .10; B.Tronco.rotation.y = J.legL.rotation.x * .16; } else B.Tronco.rotation.y = J.legL.rotation.x * .12;
+        } else if (J.legs) { [1, 0, 3, 2].forEach((k, i) => { const r = J.legs[i].rotation.x; B['Perna' + k].rotation.x = r; B['Canela' + k].rotation.x = dobra('Canela' + k, -1, r, .9) * (k < 2 ? 1 : .8); }); B.Rabo.rotation.y = J.tail.rotation.y; B.Cabeca.rotation.x = .04 * Math.sin(performance.now() / 500); }
+      }
+      up.call(this, f);
+    };
+    if (pronto) pronto(B, m, root); return m;
+  }).catch(e => console.warn('npc', tipo, e));
+}
+/* prende uma arma (gunModel) na mão direita de um morador do bonde */
+function armaNpc(B, arma, M) { arma.traverse(o => { if (o.isMesh) o.raycast = () => { }; }); const m = new M4().makeBasis(new V3(-1, 0, 0), new V3(0, 0, 1), new V3(0, 1, 0)), gr = M && M.gr ? new V3(0, M.gr[1], -M.gr[0]) : new V3(0, -.1, 0); arma.quaternion.setFromRotationMatrix(m); arma.position.set(0, -.325, .025).sub(gr.applyMatrix4(m)); B.AnteD.add(arma); }
 const BL = { x: 0, y: 0, rolo: 0 };
 function balanco(p) { const l = p.alive && escadaDe(p); if (!l) { BL.x = BL.y = BL.rolo = 0; return BL; } const u = p.pos.y / PASSO * Math.PI; BL.rolo = Math.sin(u) * .018; BL.x = Math.sin(u) * .022; BL.y = Math.abs(Math.sin(u)) * -.018; return BL; }
-G.CORPO = { solta, guarda, init(c) { CX = c; fpCarrega(); return G.CORPO; }, material, carrega, conj, relevo, ik, agarra, pisa, esqueleto, escadaDe, tirolesaDe, poseEscada, poseTirolesa, terceira, primeira, balanco, arma, PASSO,
+G.CORPO = { solta, guarda, init(c) { CX = c; fpCarrega(); return G.CORPO; }, material, carrega, conj, relevo, ik, agarra, pisa, esqueleto, escadaDe, tirolesaDe, poseEscada, poseTirolesa, terceira, primeira, balanco, arma, vesteNpc, armaNpc, PASSO,
   // nível gráfico mudou: baixa o relevo que faltar
   nivel() { for (const k in SETS) relevo(SETS[k], k); }, some(p) { if (p.fp) p.fp.g.visible = false; if (p.rol) p.rol.visible = false; } };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1613,6 +1613,7 @@ for (let i = 0; i < MAXZ; i++) {
   const hh = new THREE.Mesh(new THREE.SphereGeometry(.26, 8, 6), inv); hh.position.y = 1.66; hh.userData = { z, head: true };
   g.add(hb, hh); RAYOBJ.push(hb, hh);
   g.position.copy(z.pos); g.visible = false; scene.add(g);
+  CORPO.vesteNpc(g, z, 'zumbi' + i % 2, { camisa: [0x5a4636, 0x3c4a5c, 0x6b2f2f, 0x5a5a52, 0x44502e][i % 5], calca: [0x2d2a24, 0x33394a, 0x3a352c][i % 3], pele: [0x8a8f74, 0x7d8a78, 0x948a74][i % 3] });
   ZOMB.push(z);
 }
 let wave = 0, toSpawn = 0, spawnT = 0, interT = 0;
@@ -4805,7 +4806,7 @@ function mxBuild() {
   // refém (macacão laranja) e helicóptero de resgate
   const hs = new THREE.Group(), add = (w, h, d, x, y, z, c, p = hs) => { const m = new THREE.Mesh(BOXG, lam({ color: c })); m.scale.set(w, h, d); m.position.set(x, y, z); p.add(m); return m; };
   add(.5, .62, .28, 0, 1.15, 0, 0xff8a1e); add(.3, .3, .3, 0, 1.66, 0, 0xc68e64); add(.42, .85, .24, 0, .42, 0, 0xff8a1e); add(.6, .1, .3, 0, 1.4, .12, 0x222222);
-  hs.visible = false; MAPG.add(hs); MX.hsM = hs;
+  hs.visible = false; MAPG.add(hs); MX.hsM = hs; CORPO.vesteNpc(hs, {}, 'refem');
   const he = new THREE.Group(); add(3.6, 1.5, 1.6, 0, 1.3, 0, 0x3d4a30, he); add(3, .3, .3, -3, 1.6, 0, 0x3d4a30, he); add(.8, 1, 1.4, 1.9, 1.1, 0, 0x6aa0c8, he);
   add(4, .1, .12, -1.5, .1, .7, 0x222222, he); add(4, .1, .12, -1.5, .1, -.7, 0x222222, he);
   const rot = add(7, .04, .25, 0, 2.2, 0, 0x111111, he); he.userData.rot = rot; he.visible = false; MAPG.add(he); MX.heli = he;
@@ -5060,7 +5061,7 @@ function dogModel() {
   const legs = [[-.12, -.3], [.12, -.3], [-.12, .32], [.12, .32]].map(([x, z]) => { const L = new THREE.Group(); L.position.set(x, .5, z); add(.09, .5, .09, 0, -.25, 0, DOGMAT2, L); g.add(L); return L; });
   const vest = add(.38, .2, .5, 0, .72, -.05, lam({ color: 0x2b3a1e }));
   const hb = new THREE.Mesh(new THREE.BoxGeometry(.5, .6, 1.2), new THREE.MeshBasicMaterial({ visible: false })); hb.position.y = .6; g.add(hb); RAYOBJ.push(hb);
-  g.userData = { legs, tail, hb }; scene.add(g); return g;
+  g.userData = { legs, tail, hb }; scene.add(g); CORPO.vesteNpc(g, g.userData, 'cao'); return g;
 }
 function spawnDog(own) {
   let d = DOGS.find(x => !x.on); if (!d) { d = { g: dogModel(), pos: new THREE.Vector3(), vy: 0 }; d.g.userData.hb.userData = { dog: d }; DOGS.push(d); }
@@ -5212,6 +5213,7 @@ for (let i = 0; i < NCIV + NFAC; i++) {
   const hh = new THREE.Mesh(new THREE.SphereGeometry(.24, 8, 6), inv); hh.position.y = 1.66; hh.userData = { npc: n, head: true };
   g.add(hb, hh); RAYOBJ.push(hb, hh);
   g.visible = false; scene.add(g); NPC.push(n);
+  CORPO.vesteNpc(g, n, fac ? 'bonde' : i % 2 ? 'civil_f' : 'civil_m', { camisa: shirt, calca: pants, pele: skin }, B => { if (fac) { const arma = () => { if (!MDL.ok) return setTimeout(arma, 500); CORPO.armaNpc(B, gunModel('ak', 0x1e1f1c), MDL.o.g_ak && MDL.o.g_ak.meta); }; arma(); } });
 }
 const npcOn = () => MAPID === 'favela' && mode !== 'coop';
 const npcNodes = () => (MAPS[MAPID] && MAPS[MAPID].npcNodes) || [];
@@ -5756,7 +5758,7 @@ function opsVis(dt, t) {
       if (st && a.fxS !== st) { a.fxS = st; a.fx.material.color.set(st === 1 ? 0x5ec8ff : st === 2 ? 0xff4d4d : 0x4fd17a); a.fx.material.opacity = st === 1 ? .28 : .16; }
     }
     if (a.char && ROLE !== 'tv') { const foe = me && a !== me && a.alive && !(a.cloakT > 0) && enemies(me, a), hi = gfxApplied === 'alto' || gfxApplied === 'ultra';
-      const want = foe && hi && a.char.lod < 2 ? 0xff3b4e : null, tint = foe && !(hi && a.char.lod < 2) ? 0x4a0c12 : null;
+      const want = foe && hi && a.char.lod < 2 ? 0xff3b4e : null, tint = foe && !(hi && a.char.lod < 2) ? 0x24060a : null;
       if (a.olC !== want) { a.olC = want; a.char.setOutline(want); } if (a.tnC !== tint) { a.tnC = tint; a.char.setTint(tint); } }
     const cl = a.cloakT > 0 && a.alive;
     if (cl !== !!a.cl && a.char) { a.cl = cl; a.char.g.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.transparent = cl; m.opacity = cl ? .1 : 1; m.depthWrite = !cl; }); }); }

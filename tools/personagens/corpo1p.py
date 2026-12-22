@@ -8,13 +8,13 @@ N_ = 0x8a8a86; cores.CAMO['br'] = (0x343e26, 0x4a3a24, 0x161611, 0x808868)
 cores.Q['corpo1p'] = dict(pele=0xb98562, camisa=N_, calca=N_, bota=N_, cabelo=0, iris=0, labio=0, colete=0x43492f, bolsa=0x4b5141); cores.Q['corpo1pc'] = dict(cores.Q['corpo1p'], camisa='br', calca='br')
 def corpo():
     src, J = glbio.rig(CH + 'albuquerque.glb'); J = {k: v.copy() for k, v in J.items()}; pr, P = corpos._ini(J); k = corpos.corpo(pr, J, P); G = {s[0]: corpos.mao(pr, J, s) for s in ('Left', 'Right')}; corpos.coldre(pr, J, k, 1.); corpos.joelheira(pr, J, 1.)
-    ab = lambda s: plane((-s, 0, 0), -.215); lim = U(0, I(.012, plane((0, 0, 1), 1.085), plane((1, 0, 0), .19), plane((-1, 0, 0), .19)), ab(1), ab(-1)); ops = []; cam = pr.parts['camisa']['id']; pele = pr.parts['pele']['id']
+    ab = lambda s: plane((-s, 0, 0), -.215); lim = U(0, I(.012, plane((0, 0, 1), 1.035), plane((1, 0, 0), .19), plane((-1, 0, 0), .19)), ab(1), ab(-1)); ops = []; cam = pr.parts['camisa']['id']; pele = pr.parts['pele']['id']
     for o in pr.ops: ops += lim.ops + [(SMAX, _p(.012)), o] if o[0] == EMIT and int(o[1][0]) == cam else [(STORE, _p(47))] if o[0] == EMIT and int(o[1][0]) == pele else [o]
     pr.ops = ops; return src, J, pr.done(), G
 def gerar1p():
     src, J, pr, G = corpo(); names = [src.src['nodes'][n]['name'].split(':')[-1] for n in src.src['skins'][0]['joints']]; part = np.array(pr.order); W = J['LeftHand'][0] + .16
     v, f = mesh(pr, (-W, -.36, -.01), (W, .34, 1.52), .0032); v, f = keep_big(v, f, .0004); br = np.abs(v[f].mean(1)[:, 0]) > .205; br &= v[f].mean(1)[:, 2] > .8; L = []
-    for m, n in ((~br, 5200), (br, 6400)): u, i = np.unique(f[m], return_inverse=True); a, b = assar.simp(pr, v[u], i.reshape(-1, 3), n); L.append((a, b))
+    for m, n in ((~br, 5200), (br, 8000)): u, i = np.unique(f[m], return_inverse=True); a, b = assar.simp(pr, v[u], i.reshape(-1, 3), n); L.append((a, b))
     lv = np.concatenate([a for a, _ in L]); lf = np.concatenate([L[0][1], L[1][1] + len(L[0][0])]); n = assar.vnorm(lv, lf); esc = np.where(np.arange(len(lv)) >= len(L[0][0]), 1.55, 1.)[:, None]; mp, f2, uv, ut = assar.unwrap(lv * esc, lf, n, S); v2, n2 = lv[mp], n[mp]
     for nome in ('corpo1p', 'corpo1pc'):
         (a, nr, orm), cov = assar.bake(pr, cores.cor_de(nome, pr, J), v2, f2, n2, uv, S); Image.fromarray(a).save(CH + f'tex/{nome}_a.webp', quality=84, method=6); Image.fromarray(nr).save(CH + 'tex/corpo1p_n.webp', quality=86, method=6); Image.fromarray(orm).save(CH + 'tex/corpo1p_r.webp', quality=74, method=6)
