@@ -347,6 +347,11 @@ function barra(a, b, e = 1) {
   if (!CENOK('c_cant')) return; const A = new THREE.Vector3(...a), D = new THREE.Vector3(...b).sub(A), L = D.length();
   CEN.pecas([['c_cant', null]], null, lowProps()).forEach(m => { m.position.copy(A); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), D.normalize()); m.scale.set(e, L, e); MAPG.add(m); STATIC.push(m); });
 }
+// barra reta entre dois pontos no material pedido (só visual)
+function haste(a, b, e, mat) {
+  const A = new THREE.Vector3(...a), D = new THREE.Vector3(...b).sub(A), L = D.length(), m = new THREE.Mesh(BOXG, mat);
+  m.position.copy(A).addScaledVector(D, .5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), D.normalize()); m.scale.set(e, L, e); m.userData.noRay = true; MAPG.add(m); STATIC.push(m); return m;
+}
 function tower(x, z, top, ladDir, y0 = 0) {
   const H = top - y0;
   const aco = CENOK('c_viga'), P4 = [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]], TV = [[-1.5, 0, .12, 3], [1.5, 0, .12, 3], [0, -1.5, 3, .12], [0, 1.5, 3, .12]];
@@ -577,6 +582,13 @@ function crane(x, z) { // pórtico do cais: pernas amarelas, viga alta, lança s
   box(x - 5, z - 7, 1.2, 26, 1.4, MM('yellow'), 17.2, false); box(x + 5, z - 7, 1.2, 26, 1.4, MM('yellow'), 17.2, false);
   box(x, z - 2, 3.2, 3, 2.4, MM('white'), 14.4, false); box(x, z - 2, 3, 2.8, .6, M.glass, 15.4, false);
   [[-5, -15], [5, -15]].forEach(([a, b]) => box(x + a, z + b, .3, .3, 8, MM('dark'), 10, false));
+  if (TOUCH || isTV) return;       // contraventos, guarda-corpo e roldanas (só visual)
+  const Y = MM('yellow'), K = MM('dark');
+  [-5, 5].forEach(a => { [[0, 7], [7, 16]].forEach(([p, q]) => { haste([x + a, p + .3, z - 4], [x + a, q, z + 4], .26, Y); haste([x + a, p + .3, z + 4], [x + a, q, z - 4], .26, Y); });
+    for (let k = 0; k < 13; k++) { const q = z - 20 + k * 2; haste([x + a, 18.6, q], [x + a, 20, q + 1], .12, Y); haste([x + a, 20, q + 1], [x + a, 18.6, q + 2], .12, Y); } haste([x + a, 20, z - 19], [x + a, 20, z + 5], .16, Y);
+    [-.62, .62].forEach(o => { haste([x + a + o, 18.7, z - 20], [x + a + o, 18.7, z + 6], .05, K); for (let k = 0; k < 9; k++) haste([x + a + o, 17.2, z - 20 + k * 3.25], [x + a + o, 18.7, z - 20 + k * 3.25], .05, K); }); });
+  [-4, 4].forEach(b => { haste([x - 4.4, 7.4, z + b], [x, 16, z + b], .24, Y); haste([x + 4.4, 7.4, z + b], [x, 16, z + b], .24, Y); });
+  [[-5, -4], [5, -4], [-5, 4], [5, 4]].forEach(([a, b]) => { [-.35, .35].forEach(o => deco(x + a, z + b + o, .7, .5, .45, K, .02)); deco(x + a, z + b, 1.12, 1.12, .12, K, 1.2); deco(x + a, z + b, 1.12, 1.12, .12, K, 6.6); });
 }
 // árvore da mata: tronco que segura (e para tiro) + copa leve (só visual)
 function jtree(x, z, s, canopy, rr) {
@@ -3206,6 +3218,11 @@ function motoModel(ci) {
   return { g, body, legs: [], wf, wb };
 }
 function horseModel(ci) {
+  if (window.CEN && CEN.tem('c_cavalo', lowProps())) {
+    const lv = lowProps(), g = new THREE.Group(), cor = HCOL[ci % HCOL.length], body = CEN.grupo([['c_cavalo', null]], cor, lv); g.add(body);
+    const legs = [[-.13, -.52, ''], [.13, -.52, ''], [-.14, .62, '2'], [.14, .62, '2']].map(([x, z, n]) => { const L = CEN.grupo([['c_cavaloperna' + n, null]], cor, lv); L.position.set(x, 1.02, z); g.add(L); return L; });
+    return { g, body, legs };
+  }
   if (MDL.ok && MDL.o.p_horse) {            // cavalo modelado: corpo numa malha, pernas à parte para a animação do passo
     const g = new THREE.Group(), body = new THREE.Group(), pre = lowProps() ? 'L' : '', col = HCOL[ci % HCOL.length]; g.add(body);
     const geo = n => PROPGEO[pre + n + '|' + col] || (PROPGEO[pre + n + '|' + col] = mdlBuild([[pre + n, null, col]]));
@@ -5614,7 +5631,7 @@ function loadMap(id) {
   if (window.NAT) {      // sujeira, pedrisco, capim, manchas e poças: só visual
     const B = OBS.slice(), beira = []; WATERS.forEach(([x0, z0, x1, z1]) => { for (let z = z0 + 1; z < z1 - 1; z += .55) [x0 - .5, x1 + .5].forEach((x, i) => { const h = hash2(z, x); if (h < .6) beira.push([x + (h - .3) * (i ? 1.6 : -1.6), z]); }); });
     const naAgua = (x, z, r) => WATERS.some(w => x > w[0] - r - .3 && x < w[2] + r + .3 && z > w[1] && z < w[3]);
-    NAT.chao({ OBS: B, H: CFG.half, mapa: id, nivel: gfxApplied || (isTV ? 'baixo' : LOWGFX ? 'medio' : 'alto'), beira, livre: (x, z, r) => !naAgua(x, z, r) && !B.some(o => o.b < .5 && x > o.x0 - r && x < o.x1 + r && z > o.z0 - r && z < o.z1 + r) && !RAMPS.some(q => x > q.x0 - r && x < q.x1 + r && z > q.z0 - r && z < q.z1 + r) }).forEach(m => MAPG.add(m));
+    NAT.chao({ OBS: B, H: CFG.half, mapa: id, nivel: gfxApplied || (isTV ? 'baixo' : LOWGFX ? 'medio' : 'alto'), beira, aguas: WATERS, livre: (x, z, r) => !naAgua(x, z, r) && !B.some(o => o.b < .5 && x > o.x0 - r && x < o.x1 + r && z > o.z0 - r && z < o.z1 + r) && !RAMPS.some(q => x > q.x0 - r && x < q.x1 + r && z > q.z0 - r && z < q.z1 + r) }).forEach(m => MAPG.add(m));
   }
   D.picks(); BASEPICK = PICK.length;
   buildHorses(D.horses, D.motos);

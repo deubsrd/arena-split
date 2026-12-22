@@ -38,7 +38,8 @@ MATS = {
     'carbono': ('polimero', 0x1c1e20, .35, 0, 'fibra', .1, 0x4a4c4e, .1), 'casco': ('polimero', 0x33373a, .5, 0, 'grao', .3, 0x6c6e70, .15), 'garrafa': (None, 0x3d5a2a, .12, 0, None, 0, 0, .1), 'pano': ('tecido', 0xc8bb98, .95, 0, 'juta', 0, 0, .35),
     'panob': ('tecido', 0xd6d6d6, .9, 0, 'trama', 0, 0, .1), 'espuma': (None, 0x2a2b2c, .98, 0, 'grao', 0, 0, .2),
 }
-TINTAS = ('pintura', 'panob')           # o jogo multiplica pela cor pedida
+MATS.update({'pelo': (None, 0xcfccc6, .62, 0, 'pelo', 0, 0, .12), 'crina': (None, 0x1b1613, .6, 0, 'pelo', 0, 0, .15), 'casco_c': (None, 0x2a2420, .55, 0, None, 0, 0, .5), 'couro_m': ('borracha', 0x6b432a, .5, 0, 'couro', .3, 0xa07850, .25), 'olho': (None, 0x0a0705, .08, 0, None, 0, 0, 0)})
+TINTAS = ('pintura', 'panob', 'pelo')           # o jogo multiplica pela cor pedida
 
 class Item(Model):
     def __init__(s, nome, atlas='A', dens=600, dist=.004, chao=True, seco=False):
@@ -148,6 +149,23 @@ class Item(Model):
         bpy.data.objects.remove(ob)
         with s.m('hi'): s._fin(bm, loc, rot, col)
         return s
+    def organico(s, formas, col, voxel=.024, tris=2600, suav=10):
+        """corpo único: une elipsoides e cones (centro, raios, rot) por voxel, alisa e dizima para o jogo"""
+        T_ = Item.__new__(Item); Model.__init__(T_, 't'); T_.inf = []; T_.modo = 'base'; T_.det = False
+        for f in formas:
+            if f[0] == 'e': T_.ball(1, f[1], col, scale=f[2], sub=3, rot=f[3] if len(f) > 3 else (0, 0, 0))
+            else:
+                a, ra, b, rb = Vector(f[1]), f[2], Vector(f[3]), f[4]; k = f[5] if len(f) > 5 else 1; n = max(2, int((b - a).length / (min(ra, rb) * .35)))
+                for i in range(n + 1): t = i / n; r = ra + (rb - ra) * t; T_.ball(1, a.lerp(b, t), col, scale=(r * k, r, r), sub=2)
+        ob = objeto('org', [(b, c, None) for b, c, _ in T_.parts], lambda n: None); R = {}
+        for modo in ('hi', 'lo'):
+            o = ob.copy(); o.data = ob.data.copy(); bpy.context.scene.collection.objects.link(o)
+            m = o.modifiers.new('v', 'REMESH'); m.mode = 'VOXEL'; m.voxel_size = voxel; m = o.modifiers.new('s', 'SMOOTH'); m.factor = .6; m.iterations = suav
+            if modo == 'hi': m = o.modifiers.new('ss', 'SUBSURF'); m.levels = 1; m.render_levels = 1
+            else: m = o.modifiers.new('t', 'TRIANGULATE'); m = o.modifiers.new('d', 'DECIMATE'); q = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); m.ratio = min(1, tris / max(1, len(q.polygons)))
+            bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bm = bmesh.new(); bm.from_mesh(me); bpy.data.objects.remove(o)
+            with s.m(modo): s._fin(bm, col=col)
+        bpy.data.objects.remove(ob); return s
     def gruda(s, ini, alvo, n, ref, folga=.0008, corta=0):
         """assenta as peças desde `ini` sobre a superfície alta da peça `alvo`: n = direção para fora, ref = altura do plano em que foram modeladas"""
         n = Vector(n).normalized(); t = BVHTree.FromBMesh(s.parts[alvo][0])
@@ -274,8 +292,8 @@ def material(nome):
         H = mth('ADD', mth('ABSOLUTE', s_[0]), mth('ADD', mth('ABSOLUTE', s_[1]), mth('ABSOLUTE', s_[2]))); dist = {'juta': .0012, 'felpa': .0005, 'fita': .0004}.get(rel, .00022); forca = .6
         if rel == 'juta':
             H = mth('ADD', H, mth('MULTIPLY', ruido(90, 4), 1.6)); fio = nd('ShaderNodeCombineColor'); q = mth('ADD', mth('MULTIPLY', H, .16), .62); [K.new(q, fio.inputs[k]) for k in range(3)]; C = mix(1, C, fio.outputs[0], 'MULTIPLY')
-    elif rel in ('cordura', 'grao', 'fund', 'tinta', 'couro', 'galv', 'veio'):
-        e, dist = {'cordura': (430, .0006), 'grao': (900, .0002), 'fund': (420, .0006), 'tinta': (60, .0006), 'couro': (260, .0007), 'galv': (45, .0002), 'veio': (30, .0008)}[rel]; H = ruido(e, 3)
+    elif rel in ('pelo', 'cordura', 'grao', 'fund', 'tinta', 'couro', 'galv', 'veio'):
+        e, dist = {'pelo': (260, .0005), 'cordura': (430, .0006), 'grao': (900, .0002), 'fund': (420, .0006), 'tinta': (60, .0006), 'couro': (260, .0007), 'galv': (45, .0002), 'veio': (30, .0008)}[rel]; H = ruido(e, 3)
         if rel == 'galv':
             vo = nd('ShaderNodeTexVoronoi', i_Scale=70); K.new(co, vo.inputs['Vector']); g = nd('ShaderNodeRGBToBW'); K.new(vo.outputs['Color'], g.inputs[0]); q = nd('ShaderNodeCombineColor'); w = mth('ADD', mth('MULTIPLY', g.outputs[0], .10), .93); [K.new(w, q.inputs[k]) for k in range(3)]; C = mix(1, C, q.outputs[0], 'MULTIPLY')
     if H is not None:

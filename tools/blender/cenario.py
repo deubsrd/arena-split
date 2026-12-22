@@ -407,6 +407,39 @@ def empilhadeira():
     g = len(m.parts); m.texto('07', .22, (0, -1.12, .92), (90, 0, 0), 'estencil_p', .001); m.gruda(g, cw, (0, -1, 0), 1.12, .001)
     for sx in (-1, 1): m.texto('2500 kg', .10, (sx * .5106, -.3, .52), (90, 0, 90 if sx > 0 else -90), 'estencil_p', .001)
 
+# ---------------- cavalo selado (corpo e pernas separados: o jogo gira as pernas no quadril) ----------------
+def cavalo():
+    m = Item('c_cavalo', atlas='B', dens=210, dist=.03, chao=False, seco=True); E = lambda c, r, rot=(0, 0, 0): ('e', c, r, rot); par = lambda c, r, rot=(0, 0, 0): [('e', (sx * c[0], c[1], c[2]), r, (rot[0], sx * rot[1], sx * rot[2])) for sx in (-1, 1)]
+    F = [E((0, .02, 1.23), (.275, .66, .31)), E((0, -.02, 1.12), (.23, .5, .24)), E((0, .56, 1.25), (.215, .27, .30)), E((0, -.56, 1.33), (.25, .33, .28)), E((0, .30, 1.47), (.09, .34, .12)), E((0, -.80, 1.38), (.13, .13, .16))]
+    F += par((.125, .50, 1.18), (.125, .20, .33), (14, 0, 0)) + par((.14, -.60, 1.18), (.14, .25, .33), (-12, 0, 0)) + par((.19, -.02, 1.2), (.1, .5, .2))
+    F += [('c', (0, .60, 1.36), .215, (0, .80, 1.62), .155, .62), ('c', (0, .80, 1.62), .155, (0, 1.0, 1.93), .108, .66), ('c', (0, .52, 1.50), .11, (0, .92, 1.92), .07, .55)]
+    F += [E((0, 1.06, 1.99), (.082, .11, .10)), E((0, 1.13, 1.90), (.078, .135, .115), (-40, 0, 0)), ('c', (0, 1.17, 1.92), .083, (0, 1.42, 1.67), .052, .85), E((0, 1.45, 1.635), (.052, .062, .058)), ('c', (0, 1.16, 1.83), .06, (0, 1.40, 1.62), .035, .8)] + par((.045, 1.17, 1.965), (.03, .045, .03))
+    m.organico(F, 'pelo', voxel=.02, tris=3000, suav=7)
+    for sx in (-1, 1):
+        m.prism([(-.032, 0), (.032, 0), (.03, .06), (.004, .14)], .022, (sx * .052, 1.02, 2.06), 'pelo', bevel=.006, rot=(-8, sx * 12, sx * 18)); m.ball(.019, (sx * .072, 1.165, 1.965), 'olho', sub=2); m.ball(.0085, (sx * .029, 1.492, 1.648), 'olho', scale=(.7, 1, 1.2), sub=1)
+    # crina caída para a direita, topete e cauda em mechas
+    rn = random.Random(4)
+    for k in range(17):
+        t = k / 16; p = Vector((0, .50, 1.585)).lerp(Vector((0, 1.02, 2.09)), t) + Vector((0, -.05 * math.sin(t * 3.14), .03 * math.sin(t * 3.14))); L = .17 + .08 * math.sin(t * 3) + rn.uniform(-.03, .03); m.band([p + Vector((-.012, 0, .012)), p + Vector((.05, -.01, .012)), p + Vector((.095, -.03, -L * .5)), p + Vector((.10, -.05 + rn.uniform(-.02, .02), -L))], .06, .012, 'crina', side=(0, .72, .69), wf=lambda u: 1.1 - .7 * u ** 2)
+    m.band([(0, 1.06, 2.10), (.01, 1.13, 2.07), (.015, 1.19, 1.98)], .05, .012, 'crina', wf=lambda u: 1.1 - .7 * u)
+    m.tube(suave([(0, -.86, 1.49), (0, -.98, 1.44), (0, -1.05, 1.22), (0, -1.04, .95), (.01, -1.0, .62)], 3), .045, 'crina', seg=8, r2=.02)
+    for k in range(6): a = k * 1.05; m.tube(suave([(0, -.93, 1.46), (.03 * math.cos(a), -1.04 + .025 * math.sin(a), 1.25), (.055 * math.cos(a), -1.045 + .04 * math.sin(a), .95), (.045 * math.cos(a + .4), -1.0 + .035 * math.sin(a), .60 + .05 * math.sin(k * 3))], 2), .036, 'crina', seg=5, r2=.006)
+    # manta, sela de campanha, barrigueira, estribos
+    ini = len(m.parts); m.soft((.66, .66, .03), (0, -.02, 1.6), 'nylon_verde', r=.012, n=(9, 4, 1), bulge=0); m.warp(ini, lambda x, y, z: (x * (.93 - .25 * min(1, abs(x) / .33) ** 2), y, z - 1.6 * min(1, abs(x) / .33) ** 2 * .19 * 1.0 - .0 + .035 * ((y + .02) / .33) ** 2 - .045))
+    ini = len(m.parts); m.soft((.36, .50, .075), (0, -.02, 1.62), 'couro_m', r=.033, n=(6, 8, 2), bulge=.005, ruga=.001, seed=2); m.warp(ini, lambda x, y, z: (x * (1 - .3 * max(0, (y + .02) / .25)), y, z + .11 * max(0, -(y + .1) / .17) ** 2 + .09 * max(0, (y - .08) / .15) ** 2 - 1.1 * x * x * 1.6))
+    for sx in (-1, 1):
+        k = len(m.parts); m.soft((.02, .34, .34), (sx * .275, .02, 1.42), 'couro_m', r=.009, n=(1, 4, 4), bulge=0); m.warp(k, lambda x, y, z: (x + math.copysign(.026 - 2.1 * max(0, z - 1.36) ** 2, x), y, z))
+        m.band([(sx * .305, .02, 1.40), (sx * .33, .02, 1.2), (sx * .335, .02, 1.0)], .03, .006, 'couro_m', side=(0, 1, 0)); m.tube([(sx * .335, .02 + .055 * math.sin(a), .955 + .06 * math.cos(a)) for a in [i * .785 for i in range(9)]], .007, 'aco', seg=5); m.box((.05, .11, .012), (sx * .335, .02, .895), 'aco', bevel=.003)
+        m.tube(suave([(sx * .062, 1.40, 1.70), (sx * .13, 1.12, 1.60), (sx * .15, .75, 1.62), (sx * .035, .24, 1.70)], 3), .007, 'couro_m', seg=5)
+        m.torus(.022, .004, (sx * .062, 1.40, 1.70), 'aco', axis='x', seg=10, rseg=4); m.band([(sx * .064, 1.385, 1.71), (sx * .078, 1.24, 1.84), (sx * .087, 1.10, 1.97), (sx * .066, 1.03, 2.05)], .018, .006, 'couro_m', side=(0, .7, .7))
+    m.band([(math.sin(a) * .285, .12, 1.17 - math.cos(a) * .325) for a in [math.radians(-105 + i * 15) for i in range(15)]], .09, .010, 'fita_verde', side=(0, 1, 0))
+    m.band([(math.sin(a) * .066, 1.355 + .0 * math.cos(a) + .035 * math.cos(a), 1.735 + .058 * math.cos(a)) for a in [math.radians(i * 30) for i in range(13)]], .018, .006, 'couro_m', side=(0, .74, -.67))
+    m.soft((.42, .15, .15), (0, -.42, 1.65), 'nylon_verde2', r=.07, n=(5, 4, 4), bulge=.005, ruga=.003, seed=6); [m.band([(x, -.42 + .078 * math.cos(a), 1.65 + .078 * math.sin(a)) for a in [i * .628 for i in range(11)]], .02, .004, 'fita_preta') for x in (-.13, .13)]
+    for nome, E_ in (('c_cavaloperna', [('c', (0, 0, .10), .115, (0, .01, -.22), .078), ('c', (0, .01, -.22), .075, (0, .012, -.42), .048), ('e', (0, .014, -.46), (.05, .054, .062)), ('c', (0, .008, -.5), .038, (0, .0, -.78), .034), ('e', (0, -.006, -.825), (.045, .052, .048)), ('c', (0, 0, -.85), .036, (0, .028, -.93), .044)]),
+                     ('c_cavaloperna2', [('c', (0, .02, .10), .14, (0, .0, -.18), .095), ('c', (0, 0, -.18), .09, (0, -.085, -.38), .052), ('e', (0, -.10, -.42), (.047, .062, .07)), ('c', (0, -.095, -.48), .042, (0, -.065, -.78), .035), ('e', (0, -.066, -.825), (.045, .052, .048)), ('c', (0, -.06, -.85), .036, (0, -.03, -.93), .044)])):
+        p = Item(nome, atlas='B', dens=230, dist=.02, chao=False, seco=True); p.organico(E_, 'pelo', voxel=.013, tris=420, suav=5); y = .035 if nome[-1] != '2' else -.022
+        p.lathe([(0, 0), (.066, 0), (.052, .075), (0, .08)], (0, y, -1.02), 'casco_c', seg=12)
+
 # ---------------- escada de marinheiro e peças de torre ----------------
 def escada():
     U = lambda w, d, t: [(-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, -d / 2 + t), (-w / 2 + t, -d / 2 + t), (-w / 2 + t, d / 2 - t), (w / 2, d / 2 - t), (w / 2, d / 2), (-w / 2, d / 2)]
@@ -507,7 +540,7 @@ def explosivos():
     for z in (1.86, 2.53): m.torus(.026, .006, (0, 0, z), 'aco_esc', seg=12, rseg=5); m.box((.03, .01, .01), (.035, 0, z), 'aco_esc')
     m.tube([(.03, -.012, 2.53), (.034, -.02, 1.6), (.03, -.01, .75)], .0035, 'barbante', seg=4); m.box((.05, .012, .012), (.03, 0, .74), 'aco_esc', bevel=.003)
 
-FONTES = [kit, cunhete, colete, saco, moto, descanso, empilhadeira, escada, explosivos]
+FONTES = [kit, cunhete, colete, saco, moto, descanso, empilhadeira, cavalo, escada, explosivos]
 def tudo():
     for f in FONTES: f()
 if __name__ == '__main__':
@@ -515,5 +548,5 @@ if __name__ == '__main__':
     if A[0] == 'previa':
         print({n: sum(len(p[0].faces) for p, f in zip(i.parts, i.inf) if f['modo'] != 'hi') for n, i in ITENS.items()}, flush=True); ns = [n for n in ITENS if not len(A) > 2 or n in A[2].split(',')]; previa(ns, A[1], amostras=int(A[3]) if len(A) > 3 else 20)
     else:
-        LEVE = {'c_moto': .35, 'c_rodaf': .45, 'c_rodat': .45, 'c_empilha': .4, 'c_colete': .3, 'c_kit': .35, 'c_cunhete': .5, 'c_saco': .28, 'c_saco2': .28, 'c_escada': .55, 'c_escada_pe': .4, 'c_escada_topo': .45, 'c_viga': 1, 'c_cant': 1, 'c_drone': .4, 'c_mina': .35, 'c_caixagr': .6, 'c_carreg': .6, 'c_cart': .45}
+        LEVE = {'c_moto': .35, 'c_rodaf': .45, 'c_rodat': .45, 'c_empilha': .4, 'c_colete': .3, 'c_kit': .35, 'c_cunhete': .5, 'c_saco': .28, 'c_saco2': .28, 'c_escada': .55, 'c_escada_pe': .4, 'c_escada_topo': .45, 'c_viga': 1, 'c_cant': 1, 'c_drone': .4, 'c_mina': .35, 'c_cavalo': .4, 'c_cavaloperna': .45, 'c_cavaloperna2': .45, 'c_caixagr': .6, 'c_carreg': .6, 'c_cart': .45}
         F = assa('A', int(A[3]) if len(A) > 3 else 2048, A[2]) + assa('B', int(A[3]) if len(A) > 3 else 2048, A[2]); exporta(F, A[1], LEVE, A[1].replace('.glb', '_leve.glb'))
