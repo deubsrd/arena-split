@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Chamadas e triângulos por quadro (sombra + cena + pós), texturas, geometrias, MB baixados e fotos nos pontos de cams.json.
+itens que o dono apontou (escada, moto, saúde...): --cams tools/testes/cams_itens.json
 uso: medir.py PORTA --saida PASTA [--niveis baixo,medio,alto,ultra] [--mapas porto,galpao] [--sem-fotos] [--telas 4]
 Grava PASTA/medidas.json (soma ao que já existe) e PASTA/<mapa>_<ponto>_<nivel>.jpg.
 baixo = tv.html com navegador de Smart TV · medio = online.html no celular com toque · alto/ultra = online.html no PC."""
@@ -28,6 +29,7 @@ if __name__ == '__main__':
     os.makedirs(a.saida, exist_ok=True); arq = os.path.join(a.saida, 'medidas.json'); M = json.load(open(arq)) if os.path.exists(arq) else {}
     CAMS = json.load(open(a.cams))
     for m in a.mapas.split(','):
+        if m not in CAMS: continue
         for q in a.niveis.split(','):
             if a.continuar and set(CAMS[m]) | {'combate'} <= set(M.get(f'{m}/{q}', {}).get('pontos', {})): continue
             travar(); t0 = time.time(); er = []; rede = {}
@@ -38,17 +40,20 @@ if __name__ == '__main__':
                     ctx, pg = abrir_partida(b, a.porta, m, q, er, True, None, a.telas, rede, 5)
                     pg.evaluate(CONTA); r = {}
                     L = dict(CAMS[m])
-                    L['combate'] = CAMS[m]['corredor']; L = dict(sorted(L.items(), key=lambda z: z[0] == 'dono'))   # corredor com 5 inimigos parados à vista
+                    if 'corredor' in L: L['combate'] = CAMS[m]['corredor']
+                    L = dict(sorted(L.items(), key=lambda z: z[0] == 'dono'))   # corredor com 5 inimigos parados à vista
                     for nome, v in L.items():
                         if a.pontos and nome not in a.pontos.split(','): continue
                         for i in range(a.telas): ir(pg, v[:5], i)
                         quadros(pg, 3)
                         if 'mirar' in v: pg.evaluate("()=>{const m=__AS.H[__AS.ME||0]; __AS.giveWeapon(m,0,'rifle',{}); __AS.setWeapon(m,'rifle')}"); quadros(pg, 12); mirar(pg)
+                        if 'flash' in v: pg.evaluate("()=>{__AS.H[__AS.ME||0].flashT=9}")
                         if nome == 'combate': robos_a_vista(pg, v)
                         for i in range(a.telas): ir(pg, v[:5], i)
                         quadros(pg, 4); pg.evaluate(ZERA); quadros(pg, 5); r[nome] = pg.evaluate(LE)
                         if not a.sem_fotos:
                             f = os.path.join(a.saida, f'{m}_{nome}_{q}.jpg'); pg.screenshot(path=f, quality=82); r[nome]['luz'] = luz(f)
+                        if 'flash' in v: pg.evaluate("()=>{__AS.H[__AS.ME||0].flashT=0}")
                         if 'mirar' in v: mirar(pg, False)
                         x = r[nome]; print(f"{m:10} {q:5} {nome:8} chamadas {x['chamadas']:4} (sombra {x['sombra'][0]}, cena {x['cena'][0]}, pos {x['pos'][0]}) tri {x['triangulos']:7} (sombra {x['sombra'][1]}) tex {x['texturas']} geo {x['geometrias']} {x['resolucao']} pos {x['posicao']}" + ('' if x['confere'] else '  !! SOMA NAO CONFERE') + ('  !! PONTO DESLOCADO (parede?)' if max(abs(x['posicao'][k] - v[k]) for k in range(3)) > .15 and x['vivo'] else '') + ('' if x['vivo'] else '  !! JOGADOR MORTO'), flush=True)
                     ks = f'{m}/{q}' + (f'/{a.telas}telas' if a.telas > 1 else '')
