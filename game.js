@@ -2010,11 +2010,12 @@ function updSnap(p, dt) {
   if (p.snap.k <= 0) p.snap = null;
 }
 function autoFire(p, dt) {
-  if (!p.opt.af) { p.afOn = false; return; }
+  if (!p.opt.af || p.bot || !p.alive) { p.afOn = false; return; }
   p.afT -= dt; if (p.afT > 0) return; p.afT = .08;
   eye(p, eyeV); aimDir(p, tmpD);
   const W = p.st[p.cur]; const h = firstHit(p, eyeV, tmpD, (W ? W.range : 100) * .9), u = h && h.object.userData;
-  p.afOn = !!(u && (u.ag || u.z));
+  // só inimigo (não aliado, não quem está camuflado) ou zumbi; arma branca só de perto
+  p.afOn = !!(u && ((u.ag && u.ag !== p && u.ag.alive && enemies(p, u.ag) && !(u.ag.cloakT > 0)) || u.z)) && !(W && W.melee && h.distance > W.range);
 }
 
 
@@ -2448,7 +2449,7 @@ function onData(p, c, d) {
   if (Array.isArray(d)) { // entrada: [seq, mx, my, flags, yaw, pitch, j, r, s, c, a, g, h, t]
     const q = d[0] | 0; if (q && q <= p.lastQ) return; p.lastQ = q;
     const fl = d[3] | 0; p.idl = Math.min(350, Math.max(0, d[15] | 0));
-    p.inp.mx = clamp(+d[1] || 0, -1, 1); p.inp.my = clamp(+d[2] || 0, -1, 1); p.inp.f = !!(fl & 1); p.inp.sp = !!(fl & 2); p.inp.ah = !!(fl & 4);
+    p.inp.mx = clamp(+d[1] || 0, -1, 1); p.inp.my = clamp(+d[2] || 0, -1, 1); p.inp.f = !!(fl & 1); p.inp.sp = !!(fl & 2); p.inp.ah = !!(fl & 4); p.opt.af = !!(fl & 8);
     if (p.alive && state === 'play') { p.yaw = +d[4] || 0; p.pitch = clamp(+d[5] || 0, -1.45, 1.45); }
     const C = { j: d[6] | 0, r: d[7] | 0, s: d[8] | 0, c: d[9] | 0, a: d[10] | 0, g: d[11] | 0, h: d[12] | 0, t: d[13] | 0, m: d[14] | 0, q: d[16] | 0, e: d[17] | 0, x: d[18] | 0 };
     if (!p.seen) p.seen = Object.assign({}, C);
@@ -2695,9 +2696,9 @@ function runEvent(e, mine) {
 
 /* ================= controles locais: teclado e mouse (PC) ou toque (celular) ================= */
 const LOCAL = Object.assign({ mx: 0, my: 0, f: false, sp: false, ah: false, yaw: 0, pitch: 0, rec: 0, ctr: { j: 0, r: 0, s: 0, c: 0, a: 0, g: 0, h: 0, t: 0, m: 0, q: 0, e: 0, x: 0 },
-  sens: 1, msens: 1, adsS: .7, aa: .6, inv: false, vibOn: true, adsHold: false, seq: 0 }, (() => { try { return JSON.parse(store('as-ctl')) || {}; } catch (e) { return {}; } })());
+  sens: 1, msens: 1, adsS: .7, aa: .6, af: false, inv: false, vibOn: true, adsHold: false, seq: 0 }, (() => { try { return JSON.parse(store('as-ctl')) || {}; } catch (e) { return {}; } })());
 LOCAL.ctr = { j: 0, r: 0, s: 0, c: 0, a: 0, g: 0, h: 0, t: 0, m: 0, q: 0, e: 0, x: 0 }; LOCAL.f = false; LOCAL.mx = LOCAL.my = 0;
-function saveCtl() { const { sens, msens, adsS, aa, inv, vibOn, adsHold } = LOCAL; store('as-ctl', JSON.stringify({ sens, msens, adsS, aa, inv, vibOn, adsHold })); }
+function saveCtl() { const { sens, msens, adsS, aa, af, inv, vibOn, adsHold } = LOCAL; store('as-ctl', JSON.stringify({ sens, msens, adsS, aa, af, inv, vibOn, adsHold })); }
 const TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 let looking = false;
 const inGame = () => (ROLE === 'host' || ROLE === 'client' || (ROLE === 'tv' && testMode)) && (state === 'play' || state === 'countdown') && !$('pause').classList.contains('on');
@@ -2839,11 +2840,12 @@ function localInput(dt) {
   if (ROLE === 'host' || (ROLE === 'tv' && testMode)) {
     me.inp.mx = LOCAL.mx; me.inp.my = LOCAL.my; me.inp.f = LOCAL.f; me.inp.sp = LOCAL.sp; me.inp.ah = LOCAL.ah;
     me.ctr = Object.assign({}, LOCAL.ctr);
+    me.opt.af = !!LOCAL.af;
     if (me.alive && state === 'play') { me.yaw = LOCAL.yaw; me.pitch = LOCAL.pitch; } else { LOCAL.yaw = me.yaw; LOCAL.pitch = me.pitch; }
   } else if (ROLE === 'client' && hostConn && hostConn.open) {
     if (me.alive) { me.yaw = LOCAL.yaw; me.pitch = LOCAL.pitch; }
     sendT -= dt; if (sendT > 0) return; sendT = relayMode ? 1 / 20 : 1 / 40;
-    const fl = (LOCAL.f ? 1 : 0) | (LOCAL.sp ? 2 : 0) | (LOCAL.ah ? 4 : 0), C = LOCAL.ctr;
+    const fl = (LOCAL.f ? 1 : 0) | (LOCAL.sp ? 2 : 0) | (LOCAL.ah ? 4 : 0) | (LOCAL.af ? 8 : 0), C = LOCAL.ctr;
     send(hostConn, [++LOCAL.seq, +LOCAL.mx.toFixed(3), +LOCAL.my.toFixed(3), fl, +LOCAL.yaw.toFixed(4), +LOCAL.pitch.toFixed(4), C.j, C.r, C.s, C.c, C.a, C.g, C.h, C.t, C.m, NCLK.off != null ? Math.round(netDelay()) : 0, C.q, C.e, C.x]);
   }
 }
@@ -3229,10 +3231,10 @@ function onStateChange(prev, st) {
 $('again').onclick = () => { if (ROLE === 'host') matchStart(); };
 $('back').onclick = () => { if (ROLE === 'host') toLobby(); };
 /* pausa e ajustes (o jogo continua para os outros) */
-function openPause() { $('pause').classList.add('on'); $('aa').value = LOCAL.aa; $('hudBtn').style.display = TOUCH ? '' : 'none'; $('sens').value = LOCAL.sens; $('msens').value = LOCAL.msens; $('adsS').value = LOCAL.adsS; $('inv').checked = LOCAL.inv; $('vibOn').checked = LOCAL.vibOn; $('adsHold').checked = LOCAL.adsHold; LOCAL.f = false; }
+function openPause() { $('pause').classList.add('on'); $('aa').value = LOCAL.aa; if ($('af')) $('af').checked = !!LOCAL.af; $('hudBtn').style.display = TOUCH ? '' : 'none'; $('sens').value = LOCAL.sens; $('msens').value = LOCAL.msens; $('adsS').value = LOCAL.adsS; $('inv').checked = LOCAL.inv; $('vibOn').checked = LOCAL.vibOn; $('adsHold').checked = LOCAL.adsHold; LOCAL.f = false; }
 function closePause() { $('pause').classList.remove('on'); }
 $('pbtn').onclick = openPause;
-$('pok').onclick = () => { LOCAL.aa = +$('aa').value; LOCAL.sens = +$('sens').value; LOCAL.msens = +$('msens').value; LOCAL.adsS = +$('adsS').value; LOCAL.inv = $('inv').checked; LOCAL.vibOn = $('vibOn').checked; LOCAL.adsHold = $('adsHold').checked; saveCtl(); closePause(); if (!TOUCH) { try { const r = renderer.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (_) { } } };
+$('pok').onclick = () => { LOCAL.aa = +$('aa').value; if ($('af')) LOCAL.af = $('af').checked; LOCAL.sens = +$('sens').value; LOCAL.msens = +$('msens').value; LOCAL.adsS = +$('adsS').value; LOCAL.inv = $('inv').checked; LOCAL.vibOn = $('vibOn').checked; LOCAL.adsHold = $('adsHold').checked; saveCtl(); closePause(); if (!TOUCH) { try { const r = renderer.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (_) { } } };
 /* escolha de kit ao morrer */
 let deadShown = false;
 function deadUI() {
