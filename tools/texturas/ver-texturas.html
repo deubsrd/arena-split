@@ -1,9 +1,9 @@
-<!doctype html><meta charset="utf-8"><title>Texturas do Arena Split</title><style>body{margin:0;background:#222}canvas{display:block}</style>
+<!doctype html><meta charset="utf-8"><title>Texturas do Arena Split</title><style>body{margin:0;background:#222}canvas{display:block}</style><body>
 <script src="../../lib/three.min.js"></script><script>
 // ?modo=galpao | esferas   &cel=1 usa as texturas de celular com Lambert
 const Q = new URLSearchParams(location.search), cel = Q.get('cel'), W = innerWidth, H = innerHeight, D = '../../assets/tex/';
 const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); R.setSize(W, H); document.body.appendChild(R.domElement);
-R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.0; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+R.outputEncoding = THREE.sRGBEncoding; R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = .62; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
 const S = new THREE.Scene(), C = new THREE.PerspectiveCamera(70, W / H, .05, 200), man = new THREE.LoadingManager(), L = new THREE.TextureLoader(man); const ERR = []; man.onError = u => ERR.push(u);
 const ceu = new THREE.Scene(); { const g = new THREE.Mesh(new THREE.SphereGeometry(20, 24, 12), new THREE.ShaderMaterial({ side: 1, vertexShader: 'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 p;void main(){vec3 d=normalize(p);float j=exp(-pow((d.x+.55)/.2,4.)-pow((d.y-.45)/.25,4.));gl_FragColor=vec4(mix(vec3(.22,.2,.18),vec3(.62,.68,.78),smoothstep(-.3,.5,d.y))+4.*j,1.);}' })); ceu.add(g); }
 S.environment = new THREE.PMREMGenerator(R).fromScene(ceu).texture; S.background = new THREE.Color(0x8d949c);
