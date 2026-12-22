@@ -24,11 +24,12 @@ def luz(arq):
 
 if __name__ == '__main__':
     ap = argparse.ArgumentParser(); ap.add_argument('porta'); ap.add_argument('--saida', required=True); ap.add_argument('--niveis', default=','.join(NIVEIS)); ap.add_argument('--mapas', default=','.join(MAPAS))
-    ap.add_argument('--pontos'); ap.add_argument('--sem-fotos', action='store_true'); ap.add_argument('--telas', type=int, default=1); ap.add_argument('--cams', default=os.path.join(AQUI, 'cams.json')); a = ap.parse_args()
+    ap.add_argument('--pontos'); ap.add_argument('--continuar', action='store_true', help='pula mapa/nível já completo na pasta'); ap.add_argument('--sem-fotos', action='store_true'); ap.add_argument('--telas', type=int, default=1); ap.add_argument('--cams', default=os.path.join(AQUI, 'cams.json')); a = ap.parse_args()
     os.makedirs(a.saida, exist_ok=True); arq = os.path.join(a.saida, 'medidas.json'); M = json.load(open(arq)) if os.path.exists(arq) else {}
     CAMS = json.load(open(a.cams))
     for m in a.mapas.split(','):
         for q in a.niveis.split(','):
+            if a.continuar and set(CAMS[m]) | {'combate'} <= set(M.get(f'{m}/{q}', {}).get('pontos', {})): continue
             travar(); t0 = time.time(); er = []; rede = {}
             with sync_playwright() as p:
                 b = p.chromium.launch(executable_path=CHROME, args=ARGS)
