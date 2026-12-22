@@ -170,7 +170,7 @@ class Model:
         m = ob.modifiers.new('d', 'DECIMATE'); m.ratio = min(1, tris / max(1, n)); dg = bpy.context.evaluated_depsgraph_get()
         me2 = bpy.data.meshes.new_from_object(ob.evaluated_get(dg)); out = bmesh.new(); out.from_mesh(me2); bpy.data.objects.remove(ob)
         return s._fin(out, col=col)
-    def sleeve(s, path, r0, r1, col, rings=22, seg=16, amp=.07, seed=0, cuff=True):
+    def sleeve(s, path, r0, r1, col, rings=22, seg=16, amp=.17, seed=0, cuff=True):
         """manga de tecido: tubo com dobras irregulares, mais juntas perto do punho, e barra costurada"""
         P = [Vector(p) for p in path]; L = [0]
         for a, b in zip(P, P[1:]): L.append(L[-1] + (b - a).length)

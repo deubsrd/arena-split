@@ -8,8 +8,8 @@ from modelos_lib import *
 OUT = sys.argv[-1]
 init()
 # aço e metal em geral: a cor aqui é a do reflexo do metal, por isso mais clara que a de uma peça pintada
-BLK, POLY, DRK, STEEL, WOOD, WOODD, MAGC, OLIVE = 0x53565b, 0x2b2c2f, 0x46494e, 0xa9adb2, 0x7c4c29, 0x5c3820, 0x26272a, 0x4a5236
-ANOD, MAGS, RUB, BRASS, GLV, GLVP, SLV = 0x26272a, 0x4d5055, 0x141416, 0xb8904a, 0x2b2c2d, 0x3d3a34, 0x4b5141
+BLK, POLY, DRK, STEEL, WOOD, WOODD, MAGC, OLIVE = 0x53565b, 0x2b2c2f, 0x3d4045, 0xa9adb2, 0x7c4c29, 0x5c3820, 0x26272a, 0x4a5236
+ANOD, MAGS, RUB, BRASS, GLV, GLVP, SLV = 0x26272a, 0x4d5055, 0x141416, 0xb8904a, 0x252628, 0x323130, 0x4b5141
 CLS.update({BLK: ACO, DRK: ACO, MAGS: ACO, STEEL: ACOB, WOOD: MAD, WOODD: MAD, OLIVE: VERDE, 0x3d4530: VERDE, ANOD: PINT, RUB: BOR, 0x101112: BOR, 0x1c1d1f: BOR, 0x0c0c0d: BOR, BRASS: LATAO, 0xb08a3a: LATAO,
             0x0a0b0c: FURO, 0x0c0d0e: FURO, 0x08090a: FURO, 0x35608a: LENTE, 0x1b2c3d: LENTE, 0xc4c8cc: ACOB, 0xe4e7ea: ACOB, 0xb9bdc2: ACOB, 0xdde0e3: ACOB, 0xc9ccd0: ACOB, 0xd03a22: MARCA, 0xff3020: MARCA, 0xd8d8d0: MARCA,
             0x5d6a3c: VERDE, 0x56633a: VERDE, GLV: LUVA, GLVP: LUVA, SLV: MANGA})

@@ -54,12 +54,12 @@ const FCOR = `
 	else if ( aT == 7. ) aSc = 0.;
 	else aBu = .00003;
 	vec2 aUv = aP * aSc; float aH = aHgt( aUv, aK ), aSuj = texture2D( gDet, aP * 3.1 + .37 ).g;
-	if ( aT == 4. ) diffuseColor.rgb *= mix( vec3( .42, .34, .28 ), vec3( 1.5, 1.42, 1.3 ), smoothstep( .2, .8, aH ) );
+	if ( aT == 4. ) diffuseColor.rgb *= mix( vec3( .56, .48, .42 ), vec3( 1.36, 1.3, 1.22 ), smoothstep( .2, .8, aH ) );
 	else if ( aT == 8. || aT == 9. ) diffuseColor.rgb *= ( .66 + .68 * aH ) * ( .8 + .4 * aSuj );
 	else if ( aT != 7. ) { diffuseColor.rgb *= .86 + .28 * aSuj; aRo = clamp( aRo + ( aSuj - .5 ) * .34 + ( aH - .5 ) * .08, .05, 1. ); }
 	// aresta gasta: aparece o metal por baixo da tinta; no polímero e na madeira só clareia e alisa
-	float aW = smoothstep( .5, .78, vAm.y / 15. * ( .38 + .95 * aSuj ) );
-	if ( aT < 2. || aT == 10. ) { diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .36, .35, .335 ), aW * .62 ); aRo = mix( aRo, .3, aW * .8 ); aMe = mix( aMe, .95, aW * .8 ); }
+	float aW = smoothstep( .56, .8, vAm.y / 15. * ( .38 + .95 * aSuj ) );
+	if ( aT < 2. || aT == 10. ) { diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .27, .27, .265 ), aW * .55 ); aRo = mix( aRo, .3, aW * .8 ); aMe = mix( aMe, .95, aW * .8 ); }
 	else if ( aT == 3. || aT == 4. ) { diffuseColor.rgb *= 1. + aW * .55; aRo = mix( aRo, .4, aW * .6 ); }
 	#ifndef STANDARD
 		vec3 aBase = diffuseColor.rgb; diffuseColor.rgb *= 1. - .6 * aMe;
@@ -79,8 +79,8 @@ const FLUZ = `
 	vec3 aV = normalize( vViewPosition ), aRf = inverseTransformDirection( reflect( -aV, normal ), viewMatrix ); float aFr = pow( 1. - saturate( dot( aV, normal ) ), 5. );
 	#if defined( STANDARD ) && defined( GFX_OCC )
 		// na sombra e dentro de prédio o metal reflete o rebote das paredes e uma faixa de janela, em vez de ficar preto
-		float aFx = ( .3 + .9 * smoothstep( -.35, .75, aRf.y ) + 1.5 * smoothstep( .25, .5, aRf.y ) * smoothstep( .85, .6, aRf.y ) * ( 1. - aRo ) );
-		reflectedLight.indirectSpecular += gFloor * ( 1. - .75 * gA ) * ( material.specularColor + ( 1. - aRo ) * aFr ) * aFx * 1.25;
+		float aFx = ( .22 + .6 * smoothstep( -.35, .75, aRf.y ) + 1.1 * smoothstep( .25, .5, aRf.y ) * smoothstep( .85, .6, aRf.y ) * ( 1. - aRo ) );
+		reflectedLight.indirectSpecular += gFloor * ( 1. - .92 * gA ) * ( material.specularColor + ( 1. - aRo ) * aFr ) * aFx * 1.25;
 	#elif ! defined( STANDARD )
 		vec3 aF0 = mix( vec3( .045 ), aBase * 1.3, aMe ) + ( 1. - aRo ) * aFr * .5; float aG2 = ( 1. - aRo * .55 );
 		#if NUM_HEMI_LIGHTS > 0
@@ -98,6 +98,7 @@ arma.onBeforeCompile = function (sh, r) {
   sh.vertexShader = VPARS + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvAm = amat; vOP = position; vON = normal;');
   sh.fragmentShader = FPARS + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>' + FCOR)
     .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\troughnessFactor = aRo; metalnessFactor = aMe;')
+    .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\tmaterial.specularColor *= aT == 8. || aT == 9. ? .3 : aT == 6. ? .15 : aT == 3. || aT == 5. ? .65 : 1.;      // tecido e furo quase não refletem')
     .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + FNOR).replace('#include <aomap_fragment>', '#include <aomap_fragment>' + FLUZ);
 };
 arma.customProgramCacheKey = function () { return 'arma' + T.MeshStandardMaterial.prototype.customProgramCacheKey.call(this); };
