@@ -191,14 +191,15 @@ function obsBox(x, z, w, d, h, y0 = 0, snd) { const o = { x0: x - w / 2, x1: x +
 function deco(x, z, w, d, h, mat, y0 = 0) { const m = box(x, z, w, d, h, mat, y0, false); m.userData.noRay = true; return m; }
 const hash2 = (x, z) => { const s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453; return s - Math.floor(s); };
 // muro de sacos de areia empilhados no lugar da caixa com textura
-function sandStack(x, z, w, d, h, y0) {
-  const low = lowProps(), alongX = w >= d, L = alongX ? w : d, T = alongX ? d : w, bl = Math.max(low ? 1.1 : .8, L / (low ? 9 : 13)), bh = Math.max(low ? .34 : .27, h / 5);
-  const rows = Math.max(1, Math.round(h / bh)), across = !low && T > .75 ? 2 : 1, rh = h / rows, tw = T / across;
+function sandStack(x, z, w, d, h, y0) {      // fiadas travadas como tijolo: o saco (0,62 m no eixo X) deita ao longo do muro e encosta no vizinho e na fiada de baixo
+  const low = lowProps(), alongX = w >= d, L = alongX ? w : d, T = alongX ? d : w, bl = Math.max(low ? 1 : .68, L / (low ? 10 : 18)), bh = Math.max(low ? .34 : .24, h / 6);
+  const rows = Math.max(1, Math.round(h / bh)), across = !low && T > .75 ? 2 : 1, rh = h / rows, tw = T / across, n = Math.max(1, Math.round(L / bl)), sl = L / n;
   for (let r = 0; r < rows; r++) {
-    const n = Math.max(1, Math.round(L / bl)) + (r % 2), sl = L / n;
-    for (let i = 0; i < n; i++) for (let a = 0; a < across; a++) {
-      const u = -L / 2 + (i + .5) * sl, v = -T / 2 + (a + .5) * tw, j = hash2(x + u + r * 3.1, z + v + a * 1.7), px = alongX ? x + u : x + v, pz = alongX ? z + v : z + u;
-      mdl('Lp_sandbag', px, y0 + r * rh, pz, (alongX ? Math.PI / 2 : 0) + (j - .5) * .16, null, tw / .32 * 1.04, rh / .2 * 1.06, sl / .62 * 1.05);
+    const odd = r % 2 && n > 1, k = odd ? n + 1 : n;                                  // fiada ímpar: meio saco em cada ponta
+    for (let i = 0; i < k; i++) for (let a = 0; a < across; a++) {
+      const half = odd && (i === 0 || i === k - 1), len = half ? sl / 2 : sl, u = -L / 2 + (odd ? (i === 0 ? sl / 4 : i === k - 1 ? L - sl / 4 : i * sl) : (i + .5) * sl), v = -T / 2 + (a + .5) * tw;
+      const j = hash2(x + u + r * 3.1, z + v + a * 1.7), px = alongX ? x + u : x + v, pz = alongX ? z + v : z + u;
+      mdl('Lp_sandbag', px, y0 + r * rh - (r ? rh * .12 : 0), pz, (alongX ? 0 : Math.PI / 2) + (j - .5) * .09, null, len / .62 * 1.16, rh / .2 * (1.24 + j * .06), tw / .32 * (1.1 + j * .08));
     }
   }
   rayBox(x, z, w, d, h, y0);
@@ -1141,7 +1142,17 @@ for (let i = 0; i < 5; i++) {
 }
 for (let i = 0; i < (isTV ? 36 : 60); i++) { const m = new THREE.Mesh(BOXG, lam({ color: 0x8a6a3c })); m.visible = false; scene.add(m); DEB.push({ m, p: new THREE.Vector3(), v: new THREE.Vector3(), w: new THREE.Vector3(), t: 0 }); }
 let tri = 0, spi = 0, bi = 0, dbi = 0;
-function tracer(a, b) { EV(['tr', r2(a.x), r2(a.y), r2(a.z), r2(b.x), r2(b.y), r2(b.z)]); const T = tracers[tri++ % tracers.length], p = T.l.geometry.attributes.position.array; p[0] = a.x; p[1] = a.y; p[2] = a.z; p[3] = b.x; p[4] = b.y; p[5] = b.z; T.l.geometry.attributes.position.needsUpdate = true; T.l.visible = true; T.t = .06; }
+// o risco do tiro nasce na boca do cano que ESTE aparelho está desenhando: arma em 1ª pessoa para quem atira, arma do boneco para os outros
+const _mz = new THREE.Vector3();
+function muzzleFor(i, a) {
+  if (i == null || ROLE === 'tv') return a; const q = AG.find(o => o.i === i); if (!q || q.drone || q.droneC) return a;
+  if (i === ME && q.alive && q.cam) {
+    q.cam.updateMatrixWorld(true); const v = q.vm && q.vm[q.cur];
+    return v && v.visible && v.userData.muzzle ? v.userData.muzzle.getWorldPosition(_mz) : q.cam.localToWorld(_mz.set(.04, -.1, -.7));      // com luneta a arma some: sai logo abaixo do centro
+  }
+  return q.gun3 && q.gun3.userData.muzzle ? q.gun3.userData.muzzle.getWorldPosition(_mz) : a;
+}
+function tracer(a, b, who) { EV(['tr', r2(a.x), r2(a.y), r2(a.z), r2(b.x), r2(b.y), r2(b.z), who == null ? -1 : who]); a = muzzleFor(who == null || who < 0 ? null : who, a); const T = tracers[tri++ % tracers.length]; T.who = who; const p = T.l.geometry.attributes.position.array; p[0] = a.x; p[1] = a.y; p[2] = a.z; p[3] = b.x; p[4] = b.y; p[5] = b.z; T.l.geometry.attributes.position.needsUpdate = true; T.l.visible = true; T.t = .06; }
 function spark(pt, col) { EV(['sp', r2(pt.x), r2(pt.y), r2(pt.z), col || 0]); const S = sparks[spi++ % sparks.length]; S.s.position.copy(pt); S.s.material.color.setHex(col || 0xffb347); S.s.visible = true; S.t = .14; S.s.scale.setScalar(col ? 1.8 : 1); }
 function debris(pos, n, col, speed, size = [.25, .08, .45]) {
   EV(['db', r2(pos.x), r2(pos.y), r2(pos.z), n, col, speed, size]);
@@ -1991,7 +2002,7 @@ function fire(p) {
     aimDir(p, tmpD, (Math.random() - .5) * 2 * sp, (Math.random() - .5) * 2 * sp);
     const h = firstHit(p, eyeV, tmpD, W.range);
     const end = h ? h.point : eyeV.clone().addScaledVector(tmpD, W.range);
-    if (k < 3) tracer(muzzle, end);
+    if (k < 3) tracer(muzzle, end, p.i);
     if (!h) continue;
     const u = h.object.userData || {};
     let d = W.dmg * (u.head ? 2 * (u.ag && u.ag.gfx ? u.ag.gfx.head : 1) : 1); if (W.pel > 1) d *= Math.max(.35, 1 - h.distance / W.range);
@@ -2868,7 +2879,7 @@ let zLeft = 0;
 function runEvent(e, mine) {
   const me = H[ME];
   switch (e[0]) {
-    case 'tr': tracer(new THREE.Vector3(e[1], e[2], e[3]), new THREE.Vector3(e[4], e[5], e[6])); break;
+    case 'tr': tracer(new THREE.Vector3(e[1], e[2], e[3]), new THREE.Vector3(e[4], e[5], e[6]), e[7]); break;
     case 'sp': spark(new THREE.Vector3(e[1], e[2], e[3]), e[4]); break;
     case 'db': debris(new THREE.Vector3(e[1], e[2], e[3]), e[4], e[5], e[6], e[7]); break;
     case 'bo': boomFx(new THREE.Vector3(e[1], e[2], e[3]), e[4]); break;
@@ -5700,7 +5711,7 @@ const OPFX = {
     }, 1300 + k * 420);
   }
 };
-Object.assign(window.__AS, { WALLS, ZONES, opsUse, setChar, OPFX, resetLoadout, CRATES, breakCrate, renderer }); Object.defineProperty(window.__AS, 'room', { get: () => room });
+Object.assign(window.__AS, { tracers, muzzleFor, WALLS, ZONES, opsUse, setChar, OPFX, resetLoadout, CRATES, breakCrate, renderer }); Object.defineProperty(window.__AS, 'room', { get: () => room });
 function opsUse(p, slot) {
   if (state !== 'play' || !p.alive || p.drone || p.zip) return;
   const A = AS.opOf(p.charId)[slot]; if (!A || !OPFX[A.id]) return;
