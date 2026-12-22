@@ -3,16 +3,16 @@
 <script>window.AS_BASE = '../../'; window.CORPO_OFF = !1;</script><script src="../../gfx-corpo.js" onerror="CORPO_OFF=1"></script><script src="../../chars.js"></script>
 <script>
 // foto(lista de {id, x, yaw, anim, t, lod, cor}, {w, h, nivel, cam:[x,y,z], alvo:[x,y,z], fov}) -> dataURL
-const R = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); document.body.appendChild(R.domElement); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
+const R = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }); document.body.appendChild(R.domElement); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
 const S = new THREE.Scene(), hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1), sun = new THREE.DirectionalLight(0xffffff, 1); S.fog = new THREE.Fog(0xaaaaaa, 40, 120); sun.castShadow = true; S.add(hemi, sun, sun.target);
 GFX.init({ renderer: R, scene: S, hemi, sun }); if (window.CORPO) CORPO.init({ scene: S, camada: () => 0, escadas: [], tirolesas: [], metaArma: () => null, alturaDe: () => 1 });
 const E = { bg: 0xa9b8b0, near: 38, far: 110, hemi: [0xe8efe4, 0x4b4334, .85], sun: [0xfff1d6, .75, 14, 24, 22] }; let nv = '';
 const chao = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), GFX.lam({ color: 0x8a8880, roughness: .95 })); chao.rotation.x = -Math.PI / 2; chao.receiveShadow = true; S.add(chao);
 async function foto(L, o = {}) {
   const n = o.nivel || 'alto'; if (nv !== n) { nv = n; GFX.setLevel(n); GFX.env('campo', E, null); if (window.CORPO) CORPO.nivel && CORPO.nivel(); sun.shadow.mapSize.set(2048, 2048); const c = sun.shadow.camera; c.left = c.bottom = -7; c.right = c.top = 7; c.near = 1; c.far = 120; c.updateProjectionMatrix(); sun.shadow.bias = -.0004; sun.shadow.normalBias = .01; }
-  R.setSize(o.w || 1400, o.h || 700); const cam = new THREE.PerspectiveCamera(o.fov || 30, (o.w || 1400) / (o.h || 700), .1, 200); cam.position.set(...(o.cam || [0, 1.1, 6])); cam.lookAt(...(o.alvo || [0, .95, 0])); const gs = [];
+  chao.visible = !o.png; S.background = o.png ? null : S.fundo || (S.fundo = S.background); R.setClearColor(0, 0); R.setSize(o.w || 1400, o.h || 700); const cam = new THREE.PerspectiveCamera(o.fov || 30, (o.w || 1400) / (o.h || 700), .1, 200); cam.position.set(...(o.cam || [0, 1.1, 6])); cam.lookAt(...(o.alvo || [0, .95, 0])); const gs = [];
   for (const q of L) { const g = await AS.loadChar(q.id), C = AS.makeChar(g, { cor: q.cor || '#3d8bff' }); C.g.position.set(q.x || 0, 0, q.z || 0); C.g.rotation.y = q.yaw === undefined ? Math.PI : q.yaw; C.g.traverse(m => { if (m.isMesh) m.castShadow = m.receiveShadow = true; }); if (q.anim) { C.play(q.anim, 0); } C.update(q.t || .001); if (q.lod) C.setLod(q.lod); S.add(C.g); gs.push(C.g); }
-  sun.position.set(14, 24, 22); sun.target.position.set(0, 0, 0); for (let i = 0; i < 8; i++) { await new Promise(r => setTimeout(r, i < 4 ? 250 : 20)); R.render(S, cam); } const u = R.domElement.toDataURL('image/jpeg', .92); gs.forEach(g => S.remove(g)); return u;
+  sun.position.set(14, 24, 22); sun.target.position.set(0, 0, 0); for (let i = 0; i < 8; i++) { await new Promise(r => setTimeout(r, i < 4 ? 250 : 20)); R.render(S, cam); } const u = o.png ? R.domElement.toDataURL('image/png') : R.domElement.toDataURL('image/jpeg', .92); gs.forEach(g => S.remove(g)); return u;
 }
 window.pronto = 1;
 </script>

@@ -186,8 +186,8 @@ def bone(pr, h, tras=False):
     ab = I(.004, shell(.0028, ell(h(0, s * .100, -.045), (.112, .125, .085))), I(.01, box(h(0, s * .135, .035), (.068, .062, .05), .045), pl(V(0, -s, 0), h(0, s * .080, 0)))); pr.emit('bone', U(.006, d, ab, ell(h(0, .012, .142), (.007, .007, .005))), (h(0, s * .04, .05), .20))
 def cabelo_base(pr, h, r=(.080, .100, .087), front=.052, amp=.004, nf=130., back=-.05):
     pr.part('cabelo', noise=amp, nf=nf); e = ell(h(0, .016, .048), r); face = U(.03, ell(h(0, -.085, -.01), (.068, .075, front + .012)), ell(h(0, -.03, -.07), (.075, .075, .055))); pr.emit('cabelo', I(.006, S(.012, e, face), pl(V(0, 0, -1), h(0, 0, back))), (h(0, .01, .04), .13))
-def sobrancelha(pr, h, g=1., cor='sobr'):
-    pr.part(cor, noise=.0016, nf=700.); pr.emit(cor, U(.002, *[U(.002, cone(h(s * .015, -.0985, .0285), h(s * .034, -.0945, .0325), .0027 * g, .0027 * g), cone(h(s * .034, -.0945, .0325), h(s * .050, -.0815, .0275), .0027 * g, .0014)) for s in (1, -1)]), (h(0, -.09, .03), .07))
+def sobrancelha(pr, h, g=1., cor='sobr', fat=0.):
+    pr.part(cor, noise=.0016, nf=700.); pr.emit(cor, U(.002, *[U(.002, cone(h(s * .015, -.0985, .0285), h(s * .034, -.0945, .0325), .0027 * g, .0027 * g), cone(h(s * .034, -.0945, .0325), h(s * (.050 - fat * .3), -.0815 - fat, .0275), .0027 * g, .0014)) for s in (1, -1)]), (h(0, -.09, .03), .07))
 
 BASE = dict(fem=0, cw=1., cd=1., ww=1., wd=1., hw=1., ar=1., lr=1., sleeve=1., neck=.054, nk=1.)
 def _ini(J, **kw):
@@ -232,7 +232,7 @@ def vareta(J):
 def bigode(J):
     pr, P = _ini(J, cw=1.18, cd=1.18, ww=1.28, wd=1.30, hw=1.20, ar=1.14, lr=1.12, sleeve=.42, neck=.068, nk=1.16, jaw=1.10, nose=1.25, fat=.011, belly=.075, sh=1.06, pd=1.15)
     k = corpo(pr, J, P); hc = V(0, -.005, 1.665 * k + .006); h = cabeca(pr, hc, P); G = {s[0]: mao(pr, J, s, s=1.03) for s in ('Left', 'Right')}; colete(pr, J, P, k); coldre(pr, J, k, 1.12)
-    cabelo_base(pr, h, (.079, .099, .085), amp=.004, nf=220., back=-.045); bone(pr, h, tras=True); pr.part('bigode', noise=.007, nf=300.); pr.emit('bigode', U(.006, *[U(.005, cone(h(s * .004, -.1115, -.0405), h(s * .026, -.1005, -.0465), .0092, .0072), cone(h(s * .026, -.1005, -.0465), h(s * .043, -.0855, -.0570), .0072, .0030)) for s in (1, -1)]), (h(0, -.1, -.045), .06)); sobrancelha(pr, h, 1.35)
+    cabelo_base(pr, h, (.079, .099, .085), amp=.004, nf=220., back=-.045); bone(pr, h, tras=True); pr.part('bigode', noise=.007, nf=300.); pr.emit('bigode', U(.006, *[U(.005, cone(h(s * .004, -.1115, -.0405), h(s * .026, -.1005, -.0465), .0092, .0072), cone(h(s * .026, -.1005, -.0465), h(s * .043, -.0855, -.0570), .0072, .0030)) for s in (1, -1)]), (h(0, -.1, -.045), .06)); sobrancelha(pr, h, 1.35, fat=.007)
     y = frente(pr, pr.ref('tr'), 0, 1.22 * k, 1) + .036; pr.part('mochila', cloth=.8, molle=0., noise=.001, nf=120.); c = V(0, y + .070, 1.215 * k); pr.emit('mochila', U(.008, box(c, (.150, .072, .185), .034), box(c + V(0, .062, -.045), (.108, .026, .090), .020), box(c + V(0, .012, .172), (.146, .066, .032), .026)), (c, .30)); pr.fold(c, V(0, .2, 1), .24, .006, 9., 1.)
     pr.emit('rolo', U(.004, cone(c + V(-.130, .02, .245), c + V(.130, .02, .245), .046), *[tor(c + V(x, .02, .245), .046, .006, rot(0, 90, 0)) for x in (-.075, .075)]), (c + V(0, .02, .245), .20)); c3 = c + V(0, .090, -.045); pr.emit('cruz', U(0, box(c3, (.013, .0025, .038), .001), box(c3, (.038, .0025, .013), .001)), (c3, .06)); return _fim(pr, J, P), G
 TODOS = dict(rainha=rainha, nordica=nordica, morena=morena, tanque=tanque, vareta=vareta, bigode=bigode)
