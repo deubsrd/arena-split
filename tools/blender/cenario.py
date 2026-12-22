@@ -26,7 +26,7 @@ def fivela(m, loc, rot=(0, 0, 0), w=.032, col='plast_preto'):
 
 # ---------------- kit de primeiros socorros: bolsa de resgate em nylon ----------------
 def kit():
-    m = Item('c_kit', dens=900, dist=.007); W, D, H = .38, .20, .25
+    m = Item('c_kit', dens=900, dist=.010); W, D, H = .38, .20, .25
     m.soft((W, D, H), (0, 0, H / 2 + .004), 'nylon_verm', r=.045, n=(7, 5, 6), bulge=.014, ruga=.003, seed=1, chato=.9); corpo = len(m.parts) - 1
     for sy in (-1, 1):                                                            # vivo (debrum) nas quinas da frente e de trás
         P = [(x, sy * (D / 2 - .012), H / 2 + .004 + z) for x, z in aro(W - .012, H - .012, .05, n=4)]; m.tube(P + P[:1], .0042, 'nylon_preto', seg=5)
@@ -116,7 +116,7 @@ def cunhete():
 
 # ---------------- colete balístico em pé ----------------
 def colete():
-    m = Item('c_colete', dens=720, dist=.006); V, V2 = 'nylon_verde', 'nylon_verde2'
+    m = Item('c_colete', dens=720, dist=.008); V, V2 = 'nylon_verde', 'nylon_verde2'
     dobra = lambda k: (lambda x, y, z: (x, y - k * x * x * 6, z))
     def painel(y, sg, seed):       # painel com placa: ombros recortados e curva do peito
         i = len(m.parts); w, h = .295, .40
@@ -186,16 +186,16 @@ def colete():
 # ---------------- saco de areia: ráfia/juta cheia, achatada pelo peso, boca dobrada e costurada ----------------
 def saco():
     for nome, sd in (('c_saco', 1), ('c_saco2', 5)):
-        m = Item(nome, dens=560); L, W, H = .57, .34, .17
+        m = Item(nome, dens=560, dist=.022); L, W, H = .57, .34, .17
         def forma(x, y, z, sd=sd):
             u = max(-1, min(1, x / (L / 2))); v = max(-1, min(1, y / (W / 2))); e = (1 - abs(u) ** 3.2 * .74) * (1 - abs(v) ** 4 * .22)          # almofada: fina na ponta costurada
             q = 1 - .10 * abs(u) ** 4 + .03 * math.sin(u * 2.6 + sd)
             fr = .010 * abs(u) ** 5 * math.sin(v * 13 + sd * 2)                                                # franzido perto da costura
             return (x + .008 * math.sin(v * 3 + sd) * abs(u), y * q, z * e + fr + .008 * math.sin(u * 2.4 + sd * 1.3) * (1 - u * u))
         m.soft((L, W, H), (0, 0, H / 2), 'juta', r=.07, n=(9, 6, 3), bulge=.006, ruga=.0055, seed=sd, forma=forma, rfreq=6, alta=8)
-        N = 8
+        N = 10
         def beira(sx, x0, larg):
-            return [(sx * x0, (a / N - .5) * larg, H / 2 + .010 * math.sin((a / N * 2 - 1) * 13 * .9 + sd * 2) + .003) for a in range(N + 1)]
+            return [(sx * x0, (a / N - .5) * larg, H / 2 + .007 * math.sin((a / N * 2 - 1) * 5 + sd * 2) + .003) for a in range(N + 1)]
         P = beira(1, L / 2 + .012, W * .84); m.band(P, .062, .009, 'juta_esc', side=(1, 0, -.1))
         for off in (.006, .013):
             for dz in (.0045, -.0045): m.costura([(x + off, y, z + dz) for x, y, z in P], 'barbante', passo=.012, w=.003, h=.0016)
@@ -414,7 +414,7 @@ def escada():
     for sx in (-1, 1): k = len(m.parts); m.prism(U(.03, .062, .006), h, (0, 0, 0), 'galv', top=True); bmesh.ops.transform(m.parts[-1][0], matrix=T3(sx * .3, 0, h / 2) @ (RZ(180) if sx > 0 else Matrix.Identity(4)), verts=m.parts[-1][0].verts)
     m.cyl(.0165, .60, (0, 0, h / 2), 'galv', axis='x', seg=10)
     with m.m('hi'):
-        for k in range(46): m.torus(.0165, .0014, (-.26 + k * .0116, 0, h / 2), 'aco', axis='x', seg=14, rseg=4)            # serrilhado antiderrapante, gasto
+        for k in range(22): m.torus(.0166, .0011, (-.255 + k * .0243, 0, h / 2), 'galv', axis='x', seg=14, rseg=4)            # serrilhado antiderrapante, gasto
         for sx in (-1, 1): m.torus(.019, .005, (sx * .284, 0, h / 2), 'aco_esc', axis='x', seg=14, rseg=6); m.cyl(.011, .004, (sx * .316, 0, h / 2), 'aco_esc', axis='x', seg=10)
     m = Item('c_escada_pe', dens=420, seco=True)
     for sx in (-1, 1): m.prism(U(.03, .062, .006), .145, (sx * .3, 0, .0725), 'galv', top=True); m.box((.10, .13, .01), (sx * .3, 0, .005), 'galv'); [m.cyl(.011, .02, (sx * .3 + dx, .045, .016), 'aco_esc', axis='z', seg=6) for dx in (-.034, .034)]
@@ -516,4 +516,4 @@ if __name__ == '__main__':
         print({n: sum(len(p[0].faces) for p, f in zip(i.parts, i.inf) if f['modo'] != 'hi') for n, i in ITENS.items()}, flush=True); ns = [n for n in ITENS if not len(A) > 2 or n in A[2].split(',')]; previa(ns, A[1], amostras=int(A[3]) if len(A) > 3 else 20)
     else:
         LEVE = {'c_moto': .35, 'c_rodaf': .45, 'c_rodat': .45, 'c_empilha': .4, 'c_colete': .3, 'c_kit': .35, 'c_cunhete': .5, 'c_saco': .28, 'c_saco2': .28, 'c_escada': .55, 'c_escada_pe': .4, 'c_escada_topo': .45, 'c_viga': 1, 'c_cant': 1, 'c_drone': .4, 'c_mina': .35, 'c_caixagr': .6, 'c_carreg': .6, 'c_cart': .45}
-        F = assa('A', int(A[3]) if len(A) > 3 else 2048, A[2]) + assa('B', int(A[3]) if len(A) > 3 else 2048, A[2]); exporta(F, A[1], LEVE)
+        F = assa('A', int(A[3]) if len(A) > 3 else 2048, A[2]) + assa('B', int(A[3]) if len(A) > 3 else 2048, A[2]); exporta(F, A[1], LEVE, A[1].replace('.glb', '_leve.glb'))

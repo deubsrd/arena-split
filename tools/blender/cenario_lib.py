@@ -16,8 +16,8 @@ lin = lambda c: tuple(v / 12.92 if v < .04045 else ((v + .055) / 1.055) ** 2.4 f
 # ---------------- materiais: tipo de textura, cor, rugosidade, metal, relevo, desgaste ----------------
 MATS = {
     # nome: (textura, cor, rugosidade, metal, relevo, desgaste na quina, cor do desgaste, poeira)
-    'nylon_verm': ('tecido', 0x9c2320, .82, 0, 'trama', .10, 0xc0564e, .25), 'nylon_verde': ('tecido', 0x565c40, .88, 0, 'trama', .12, 0x858a68, .3),
-    'nylon_verde2': ('tecido', 0x474d35, .88, 0, 'trama', .12, 0x7a7f5e, .3), 'nylon_preto': ('tecido', 0x232423, .85, 0, 'trama', .1, 0x565550, .3),
+    'nylon_verm': ('tecido', 0x9c2320, .82, 0, 'cordura', .10, 0xc0564e, .25), 'nylon_verde': ('tecido', 0x565c40, .88, 0, 'cordura', .12, 0x858a68, .3),
+    'nylon_verde2': ('tecido', 0x474d35, .88, 0, 'cordura', .12, 0x7a7f5e, .3), 'nylon_preto': ('tecido', 0x232423, .85, 0, 'cordura', .1, 0x565550, .3),
     'fita_preta': ('tecido', 0x1d1e1e, .8, 0, 'fita', .15, 0x4d4c48, .25), 'fita_verde': ('tecido', 0x4b5138, .85, 0, 'fita', .15, 0x8b8f6c, .3),
     'fita_cinza': ('tecido', 0x8d8b84, .8, 0, 'fita', .1, 0xb5b2a8, .25), 'velcro': ('tecido', 0x3a3f2d, .98, 0, 'felpa', 0, 0, .15),
     'remendo': ('tecido', 0xd9d4c6, .85, 0, 'trama', .05, 0xa9a08c, .25), 'cruz': ('tecido', 0xa81f1c, .85, 0, 'trama', 0, 0, .15),
@@ -29,7 +29,7 @@ MATS = {
     'aco': ('aco', 0x8e8d89, .38, 1, None, .2, 0xb9b8b4, .25), 'aco_esc': ('aco', 0x44464a, .42, .9, None, .5, 0x9b9a96, .25), 'cromado': ('aco', 0xc4c4c2, .16, 1, None, 0, 0, .1),
     'aluminio': ('aco', 0xa5a6a5, .45, 1, 'fund', .2, 0xc9c9c7, .35), 'motor': ('aco', 0x6d6e6e, .55, .85, 'fund', .3, 0xa9a9a7, .5), 'galv': ('aco', 0x9a9d9e, .5, .9, 'galv', .3, 0x6e4a34, .35),
     'latao': ('aco', 0xb48a3c, .28, 1, None, 0, 0, .15), 'cobre': ('aco', 0xa5623c, .3, 1, None, 0, 0, .1), 'escap': ('aco', 0x57514b, .5, .9, None, .2, 0x8a6a4a, .3),
-    'juta': ('tecido', 0xa8946a, .97, 0, 'juta', .08, 0xc4b48c, .5), 'juta_esc': ('tecido', 0x8c7a55, .97, 0, 'juta', 0, 0, .4), 'barbante': (None, 0xc9bb93, .95, 0, None, 0, 0, .3),
+    'juta': ('tecido', 0x9c8f74, .97, 0, 'juta', .08, 0xb8ab90, .5), 'juta_esc': ('tecido', 0x84785f, .97, 0, 'juta', 0, 0, .4), 'barbante': (None, 0xb9ae94, .95, 0, None, 0, 0, .3),
     'borracha': ('borracha', 0x232323, .88, 0, None, 0, 0, .5), 'couro': ('borracha', 0x1f1f20, .6, 0, 'couro', .15, 0x4c4a47, .3),
     'pintura': ('metal_pintado', 0xcfcfcf, .32, 0, None, .25, 0x8d8d8a, .2), 'quadro': ('metal_pintado', 0x27292a, .42, 0, None, .5, 0x88857d, .3),
     'amarelo': ('metal_pintado', 0xd39a1a, .48, 0, 'tinta', .8, 0x5b4a38, .45), 'grafite': ('metal_pintado', 0x2f3133, .55, 0, 'tinta', .8, 0x77736c, .45), 'cinza': ('metal_pintado', 0x83868a, .55, 0, 'tinta', .7, 0x5b5148, .4),
@@ -268,16 +268,16 @@ def material(nome):
     bev = nd('ShaderNodeBevel', samples=6); bev.inputs[0].default_value = .0016 if nome not in ('juta', 'juta_esc') else .003; nrm = bev.outputs[0]
     H = None; forca = .5; dist = .0008
     if rel in ('trama', 'fita', 'juta', 'fibra', 'felpa'):
-        esc = {'trama': 700, 'fita': 420, 'juta': 230, 'fibra': 220, 'felpa': 800}[rel]
+        esc = {'trama': 700, 'fita': 210, 'juta': 230, 'fibra': 220, 'felpa': 800}[rel]
         sx = nd('ShaderNodeSeparateXYZ'); K.new(co, sx.inputs[0]); s_ = [mth('SINE', mth('MULTIPLY', sx.outputs[k], esc * 2 * math.pi / 2)) for k in range(3)]
         H = mth('MULTIPLY', mth('MULTIPLY', mth('ADD', s_[0], 0), mth('ADD', s_[1], 0)), 1.)
         H = mth('ADD', mth('ABSOLUTE', s_[0]), mth('ADD', mth('ABSOLUTE', s_[1]), mth('ABSOLUTE', s_[2]))); dist = {'juta': .0012, 'felpa': .0005, 'fita': .0004}.get(rel, .00022); forca = .6
         if rel == 'juta':
             H = mth('ADD', H, mth('MULTIPLY', ruido(90, 4), 1.6)); fio = nd('ShaderNodeCombineColor'); q = mth('ADD', mth('MULTIPLY', H, .16), .62); [K.new(q, fio.inputs[k]) for k in range(3)]; C = mix(1, C, fio.outputs[0], 'MULTIPLY')
-    elif rel in ('grao', 'fund', 'tinta', 'couro', 'galv', 'veio'):
-        e, dist = {'grao': (900, .0002), 'fund': (420, .0006), 'tinta': (60, .0006), 'couro': (260, .0007), 'galv': (45, .0002), 'veio': (30, .0008)}[rel]; H = ruido(e, 3)
+    elif rel in ('cordura', 'grao', 'fund', 'tinta', 'couro', 'galv', 'veio'):
+        e, dist = {'cordura': (430, .0006), 'grao': (900, .0002), 'fund': (420, .0006), 'tinta': (60, .0006), 'couro': (260, .0007), 'galv': (45, .0002), 'veio': (30, .0008)}[rel]; H = ruido(e, 3)
         if rel == 'galv':
-            vo = nd('ShaderNodeTexVoronoi', i_Scale=70); K.new(co, vo.inputs['Vector']); g = nd('ShaderNodeRGBToBW'); K.new(vo.outputs['Color'], g.inputs[0]); q = nd('ShaderNodeCombineColor'); w = mth('ADD', mth('MULTIPLY', g.outputs[0], .35), .8); [K.new(w, q.inputs[k]) for k in range(3)]; C = mix(1, C, q.outputs[0], 'MULTIPLY')
+            vo = nd('ShaderNodeTexVoronoi', i_Scale=70); K.new(co, vo.inputs['Vector']); g = nd('ShaderNodeRGBToBW'); K.new(vo.outputs['Color'], g.inputs[0]); q = nd('ShaderNodeCombineColor'); w = mth('ADD', mth('MULTIPLY', g.outputs[0], .10), .93); [K.new(w, q.inputs[k]) for k in range(3)]; C = mix(1, C, q.outputs[0], 'MULTIPLY')
     if H is not None:
         b = nd('ShaderNodeBump'); b.inputs['Strength'].default_value = forca; b.inputs['Distance'].default_value = dist; K.new(H, b.inputs['Height']); K.new(nrm, b.inputs['Normal']); nrm = b.outputs[0]
     geo = nd('ShaderNodeNewGeometry')
@@ -308,6 +308,7 @@ def saida(k):
     for n, m in _mt.items(): m.node_tree.links.new(m_s[n][k].outputs[0], m_s[n]['out'].inputs[0])
 
 def inicia():
+    ITENS.clear()
     bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.render.threads_mode = 'FIXED'; sc.render.threads = 2
 
 def alta(it): return objeto(it.name + '_hi', [(b, c, None) for (b, c, _), f in zip(it.parts, it.inf) if f['modo'] != 'lo'], material)
@@ -387,7 +388,7 @@ _sl = {}
 def _slot(n):
     if n not in _sl: _sl[n] = bpy.data.materials.new(n)
     return _sl[n]
-def exporta(finais, caminho, leveza):
+def exporta(finais, caminho, leveza, caminho_leve):
     """enfileira a versão leve (mesma UV, malha dizimada) e grava o glb com um material por atlas"""
     obs = []; tot = {}
     for it, leve, o in finais:
@@ -398,5 +399,6 @@ def exporta(finais, caminho, leveza):
             if r < 1:
                 md = o.modifiers.new('d', 'DECIMATE'); md.ratio = r; md.use_collapse_triangulate = True; _sel([o]); bpy.ops.object.modifier_apply(modifier='d'); o.data.validate()
         tot[o.name] = len(o.data.polygons); obs.append(o)
-    _sel(obs); bpy.ops.export_scene.gltf(filepath=caminho, export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_animations=False, export_materials='EXPORT', export_normals=True, export_texcoords=True, export_vertex_color='NONE')
+    for arq, L in ((caminho, obs), (caminho_leve, [o for o in obs if o.name[0] == 'L'])):
+        _sel(L); bpy.ops.export_scene.gltf(filepath=arq, export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_animations=False, export_materials='EXPORT', export_normals=True, export_texcoords=True, export_vertex_color='NONE')
     print('TRIS', json.dumps(tot)); return tot

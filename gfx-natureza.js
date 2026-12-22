@@ -21,19 +21,18 @@ CEN.mat = (at, tinta = null) => {
 function geoDe(m) {           // geometria em coordenadas do nó, com cor branca (o mergeStatic junta por cor de vértice)
   const g = new T.BufferGeometry(), s = m.geometry, n = s.attributes.position.count, P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), C = new Float32Array(n * 3).fill(1), v = new T.Vector3(), nm = new T.Matrix3().getNormalMatrix(m.matrixWorld);
   for (let i = 0; i < n; i++) { v.fromBufferAttribute(s.attributes.position, i).applyMatrix4(m.matrixWorld).toArray(P, i * 3); v.fromBufferAttribute(s.attributes.normal, i).applyMatrix3(nm).normalize().toArray(N, i * 3); U[i * 2] = s.attributes.uv.getX(i); U[i * 2 + 1] = s.attributes.uv.getY(i); }
-  if (m.geometry.attributes.uv.normalized || s.attributes.uv.data) { const t = m.material.map; if (t) { } }
   g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3)); g.setAttribute('uv', new T.BufferAttribute(U, 2)); g.setAttribute('color', new T.BufferAttribute(C, 3)); g.setIndex(s.index.clone()); g.computeBoundingBox(); g.computeBoundingSphere(); return g;
 }
 CEN.load = pronto => {
   if (!T.GLTFLoader || G.__noCen) return pronto();
-  const L = [new Promise(ok => new T.GLTFLoader().load(DIR + 'cenario.glb' + V, ok, undefined, e => { console.warn('cenário', e); ok(null); }))];
+  const L = [new Promise(ok => new T.GLTFLoader().load(DIR + (HIW ? 'cenario.glb' : 'cenario_leve.glb') + V, ok, undefined, e => { console.warn('cenário', e); ok(null); }))];
   for (const k of 'AB') { const X = CEN.tex[k] = {}; if (HIW) { L.push(tx(`cen_${k}_a.webp`, true).then(t => X.a = t)); if (G.GFX) L.push(tx(`cen_${k}_n.webp`).then(t => X.n = t), tx(`cen_${k}_r.webp`).then(t => X.r = t)); } else L.push(tx(`cen_${k}_a_m.webp`, true).then(t => X.a = t)); }
   Promise.all(L).then(([g]) => {
     if (g) { g.scene.updateMatrixWorld(true); g.scene.children.forEach(n => { const o = CEN.o[n.name] = []; n.traverse(m => { if (m.isMesh) { const [tipo, at] = m.material.name.split('_'); o.push({ g: geoDe(m), at, tinta: tipo === 'Tinta' }); } }); }); CEN.ok = true; }
     pronto();
   });
 };
-CEN.tem = (n, leve) => CEN.ok ? (leve && CEN.o['L' + n] ? 'L' + n : CEN.o[n] ? n : null) : null;
+CEN.tem = (n, leve) => CEN.ok ? ((leve || !CEN.o[n]) && CEN.o['L' + n] ? 'L' + n : CEN.o[n] ? n : null) : null;
 /* junta peças [nome, Matrix4 ou null] numa lista de malhas, uma por atlas/tinta */
 CEN.pecas = (itens, tinta = null, leve = false) => {
   const key = (leve ? 'L' : '') + itens.map(([n, m]) => n + (m ? m.elements.map(e => e.toFixed(3)) : '')).join(';'); let R = geos[key];
@@ -91,7 +90,7 @@ function desenhos() {
 CEN.marcas = (cena, PICK, cor, lim) => {
   if (!MK) {
     const [a, b] = desenhos();
-    MK = new T.InstancedMesh(new T.PlaneGeometry(1.05, 1.05).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: a, transparent: true, opacity: .5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), NM);
+    MK = new T.InstancedMesh(new T.PlaneGeometry(1.05, 1.05).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: a, transparent: true, opacity: .32, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), NM);
     MK.frustumCulled = false; MK.raycast = () => { }; MK.setColorAt(0, new T.Color(1, 1, 1)); MK.castShadow = false; MK.renderOrder = 1; cena.add(MK);
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(NM * 3), 3)); g.setAttribute('cor', new T.BufferAttribute(new Float32Array(NM * 4), 4));
     PT = new T.Points(g, new T.ShaderMaterial({ uniforms: { m: { value: b }, px: { value: 1 } }, transparent: true, depthWrite: false,
