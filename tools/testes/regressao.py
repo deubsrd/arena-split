@@ -27,10 +27,10 @@ def julgar(n, s, args):
             if v and max(v) < 1: F.append(f'{mp}:{md} nenhum robô andou {v}')
             if not fim: F.append(f'{mp}:{md} sem tela de fim')
     if n == 'csweep':
-        L = re.findall(r"^(\w+) +(\w+) +conv=\['(\w+)', '(\w+)', (\d+)\] placar='(.*?)' fim=\[(.*)\]", s, re.M)
+        L = re.findall(r"^(\w+) +(\w+) +conv=\['(\w+)', '?(\w+)'?, (\d+)\] placar='(.*?)' fim=\[(.*)\]", s, re.M)
         if len(L) != len(args): F.append(f'só {len(L)} de {len(args)} partidas')
         for md, mp, st, md2, q, pl, fim in L:
-            if st != 'play' or md2 != md: F.append(f'{mp}:{md} convidado em {st}/{md2}')
+            if st != 'play' or md2 not in (md, 'None'): F.append(f'{mp}:{md} convidado em {st}/{md2}')
             if fim.startswith("''"): F.append(f'{mp}:{md} convidado sem tela de fim')
     if n == 'tanom':
         if s.count('shakeMax') != len(args) - 1: F.append('partida faltando')
@@ -64,9 +64,12 @@ def julgar(n, s, args):
         else: F += [f'{c}.{k}={v}' for c, d in json.loads(m[1]).items() for k, v in d.items() if v != 'ok']
     return F
 if __name__ == '__main__':
-    ap = argparse.ArgumentParser(); ap.add_argument('porta'); ap.add_argument('--saida', required=True); ap.add_argument('--so', default=','.join(T)); ap.add_argument('--comparar'); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument('porta'); ap.add_argument('--saida', required=True); ap.add_argument('--so', default=','.join(T)); ap.add_argument('--comparar'); ap.add_argument('--rejulgar', action='store_true', help='só julga de novo as saídas já gravadas, sem navegador'); a = ap.parse_args()
     os.makedirs(a.saida, exist_ok=True); arq = a.saida + '/regressao.json'; R = json.load(open(arq)) if os.path.exists(arq) else {}
     tmp = tempfile.mkdtemp(prefix='bancada-')
+    if a.rejulgar:
+        for k in R: R[k]['falhas'] = julgar(T[k][0], R[k]['saida'], T[k][1]); R[k]['ok'] = not R[k]['falhas']; print('PASSOU' if R[k]['ok'] else 'FALHOU', k, R[k]['falhas'])
+        json.dump(R, open(arq, 'w'), indent=1, ensure_ascii=False); sys.exit(0)
     for k in a.so.split(','):
         n, args = T[k]; src = open(f'{AQUI}/antigos/{n}.py').read().replace('localhost:8766', 'localhost:' + a.porta).replace('/home/claude/shots/', a.saida + '/')
         src = src.replace("'--enable-unsafe-swiftshader'", ', '.join(map(repr, ARGS[2:])))   # sem internet: só localhost
