@@ -7,8 +7,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from modelos_lib import *
 OUT = sys.argv[-1]
 init()
-BLK, POLY, DRK, STEEL, WOOD, WOODD, MAGC, OLIVE = 0x2c2e31, 0x34363a, 0x17181a, 0x8d9299, 0x80502a, 0x5a3519, 0x292b2e, 0x4a5236
-GLV, SLV = 0x1f2022, 0x4a5140
+# aço e metal em geral: a cor aqui é a do reflexo do metal, por isso mais clara que a de uma peça pintada
+BLK, POLY, DRK, STEEL, WOOD, WOODD, MAGC, OLIVE = 0x53565b, 0x2b2c2f, 0x46494e, 0xa9adb2, 0x7c4c29, 0x5c3820, 0x26272a, 0x4a5236
+ANOD, MAGS, RUB, BRASS, GLV, GLVP, SLV = 0x26272a, 0x4d5055, 0x141416, 0xb8904a, 0x2b2c2d, 0x3d3a34, 0x4b5141
+CLS.update({BLK: ACO, DRK: ACO, MAGS: ACO, STEEL: ACOB, WOOD: MAD, WOODD: MAD, OLIVE: VERDE, 0x3d4530: VERDE, ANOD: PINT, RUB: BOR, 0x101112: BOR, 0x1c1d1f: BOR, 0x0c0c0d: BOR, BRASS: LATAO, 0xb08a3a: LATAO,
+            0x0a0b0c: FURO, 0x0c0d0e: FURO, 0x08090a: FURO, 0x35608a: LENTE, 0x1b2c3d: LENTE, 0xc4c8cc: ACOB, 0xe4e7ea: ACOB, 0xb9bdc2: ACOB, 0xdde0e3: ACOB, 0xc9ccd0: ACOB, 0xd03a22: MARCA, 0xff3020: MARCA, 0xd8d8d0: MARCA,
+            0x5d6a3c: VERDE, 0x56633a: VERDE, GLV: LUVA, GLVP: LUVA, SLV: MANGA})
 _Model = Model
 class Model(_Model):
     def __init__(s, name): super().__init__(('L' if CFG['low'] else '') + name)
@@ -21,7 +25,7 @@ def guard(m, y0, y1, z, drop=.04, z1=None, w=.013, col=DRK):
     m.prism(strip([(y0, z), (y0 + .004, z - drop), (y1 - .012, z - drop - .002), (y1, z if z1 is None else z1)], .005, r=.01), w, col=col, bevel=.001, seg=1)
     ym = (y0 + y1) / 2 + .004
     m.prism(strip([(ym + .004, z + .004), (ym - .003, z - drop * .45), (ym + .004, z - drop * .8)], .006), .006, col=DRK, bevel=.001, seg=1, d=1)
-def rail(m, y0, y1, z, col=DRK):
+def rail(m, y0, y1, z, col=ANOD):
     L = y1 - y0
     if CFG['low']: m.box((.021, L, .013), (0, (y0 + y1) / 2, z + .0065), col, bevel=0); return z + .013
     m.box((.021, L, .007), (0, (y0 + y1) / 2, z + .0035), col, bevel=.0015); n = max(2, int(L / .02))
@@ -54,7 +58,7 @@ def bipod(m, y, z):
         m.tube([(sx * .014, y, z - .01), (sx * .085, y + .02, z - .2)], .006, DRK, seg=6); m.box((.016, .03, .008), (sx * .087, y + .021, z - .204), 0x0c0c0d, bevel=.003, d=1)
 def pad(m, y, z0, z1, w=.046, col=0x101112):
     m.prism([(y, z1), (y - .012, z1 - .006, .004), (y - .012, z0 + .006, .004), (y, z0)], w, col=col, bevel=.005, seg=1)
-def stock(m, kind, y=-.122, z=0, col=W, mat=TINTA):
+def stock(m, kind, y=-.122, z=0, col=W, mat=TPOL):
     T = lambda pts: [(y + p[0], z + p[1]) + tuple(p[2:]) for p in pts]
     if kind == 'm4':
         m.cyl(.0155, .21, (0, y - .1, z + .008), DRK, seg=10, bevel=.002); m.cyl(.0195, .014, (0, y - .006, z + .008), DRK, seg=10, bevel=.002)
@@ -77,6 +81,25 @@ def stock(m, kind, y=-.122, z=0, col=W, mat=TINTA):
         m.prism(T([(0, .03), (-.26, .03, .008), (-.275, .015, .008), (-.275, -.1, .01), (-.245, -.11, .008), (-.16, -.03, .02), (0, -.03)]), .044, col=col, mat=mat, bevel=.008, seg=2); pad(m, y - .275, z - .104, z + .02)
     elif kind == 'stub':
         m.prism(T([(0, .03), (-.08, .03, .01), (-.09, -.05, .012), (0, -.045)]), .04, col=POLY, bevel=.008, seg=2)
+# mira de ferro (peça i_<arma>): alça e massa finas e altas; o corpo da arma fica abaixo da linha de visada za
+def irons(gun, za, rear, front, w=1.):
+    m = Model('i_' + gun); ry, rz, rk = rear; fy, fz, fk = front
+    if CFG['low']: return   # em 3ª pessoa e no chão a mira de ferro não se vê
+    if rk == 'peep':        # abertura redonda de aro fino sobre haste
+        R = .0125; m.box((.022 * w, .03, .007), (0, ry, rz + .0035), DRK, bevel=.0015)
+        for sx in (-1, 1): m.prism([(ry - .006, rz + .004), (ry + .008, rz + .004), (ry + .003, za - R * .62), (ry - .002, za - R * .62)], .0022, x=sx * .0098, col=DRK, bevel=.0004, seg=1)
+        m.torus(R, .0013, (0, ry, za), DRK, axis='y', seg=26, rseg=6); m.cyl(.0045, .005, (.0135 * w, ry, rz + .0045), DRK, axis='x', seg=10, d=1)
+    elif rk == 'notch':     # chapa com entalhe em U
+        m.box((.021 * w, .012, .006), (0, ry, rz + .003), DRK, bevel=.0012); m.box((.018 * w, .0035, max(.002, za - .0095 - rz)), (0, ry, (rz + za - .0095) / 2), DRK, bevel=.0006)
+        for sx in (-1, 1): m.box((.0036 * w, .0035, .0105), (sx * .0072 * w, ry, za - .0052), DRK, bevel=.0006)
+    # massa: poste de 2 mm com a ponta na linha de visada
+    h = za - .0007 - fz
+    if fk != 'bead': m.box((.012, .02, .007), (0, fy, fz + .0035), DRK, bevel=.0012)
+    if fk == 'ears':
+        for sx in (-1, 1): m.prism(strip([(sx * .0052, fz + .004), (sx * .0125, fz + h * .45), (sx * .0135, za + .002)], .0016, r=.006), .008, (0, fy, 0), col=DRK, bevel=.0004, seg=1, rot=(0, 0, 90))
+    if fk == 'hood': m.torus(.0165, .0013, (0, fy, za), DRK, axis='y', seg=26, rseg=6); [m.box((.0022, .008, max(.004, za - .0155 - fz)), (sx * .0045, fy, (fz + za - .0155) / 2), DRK, bevel=.0005) for sx in (-1, 1)]
+    m.box((.0024, .003, h), (0, fy, fz + h / 2), DRK, bevel=.0005); m.box((.0018, .0012, .0036), (0, fy - .0019, za - .0026), 0xd8d8d0, bevel=0, d=1)
+    m.build(ao=.02, k_ao=.4)
 def meta(m, **k): m.extra = {a: (round(b, 4) if isinstance(b, float) else b) for a, b in k.items()}; return m.build(ao=.05, k_ao=.55)
 
 # ------------------------------------------------------------------ armas
@@ -98,9 +121,9 @@ def ar(name, bar=.3, hg=.26, mag='stanag', stk='m4', carry=False, classic=False,
     stock(m, stk)
     y0 = .132; y1 = y0 + hg; m.cyl(.029, .016, (0, .126, .004), DRK, seg=12, bevel=.002)
     if classic:
-        m.cyl(.03, hg, (0, (y0 + y1) / 2, .003), W, TINTA, seg=12, r2=.025, bevel=.004)
+        m.cyl(.03, hg, (0, (y0 + y1) / 2, .003), W, TPOL, seg=12, r2=.025, bevel=.004)
         for i in range(7): m.torus(.0295 - i * .0007, .0028, (0, y0 + .03 + i * hg * .12, .003), DRK, axis='y', seg=12, rseg=4, d=1)
-        m.prism([(y1 + .012, .0), (y1 + .05, .0), (y1 + .044, .066, .003), (y1 + .028, .066, .003)], .013, col=DRK, bevel=.002, seg=1); m.cyl(.0025, .02, (0, y1 + .036, .072), STEEL, axis='z', seg=5, bevel=0, d=1)
+        m.prism([(y1 + .012, .0), (y1 + .05, .0), (y1 + .044, .062, .003), (y1 + .028, .062, .003)], .011, col=DRK, bevel=.002, seg=1)
         top = rail(m, -.098, .112, .03)
     else:
         m.cyl(.029, hg, (0, (y0 + y1) / 2, .003), W, TINTA, seg=8, bevel=.004, rot=(0, 22.5, 0))
@@ -108,16 +131,14 @@ def ar(name, bar=.3, hg=.26, mag='stanag', stk='m4', carry=False, classic=False,
             for sx in (-1, 1): m.box((.004, .032, .009), (sx * .0262, y0 + .04 + i * .052, .003), 0x0c0d0e, bevel=0, d=1)
             m.box((.009, .032, .004), (0, y0 + .04 + i * .052, -.0238), 0x0c0d0e, bevel=0, d=1)
         top = rail(m, -.098, y1 - .004, .03)
-        m.box((.022, .03, .011), (0, y1 - .03, top + .0055), DRK, bevel=.003)
     if carry:
         m.prism([(-.1, top), (-.088, top + .04, .008), (.03, top + .04, .008), (.055, top, .004), (.036, top, .004), (.02, top + .026, .008), (-.068, top + .026, .008), (-.078, top, .004)], .02, col=W, mat=TINTA, bevel=.004, seg=1)
-        m.box((.028, .03, .014), (0, -.085, top + .047), DRK, bevel=.003)
-    else: m.box((.024, .03, .011), (0, -.082, top + .0055), DRK, bevel=.003)
     b1 = y1 + bar; m.cyl(.0088, bar + .02, (0, y1 + bar / 2 - .01, 0), DRK, seg=10, bevel=0)
     if bar > .2: m.cyl(.012, .03, (0, y1 + .05, 0), DRK, seg=10, bevel=.002)
     mz = muzzle(m, b1, 0, muz)
     if carry: top += .04
-    return meta(m, mz=mz, bz=0., top=top, ry=.0, uy=y0 + hg * .55, uz=-.026, sx=.029, mb=list(mb), gr=[-.068, -.11], gl=[y0 + hg * .5, -.026], hands='rifle')
+    irons(name[2:], top + (.026 if carry else .036), (-.082, top, 'peep'), (y1 + .036, .06, 'ears') if classic else (y1 - .03, top, 'ears'))
+    return meta(m, za=top + (.026 if carry else .036), mz=mz, bz=0., top=top, ry=.0, uy=y0 + hg * .55, uz=-.026, sx=.029, mb=list(mb), gr=[-.068, -.11], gl=[y0 + hg * .5, -.026], hands='rifle')
 
 def ak(name, fal=False):
     m = Model(name)
@@ -128,38 +149,40 @@ def ak(name, fal=False):
         m.cyl(.0175, .14, (0, .225, .03), WOOD, seg=10, bevel=.005); m.cyl(.0105, .1, (0, .34, .03), DRK, seg=8, bevel=.002)
         m.prism([(.375, .042), (.41, .042), (.42, -.01), (.385, -.01)], .022, col=DRK, bevel=.003, seg=1)
         m.cyl(.0088, .46, (0, .37, 0), DRK, seg=10, bevel=0)
-        m.box((.02, .032, .034), (0, .55, .014), DRK, bevel=.004); m.cyl(.0025, .026, (0, .55, .042), STEEL, axis='z', seg=5, bevel=0, d=1); m.torus(.013, .003, (0, .55, .046), DRK, axis='y', seg=10, rseg=4, d=1)
+        m.box((.02, .032, .034), (0, .55, .014), DRK, bevel=.004)
         mz = muzzle(m, .6, 0, 'slant'); m.box((.016, .06, .008), (0, .125, .034), DRK, bevel=.002, rot=(-3, 0, 0))
-        m.prism(curved(.066, -.03, .2, .058, .085), .026, col=MAGC, bevel=.003, seg=1)
+        m.prism(curved(.066, -.03, .2, .058, .085, n=9), .026, col=MAGS, bevel=.004, seg=2)
+        for sx in (-1, 1):
+            for dx in (-.013, .006): m.prism(curved(.066 + dx, -.055, .16, .005, .068, n=7), .0022, col=MAGS, bevel=.0008, seg=1, x=sx * .0135, d=1)
         grip(m, -.075, -.032, WOODD); guard(m, -.045, .034, -.034, z1=-.05); stock(m, 'wood', -.12)
         m.cyl(.006, .03, (.03, .05, .012), STEEL, axis='x', seg=6, d=1); m.box((.003, .1, .012), (.0215, -.02, -.014), DRK, bevel=.001, rot=(6, 0, 0), d=1)
-        top = rail(m, -.06, .08, .027)
-        return meta(m, mz=mz, bz=0., top=top, ry=.01, uy=.22, uz=-.04, sx=.023, mb=[.15, -.235], gr=[-.083, -.086], gl=[.22, -.04], hands='rifle')
+        top = rail(m, -.06, .08, .027); irons(name[2:], top + .03, (.13, .036, 'notch'), (.55, .03, 'hood'))
+        return meta(m, za=top + .03, mz=mz, bz=0., top=top, ry=.01, uy=.22, uz=-.04, sx=.023, mb=[.15, -.235], gr=[-.083, -.086], gl=[.22, -.04], hands='rifle')
     m.prism([(-.14, -.034), (-.14, .022, .006), (.16, .022, .003), (.16, -.034)], .042, col=W, mat=TINTA, bevel=.004, seg=2)
-    m.prism([(.16, -.03, .006), (.16, .024, .006), (.44, .02, .008), (.44, -.024, .008)], .046, col=W, mat=TINTA, bevel=.01, seg=2)
+    m.prism([(.16, -.03, .006), (.16, .024, .006), (.44, .02, .008), (.44, -.024, .008)], .046, col=W, mat=TPOL, bevel=.01, seg=2)
     for i in range(4):
         for sx in (-1, 1): m.box((.004, .04, .008), (sx * .0225, .21 + i * .058, .006), 0x0c0d0e, bevel=0, d=1)
-    m.cyl(.009, .3, (0, .58, 0), DRK, seg=10, bevel=0); m.box((.02, .03, .05), (0, .5, .02), DRK, bevel=.004); m.cyl(.0025, .02, (0, .5, .052), STEEL, axis='z', seg=5, bevel=0, d=1)
+    m.cyl(.009, .3, (0, .58, 0), DRK, seg=10, bevel=0); m.box((.02, .03, .05), (0, .5, .02), DRK, bevel=.004)
     m.cyl(.0115, .085, (0, .76, 0), DRK, seg=10, bevel=.002)
     for a in (0, 60, 120): m.box((.027, .05, .004), (0, .765, 0), 0x08090a, bevel=0, rot=(0, a, 0), d=1)
     m.prism([(.03, -.034), (.092, -.034), (.1, -.165, .005), (.04, -.172, .005)], .026, col=MAGC, bevel=.003, seg=1)
-    grip(m, -.085, -.032, POLY); guard(m, -.055, .03, -.034, z1=-.06); stock(m, 'woodfal', -.14, col=W, mat=TINTA)
+    grip(m, -.085, -.032, POLY); guard(m, -.055, .03, -.034, z1=-.06); stock(m, 'woodfal', -.14)
     m.cyl(.007, .02, (-.03, .1, .008), DRK, axis='x', seg=8, d=1); m.box((.004, .07, .022), (.0215, .02, .004), 0x0a0b0c, bevel=0)
-    top = rail(m, -.1, .14, .022)
-    return meta(m, mz=.8, bz=0., top=top, ry=.0, uy=.3, uz=-.026, sx=.024, mb=[.07, -.172], gr=[-.093, -.086], gl=[.3, -.026], hands='rifle')
+    top = rail(m, -.1, .14, .022); irons(name[2:], top + .034, (-.08, top, 'peep'), (.5, .044, 'ears'))
+    return meta(m, za=top + .034, mz=.8, bz=0., top=top, ry=.0, uy=.3, uz=-.026, sx=.024, mb=[.07, -.172], gr=[-.093, -.086], gl=[.3, -.026], hands='rifle')
 
 def smg(name):
     m = Model(name)
     m.cyl(.023, .34, (0, .03, .014), W, TINTA, seg=12, bevel=.004)
     m.prism([(-.14, .0), (-.14, -.03, .006), (-.07, -.052, .006), (.05, -.052, .004), (.1, -.03, .004), (.1, .0)], .04, col=POLY, bevel=.005, seg=2)
     grip(m, -.075, -.05, POLY); guard(m, -.045, .04, -.052, drop=.036, z1=-.06)
-    m.box((.03, .05, .034), (0, .072, -.062), W, TINTA, bevel=.005); m.prism(curved(.072, -.07, .2, .036, .045), .022, col=MAGC, bevel=.003, seg=1)
-    m.prism([(.1, -.046, .012), (.1, .03, .006), (.27, .026, .01), (.27, -.03, .012), (.24, -.046, .01)], .05, col=W, mat=TINTA, bevel=.012, seg=2)
+    m.box((.03, .05, .034), (0, .072, -.062), W, TINTA, bevel=.005); m.prism(curved(.072, -.07, .2, .036, .045), .022, col=MAGS, bevel=.003, seg=1)
+    m.prism([(.1, -.046, .012), (.1, .03, .006), (.27, .026, .01), (.27, -.03, .012), (.24, -.046, .01)], .05, col=W, mat=TPOL, bevel=.012, seg=2)
     m.cyl(.0125, .2, (0, .2, .037), DRK, seg=10, bevel=.003); m.cyl(.007, .03, (-.028, .23, .037), DRK, axis='x', seg=8, d=1)
-    m.cyl(.0085, .08, (0, .3, .004), DRK, seg=10, bevel=.002); m.box((.014, .02, .03), (0, .282, .032), DRK, bevel=.003); m.torus(.014, .0035, (0, .282, .054), DRK, axis='y', seg=10, rseg=4, d=1)
-    m.cyl(.013, .016, (0, -.1, .045), DRK, axis='z', seg=10, bevel=.003); stock(m, 'wire', -.14, .014)
-    top = rail(m, -.06, .07, .0365)
-    return meta(m, mz=.34, bz=.004, top=top, ry=.0, uy=.19, uz=-.046, sx=.026, mb=[.117, -.27], gr=[-.083, -.104], gl=[.19, -.046], hands='rifle')
+    m.cyl(.0085, .08, (0, .3, .004), DRK, seg=10, bevel=.002); m.box((.014, .02, .03), (0, .282, .032), DRK, bevel=.003)
+    stock(m, 'wire', -.14, .014)
+    top = rail(m, -.06, .07, .0365); irons(name[2:], top + .034, (-.095, .036, 'peep'), (.282, .046, 'hood'))
+    return meta(m, za=top + .034, mz=.34, bz=.004, top=top, ry=.0, uy=.19, uz=-.046, sx=.026, mb=[.117, -.27], gr=[-.083, -.104], gl=[.19, -.046], hands='rifle')
 
 def vetor(name):
     m = Model(name)
@@ -168,8 +191,8 @@ def vetor(name):
     grip(m, -.07, -.048, POLY); guard(m, -.04, .05, -.05, z1=-.06)
     stock(m, 'stub', -.12); m.cyl(.011, .05, (0, .225, .006), DRK, seg=10, bevel=.002)
     m.box((.004, .05, .018), (.025, .06, .008), 0x0a0b0c, bevel=0); m.box((.008, .03, .012), (-.027, .12, .012), DRK, bevel=.003, d=1); m.box((.022, .07, .008), (0, .17, -.036), DRK, bevel=.002, d=1)
-    top = rail(m, -.1, .19, .032)
-    return meta(m, mz=.25, bz=.006, top=top, ry=.02, uy=.16, uz=-.04, sx=.026, mb=[.105, -.3], gr=[-.078, -.102], gl=[.15, -.105], hands='rifle')
+    top = rail(m, -.1, .19, .032); irons(name[2:], top + .034, (-.08, top, 'peep'), (.17, top, 'ears'))
+    return meta(m, za=top + .034, mz=.25, bz=.006, top=top, ry=.02, uy=.16, uz=-.04, sx=.026, mb=[.105, -.3], gr=[-.078, -.102], gl=[.15, -.105], hands='rifle')
 
 def shotgun(name):
     m = Model(name)
@@ -180,8 +203,8 @@ def shotgun(name):
     for i in range(7): m.torus(.0268, .003, (0, .225 + i * .025, -.02), WOODD, axis='y', seg=12, rseg=4, d=1)
     for sx in (-1, 1): m.box((.004, .12, .008), (sx * .02, .16, -.02), STEEL, bevel=.001, d=1)
     stock(m, 'woodsg', -.12); guard(m, -.062, .012, -.046, drop=.038)
-    m.cyl(.003, .008, (0, .69, .028), STEEL, axis='z', seg=6, bevel=0, d=1); m.box((.004, .07, .02), (.0225, .04, .008), 0x0a0b0c, bevel=0); m.box((.02, .08, .004), (0, .05, -.045), 0x0a0b0c, bevel=0, d=1)
-    return meta(m, mz=.7, bz=.014, top=.03, ry=.0, uy=.3, uz=-.047, sx=.023, gr=[-.12, -.09], gl=[.3, -.047], hands='rifle')
+    irons(name[2:], .058, (-.075, .029, 'peep'), (.67, .025, 'ears')); m.box((.004, .07, .02), (.0225, .04, .008), 0x0a0b0c, bevel=0); m.box((.02, .08, .004), (0, .05, -.045), 0x0a0b0c, bevel=0, d=1)
+    return meta(m, za=.058, mz=.7, bz=.014, top=.03, ry=.0, uy=.3, uz=-.047, sx=.023, gr=[-.12, -.09], gl=[.3, -.047], hands='rifle')
 
 def auto12(name):
     m = Model(name)
@@ -192,9 +215,8 @@ def auto12(name):
     grip(m, -.07, -.038, POLY); guard(m, -.04, .05, -.04, z1=-.05)
     m.prism([(-.16, .034), (-.4, .034, .008), (-.415, .02, .008), (-.415, -.09, .01), (-.385, -.1, .008), (-.3, -.04, .02), (-.16, -.04)], .05, col=W, mat=TINTA, bevel=.008, seg=2); pad(m, -.415, -.094, .024, .052)
     m.cyl(.0135, .1, (0, .54, .006), DRK, seg=10, bevel=.003)
-    m.prism([(-.02, .034), (-.01, .075, .01), (.16, .075, .01), (.17, .034, .004), (.15, .034, .004), (.14, .06, .008), (.01, .06, .008), (.0, .034, .004)], .018, col=W, mat=TINTA, bevel=.004, seg=1)
-    top = rail(m, .2, .46, .034)
-    return meta(m, mz=.59, bz=.006, top=top, ry=.3, uy=.36, uz=-.03, sx=.03, gr=[-.078, -.092], gl=[.36, -.03], hands='rifle')
+    top = rail(m, -.13, .46, .034); irons(name[2:], top + .034, (-.1, top, 'peep'), (.43, top, 'ears'))
+    return meta(m, za=top + .034, mz=.59, bz=.006, top=top, ry=.02, uy=.36, uz=-.03, sx=.03, gr=[-.078, -.092], gl=[.36, -.03], hands='rifle')
 
 def sniper(name):
     m = Model(name)
@@ -240,9 +262,9 @@ def lmg(name):
     for i in range(4): m.box((.048, .022, .008), (0, .265 + i * .044, .03), 0x0a0b0c, bevel=0, d=1)
     m.cyl(.0125, .5, (0, .46, .016), DRK, seg=10, bevel=0); m.cyl(.009, .3, (0, .36, -.012), DRK, seg=8, bevel=0, d=1)
     m.box((.012, .02, .04), (0, .6, .04), DRK, bevel=.003); mz = muzzle(m, .71, .016, 'cone', .0125)
-    m.prism(strip([(.16, .045), (.168, .088), (.262, .088), (.27, .045)], .012, r=.014), .014, col=DRK, bevel=.003, seg=1)
-    bipod(m, .46, -.02); top = rail(m, -.08, .12, .042)
-    return meta(m, mz=mz, bz=.016, top=top, ry=.0, uy=.33, uz=-.05, sx=.029, gr=[-.083, -.104], gl=[.33, -.05], hands='rifle')
+    m.prism(strip([(.02, .16), (.062, .168), (.062, .262), (.02, .27)], .012, r=.014), .012, (0, 0, .034), col=DRK, bevel=.003, seg=1, top=True)      # alça rebatida para o lado
+    bipod(m, .46, -.02); top = rail(m, -.08, .12, .042); irons(name[2:], top + .034, (-.1, .042, 'peep'), (.6, .058, 'ears'))
+    return meta(m, za=top + .034, mz=mz, bz=.016, top=top, ry=.0, uy=.33, uz=-.05, sx=.029, gr=[-.083, -.104], gl=[.33, -.05], hands='rifle')
 
 def pistol(name, s=1., big=False, ext=False, xs=(0,)):
     m = Model(name); S = lambda pts: [(p[0] * s, p[1] * s) + tuple(p[2:]) for p in pts]
@@ -256,11 +278,11 @@ def pistol(name, s=1., big=False, ext=False, xs=(0,)):
         m.prism(S([(.128, .006), (.128, -.012, .004), (.072, -.016, .004), (.066, -.022, .003), (.004, -.024, .006), (-.03, -.128, .008), (-.092, -.118, .012), (-.062, -.05, .03), (-.08, -.016, .008), (-.072, .006)]), .029 * s, col=POLY, bevel=.007, seg=2, x=x)
         m.prism(strip(S([(.066, -.02), (.068, -.052), (.036, -.066), (.0, -.06)]), .005, r=.012), .012, col=POLY, bevel=.001, seg=1, x=x)
         m.prism(strip(S([(.036, -.02), (.03, -.036), (.036, -.05)]), .006), .006, col=DRK, bevel=.001, seg=1, d=1, x=x)
-        m.box((.004, .008, .006), (x, .12 * s, .043 * s), DRK, bevel=.001, d=1); m.box((.016, .008, .006), (x, -.062 * s, .043 * s), DRK, bevel=.001, d=1)
         m.box((.028 * s, .054 * s, .008), (x, -.062 * s, -.127 * s), DRK, bevel=.003, rot=(-9, 0, 0)); m.box((.003, .03, .005), (x - .0147 * s, .02, -.002), DRK, bevel=.001, d=1)
         if ext: m.prism(S([(-.036, -.12), (-.088, -.112), (-.112, -.2, .004), (-.06, -.21, .004)]), .024, col=MAGC, bevel=.003, seg=1, x=x)
     two = len(xs) > 1
-    return meta(m, mz=.136 * s, bz=.024 * s, top=.043 * s, ry=-.01, uy=.09 * s, uz=-.014 * s, sx=.016, mb=[-.062 * s, -.13 * s], gr=[-.04 * s, -.075 * s], gl=[-.03 * s, -.085 * s], hands='dual' if two else 'pistol', dx=xs[-1] if two else 0)
+    if not two: irons(name[2:], .058 * s, (-.058 * s, .039 * s, 'notch'), (.116 * s, .038 * s, 'post'))
+    return meta(m, za=(.058 if not two else .085) * s, mz=.136 * s, bz=.024 * s, top=.043 * s, ry=-.01, uy=.09 * s, uz=-.014 * s, sx=.016, mb=[-.062 * s, -.13 * s], gr=[-.04 * s, -.075 * s], gl=[-.03 * s, -.085 * s], hands='dual' if two else 'pistol', dx=xs[-1] if two else 0)
 
 def revolver(name):
     m = Model(name)
@@ -268,12 +290,12 @@ def revolver(name):
     m.cyl(.0235, .052, (0, .02, -.006), W, TINTA, seg=12, bevel=.004)
     for i in range(6): a = math.radians(i * 60 + 30); m.cyl(.008, .04, (.0225 * math.cos(a), .016, -.006 + .0225 * math.sin(a)), 0x0c0d0e, seg=6, bevel=0, d=1)
     m.cyl(.0105, .16, (0, .14, .018), W, TINTA, seg=10, bevel=.002); m.cyl(.0075, .12, (0, .125, -.004), W, TINTA, seg=8, bevel=.003)
-    m.box((.008, .15, .006), (0, .138, .03), W, TINTA, bevel=.002); m.prism([(.19, .033), (.215, .033), (.215, .037), (.2, .046)], .005, col=DRK, bevel=.001, seg=1)
-    m.prism([(-.056, .02), (-.05, .05, .004), (-.066, .046, .004), (-.064, .022)], .008, col=DRK, bevel=.002, seg=1)
+    m.box((.008, .15, .006), (0, .138, .03), W, TINTA, bevel=.002); irons(name[2:], .054, (-.03, .03, 'notch'), (.205, .032, 'post'))
+    m.prism([(-.056, .02), (-.056, .04, .003), (-.074, .036, .003), (-.064, .02)], .008, col=DRK, bevel=.002, seg=1)
     m.prism([(-.058, .004, .008), (-.03, -.026, .008), (-.022, -.04, .006), (-.03, -.125, .014), (-.085, -.13, .016), (-.088, -.06, .03)], .03, col=WOOD, bevel=.011, seg=2)
     m.prism(strip([(.03, -.04), (.03, -.07), (-.005, -.078), (-.024, -.06)], .005, r=.012), .011, col=W, mat=TINTA, bevel=.001, seg=1)
     m.prism(strip([(.01, -.04), (.004, -.054), (.01, -.066)], .006), .006, col=DRK, bevel=.001, seg=1, d=1)
-    return meta(m, mz=.22, bz=.018, top=.034, ry=.0, uy=.1, uz=-.012, sx=.013, gr=[-.058, -.08], gl=[-.05, -.09], hands='pistol')
+    return meta(m, za=.054, mz=.22, bz=.018, top=.034, ry=.0, uy=.1, uz=-.012, sx=.013, gr=[-.058, -.08], gl=[-.05, -.09], hands='pistol')
 
 def blade(name, big):
     m = Model(name)
@@ -296,8 +318,8 @@ def launcher(name):
     m.prism([(-.1, -.03, .008), (-.1, .03, .01), (.05, .044, .006), (.05, -.03, .006)], .05, col=W, mat=TINTA, bevel=.007, seg=2)
     m.prism([(.05, -.02), (.05, -.04, .006), (.2, -.036, .01), (.2, -.014)], .044, col=WOOD, bevel=.01, seg=2)
     stock(m, 'woodsg', -.1); guard(m, -.05, .03, -.032, drop=.036)
-    m.box((.016, .05, .006), (0, .12, .05), DRK, bevel=.002); m.box((.012, .006, .05), (0, .1, .072), DRK, bevel=.002, d=1)
-    return meta(m, mz=.4, bz=.012, top=.046, ry=.0, uy=.13, uz=-.04, gr=[-.1, -.085], gl=[.13, -.04], hands='rifle')
+    irons(name[2:], .082, (.0, .044, 'peep'), (.36, .046, 'ears'))
+    return meta(m, za=.082, mz=.4, bz=.012, top=.046, ry=.0, uy=.13, uz=-.04, gr=[-.1, -.085], gl=[.13, -.04], hands='rifle')
 
 def rpg(name):
     m = Model(name); z = .03
@@ -307,19 +329,20 @@ def rpg(name):
     grip(m, -.0, -.0, WOODD); grip(m, .2, .0, POLY); guard(m, .23, .29, -.002, drop=.036)
     m.box((.03, .1, .05), (-.05, .08, z + .05), DRK, bevel=.008, seg=2); m.cyl(.014, .03, (-.05, .14, z + .05), 0x35608a, seg=8, bevel=.002, d=1)
     m.cyl(.021, .1, (0, .52, z), 0x5d6a3c, seg=10, bevel=0); m.cyl(.021, .09, (0, .615, z), 0x56633a, r2=.05, seg=12, bevel=0); m.cyl(.05, .07, (0, .695, z), 0x56633a, seg=12, bevel=.004); m.cyl(.05, .2, (0, .83, z), 0x56633a, r2=.008, seg=12, bevel=0)
-    return meta(m, mz=.93, bz=z, top=.07, ry=.0, gr=[.192, -.054], gl=[-.008, -.054], hands='rifle')
+    irons(name[2:], .112, (.0, .058, 'peep'), (.4, .058, 'ears'))
+    return meta(m, za=.112, mz=.93, bz=z, top=.07, ry=.0, gr=[.192, -.054], gl=[-.008, -.054], hands='rifle')
 
 def besta(name):
     m = Model(name)
     m.prism([(-.1, -.03), (-.1, .016, .006), (.42, .016, .004), (.42, -.014, .006), (.1, -.03)], .036, col=W, mat=TINTA, bevel=.006, seg=2)
-    stock(m, 'skel', -.1, col=W, mat=TINTA); grip(m, -.06, -.03, POLY); guard(m, -.03, .03, -.032, drop=.036)
+    stock(m, 'skel', -.1); grip(m, -.06, -.03, POLY); guard(m, -.03, .03, -.032, drop=.036)
     for sx in (-1, 1):
         m.prism(strip([(sx * .02, .43), (sx * .12, .425), (sx * .24, .37), (sx * .31, .27)], .016, r=.08, n=4), .022, (0, 0, .004), col=DRK, bevel=.004, seg=1, top=True)
         m.cyl(.014, .012, (sx * .31, .27, .004), STEEL, axis='z', seg=10, bevel=.002); m.tube([(sx * .31, .27, .012), (0, .09, .022)], .0018, 0xd8d8d0, seg=4)
     m.box((.06, .04, .03), (0, .43, .0), DRK, bevel=.006); m.torus(.035, .005, (0, .46, -.005), DRK, axis='x', seg=10, rseg=4, d=1)
     m.cyl(.004, .4, (0, .29, .022), 0xc9ccd0, seg=6, bevel=0); m.cyl(.007, .03, (0, .5, .022), 0x2a2c2f, r2=.001, seg=6, bevel=0)
-    top = rail(m, -.06, .08, .016)
-    return meta(m, mz=.52, bz=.022, top=top, ry=.0, uy=.2, uz=-.024, gr=[-.068, -.084], gl=[.2, -.024], hands='rifle')
+    top = rail(m, -.06, .08, .016); irons(name[2:], top + .032, (-.045, top, 'peep'), (.41, .015, 'ears'))
+    return meta(m, za=top + .032, mz=.52, bz=.022, top=top, ry=.0, uy=.2, uz=-.024, gr=[-.068, -.084], gl=[.2, -.024], hands='rifle')
 
 def rotativa(name):
     m = Model(name)
@@ -330,7 +353,8 @@ def rotativa(name):
     m.box((.13, .16, .15), (-.1, -.03, -.06), OLIVE, bevel=.012, seg=2); m.box((.06, .05, .02), (-.03, -.02, .03), 0xb08a3a, bevel=.004, d=1)
     m.prism(strip([(-.1, .06), (-.09, .12), (.06, .12), (.07, .06)], .018, r=.02), .022, col=DRK, bevel=.005, seg=1)
     grip(m, -.14, -.045, POLY); m.box((.03, .08, .04), (0, -.2, -.01), DRK, bevel=.008, seg=2)
-    return meta(m, mz=.72, bz=0., top=.125, ry=.0, gr=[-.148, -.1], gl=[-.01, .13], hands='rifle')
+    irons(name[2:], .155, (-.07, .127, 'peep'), (.04, .127, 'ears'))
+    return meta(m, za=.155, mz=.72, bz=0., top=.125, ry=.0, gr=[-.148, -.1], gl=[-.01, .13], hands='rifle')
 
 def guns():
     ar('g_rifle'); ar('g_burst', bar=.26, hg=.24, carry=True, classic=True); ar('g_dmr', bar=.36, hg=.32, mag='straight', stk='fixed')
@@ -340,15 +364,25 @@ def guns():
 
 # ------------------------------------------------------------------ acessórios (origem no ponto de encaixe)
 def attach():
-    m = Model('a_reddot'); m.box((.026, .05, .012), (0, 0, .006), DRK, bevel=.003)
-    for sx in (-1, 1): m.box((.004, .014, .03), (sx * .015, .012, .027), DRK, bevel=.0015)
-    m.box((.034, .014, .004), (0, .012, .043), DRK, bevel=.0015)
-    m.box((.02, .02, .008), (0, -.014, .016), DRK, bevel=.003); m.build(ao=.03)
-    m = Model('a_holo'); m.box((.04, .075, .02), (0, 0, .01), DRK, bevel=.004)
-    for sx in (-1, 1): m.box((.004, .016, .036), (sx * .02, .022, .038), DRK, bevel=.0015); m.box((.004, .05, .012), (sx * .02, -.004, .05), DRK, bevel=.0015, rot=(-28, 0, 0), d=1)
-    m.box((.044, .016, .004), (0, .022, .058), DRK, bevel=.0015); m.cyl(.008, .04, (0, -.03, .026), BLK, axis='x', seg=8, bevel=.002); m.build(ao=.03)
-    m = Model('a_acog'); m.box((.024, .08, .012), (0, 0, .006), DRK, bevel=.003); m.cyl(.017, .1, (0, 0, .034), DRK, seg=10, bevel=.003); m.cyl(.021, .034, (0, .06, .034), DRK, seg=10, bevel=.003)
-    m.cyl(.019, .03, (0, -.06, .034), DRK, seg=10, bevel=.004); m.box((.006, .08, .005), (0, .01, .053), 0xd03a22, bevel=.0015); m.cyl(.019, .003, (0, .0775, .034), 0x35608a, seg=10, bevel=0); m.cyl(.016, .003, (0, -.0755, .034), 0x1b2c3d, seg=10, bevel=0); m.build(ao=.03)
+    # janela aberta: o vidro e o ponto são desenhados pelo jogo (gfx-armas.js), no centro da janela
+    def win(m, w, h, y, zc, depth, t, r=.006, z0=None):
+        a, b = w / 2 + t / 2, h / 2 + t / 2
+        if CFG['low']:
+            if t > .002:
+                for sx in (-1, 1): m.box((.003, depth, h), (sx * a, y, zc), ANOD, bevel=0)
+                m.box((w + .006, depth, .003), (0, y, zc + b), ANOD, bevel=0)
+            return
+        m.prism(strip([(0, zc - b), (a, zc - b), (a, zc + b), (-a, zc + b), (-a, zc - b), (0, zc - b)], t, r=r, n=4), depth, (0, y, 0), col=ANOD, bevel=min(.0008, t * .3), seg=1, rot=(0, 0, 90))
+    m = Model('a_reddot'); m.box((.025, .052, .009), (0, 0, .0045), ANOD, bevel=.002); m.box((.03, .046, .009), (0, 0, .0125), ANOD, bevel=.003, seg=2)
+    win(m, .029, .025, .008, .034, .024, .0021); m.box((.012, .012, .005), (0, -.012, .0185), ANOD, bevel=.0015, d=1); m.cyl(.0065, .008, (.0175, -.006, .0135), DRK, axis='x', seg=12, bevel=.0015, d=1); m.cyl(.0035, .03, (-.002, .016, .005), DRK, axis='x', seg=8, d=1); m.build(ao=.03)
+    m = Model('a_holo'); m.box((.03, .085, .008), (0, 0, .004), ANOD, bevel=.002); m.box((.041, .088, .014), (0, -.002, .0135), POLY, bevel=.004, seg=2)
+    win(m, .038, .030, .020, .040, .012, .0022, r=.007); win(m, .0432, .0345, .022, .0405, .026, .0016, r=.009)
+    for sx in (-1, 1): m.cyl(.0042, .004, (sx * .009, -.047, .014), DRK, seg=10, bevel=.001, d=1); m.box((.0025, .03, .008), (sx * .0215, -.012, .0225), ANOD, bevel=.0008, d=1)
+    m.cyl(.006, .046, (0, -.028, .0055), DRK, axis='x', seg=10, bevel=.0015, d=1); m.build(ao=.03)
+    m = Model('a_acog'); m.box((.022, .07, .012), (0, 0, .006), ANOD, bevel=.002); m.box((.014, .05, .01), (0, 0, .015), ANOD, bevel=.002)
+    if CFG['low']: m.cyl(.02, .13, (0, .0, .036), ANOD, seg=12, bevel=0); m.cyl(.0245, .04, (0, .066, .036), ANOD, seg=12, bevel=0)
+    else: m.lathe([(.0215, -.07), (.0215, -.046), (.0188, -.036), (.0188, .028), (.0245, .046), (.0245, .086), (.0222, .086), (.0215, .05), (.0168, .03), (.0168, -.036), (.0192, -.07)], (0, 0, .036), ANOD, seg=28)
+    m.box((.004, .07, .003), (0, .02, .0565), 0xd03a22, bevel=.0008); m.cyl(.007, .01, (.022, .0, .036), DRK, axis='x', seg=12, bevel=.0015); m.cyl(.007, .008, (0, -.012, .0565), DRK, axis='z', seg=12, bevel=.0015, d=1); m.build(ao=.03)
     m = Model('a_scope4'); scope(m, 0, .036, .22, .015, zbase=0); m.build(ao=.03)
     m = Model('a_scope6'); scope(m, 0, .042, .32, .018, zbase=0); m.build(ao=.03)
     m = Model('a_sil'); m.cyl(.02, .2, (0, .1, 0), DRK, seg=12, bevel=.004)
@@ -369,27 +403,55 @@ def attach():
     m = Model('a_coronha'); m.box((.05, .05, .11), (0, -.02, -.04), 0x101112, bevel=.012, seg=2); m.build(ao=.03)
 
 # ------------------------------------------------------------------ mãos com luva (origem no punho / no ponto de apoio)
+def glove(c, n):         # couro mais claro na palma e nas pontas, tecido escuro no dorso
+    return (hx(GLVP), LUVA) if math.sin(c.x * 90 + 1) * .3 + n.y * .4 + n.x * .5 < -.35 else (hx(GLV), LUVA)
+def strap(m, a, b, r):   # tira de velcro no punho
+    a, b = Vector(a), Vector(b); d = (b - a).normalized(); c = a.lerp(b, .5); e = d.to_track_quat('Z', 'Y').to_euler()
+    m.torus(r, .0045, c, POLY, seg=18, rseg=5, rot=tuple(math.degrees(k) for k in e)); m.torus(r - .001, .0032, c + d * .012, GLV, seg=18, rseg=5, rot=tuple(math.degrees(k) for k in e))
+def pads(m, pts, r=.0095, out=(1, 0, 0)):
+    for p, q in pts:
+        p, q = Vector(p), Vector(q); d = (q - p); o = Vector(out); o = (o - d.normalized() * o.dot(d.normalized())).normalized(); M = Matrix((d.normalized().cross(o), d.normalized(), o)).transposed().to_euler()
+        m.box((r * 1.7, d.length * .72, .006), (p + q) / 2 + o * (r + .0015), POLY, bevel=.0026, seg=2, rot=tuple(math.degrees(k) for k in M))
+def fist(name, yb, yf, w, lean, trig):
+    """mão direita fechada num punho vertical; seção do punho: y de yb a yf, meia largura w; lean = inclinação"""
+    m = Model(name); caps = []; pd = []; x = w + .012
+    for i in range(0 if not trig else 1, 4):
+        z = .028 - i * .0232; s = lean * z; r = .0126 - .0006 * i; e = -.004 * (i == 3)
+        P = [(x + .003, yb + .012 + s, z + .004), (x + .002, yf + .002 + s + e, z), (x - .010, yf + .0125 + s + e, z - .001), (-x + .012, yf + .012 + s + e, z - .002), (-x + .001, yf - .004 + s, z - .002), (-x + .004, yf - .022 + s, z - .001)]
+        caps.append([(p, r * (1 if k < 4 else .93)) for k, p in enumerate(P)]); pd.append((P[0], P[1]))
+    if trig:              # indicador no gatilho
+        P = [(x + .003, yb + .02, .032), (x + .002, yf + .012, .036), (x - .002, yf + .038, .037), (x - .016, yf + .056, .036)]
+        caps.append([(p, .0122 - .0005 * k) for k, p in enumerate(P)]); pd.append((P[0], P[1]))
+    caps.append([((.012, yb - .014, .012), .0165), ((-.014, yb - .012, .034), .0145), ((-x + .001, yb + .012, .043), .0128), ((-x, yb + .042, .041), .0112)])      # polegar
+    for a, b, r in (((x - .002, yb + .006, .026), (x - .004, yb + .0, -.048), .0165), ((x - .012, yb - .012, .024), (x - .012, yb - .012, -.052), .0185), ((.004, yb - .016, .014), (.006, yb - .018, -.046), .0155)): caps.append([(a, r), (b, r)])
+    caps.append([((x - .012, yb - .016, -.02), .027), ((x + .012, yb - .056, -.048), .0275), ((x + .022, yb - .078, -.062), .029)])
+    m.organic(caps, glove, tris=1500); pads(m, pd)
+    a, b = (x + .010, yb - .052, -.045), (x + .022, yb - .078, -.062); strap(m, a, b, .0295)
+    return m, (x + .017, yb - .067, -.055)
 def hands():
-    m = Model('h_r')
-    m.box((.04, .1, .095), (.028, -.012, -.005), GLV, bevel=.016, seg=2, rot=(-14, 0, 0)); m.box((.075, .042, .06), (.0, -.052, .03), GLV, bevel=.016, seg=2, rot=(-14, 0, 0))
-    for i in range(3):
-        m.box((.082, .03, .0245), (-.004, .036 - i * .007, .002 - i * .026), GLV, bevel=.01, seg=2); m.box((.022, .05, .0245), (-.036, .012 - i * .007, .002 - i * .026), GLV, bevel=.009, seg=2)
-    m.box((.022, .085, .022), (.03, .056, .034), GLV, bevel=.009, seg=2, rot=(4, 0, -4)); m.box((.024, .075, .026), (-.034, .0, .036), GLV, bevel=.01, seg=2, rot=(8, 0, 6))
-    m.box((.03, .05, .03), (.036, -.012, .03), 0x2c2e31, bevel=.01, seg=2, d=1)
-    m.tube([(.028, -.05, -.016), (.05, -.1, -.04)], .047, GLV, seg=10, r2=.049); m.tube([(.048, -.096, -.038), (.085, -.19, -.085), (.19, -.46, -.22)], .045, SLV, seg=10, r2=.062)
-    m.build(ao=.04)
-    m = Model('h_l')
-    m.box((.085, .105, .036), (0, 0, -.022), GLV, bevel=.014, seg=2)
-    for i in range(4): m.box((.026, .0235, .07), (.048, -.036 + i * .0245, .012), GLV, bevel=.01, seg=2, rot=(0, -12, 0))
-    m.box((.026, .07, .028), (-.05, .012, .008), GLV, bevel=.011, seg=2, rot=(0, 14, 8))
-    m.tube([(-.008, -.045, -.03), (-.04, -.1, -.06)], .046, GLV, seg=10, r2=.048); m.tube([(-.038, -.096, -.058), (-.1, -.2, -.12), (-.27, -.44, -.27)], .045, SLV, seg=10, r2=.062)
-    m.build(ao=.04)
-    m = Model('h_l2')      # mão de apoio na pistola: envolve a direita pela esquerda
-    m.box((.036, .09, .09), (-.034, .0, -.012), GLV, bevel=.015, seg=2, rot=(-14, 0, 0))
-    for i in range(4): m.box((.07, .028, .0235), (-.004, .046 - i * .006, .014 - i * .025), GLV, bevel=.01, seg=2)
-    m.box((.024, .08, .026), (-.036, .04, .04), GLV, bevel=.01, seg=2, rot=(6, 0, 2))
-    m.tube([(-.034, -.04, -.03), (-.06, -.09, -.055)], .046, GLV, seg=10, r2=.048); m.tube([(-.058, -.086, -.053), (-.11, -.19, -.1), (-.27, -.44, -.24)], .045, SLV, seg=10, r2=.062)
-    m.build(ao=.04)
+    if CFG['low']: return      # só existe em 1ª pessoa, sempre detalhada
+    m, w = fist('h_r', -.05, .017, .017, .36, True)
+    m.sleeve([w, (.085, -.19, -.1), (.19, -.46, -.24)], .038, .062, SLV, seed=1); m.build(ao=.03, k_ao=.5)
+    m, w = fist('h_lv', -.0165, .0165, .0165, 0, False)      # punho vertical: espelhada pelo jogo; origem no meio do punho
+    m.sleeve([w, (.09, -.16, -.1), (.24, -.42, -.24)], .038, .062, SLV, seed=4); m.build(ao=.03, k_ao=.5)
+    m = Model('h_l'); caps = []; pd = []; R = .041; zc = .029      # mão de apoio por baixo do guarda-mão
+    for i in range(4):
+        y = -.034 + i * .0238; r = .0122 if i else .0113; k = R + (.002 if i in (1, 2) else 0); P = [(k * math.sin(math.radians(a)), y + .004 * n, zc - k * math.cos(math.radians(a))) for n, a in enumerate((8, 48, 84, 112, 134))]
+        caps.append([(p, r * (1 - .03 * n)) for n, p in enumerate(P)]); pd.append((P[1], P[2]))
+    caps.append([((-.022, -.036, -.016), .0165), ((-.041, -.008, .006), .0142), ((-.0435, .02, .024), .0125), ((-.040, .044, .034), .0112)])
+    for a, b, r in (((-.016, -.034, -.022), (-.012, .032, -.021), .0165), ((.006, -.034, -.0245), (.006, .036, -.0245), .015), ((-.024, -.03, -.018), (-.024, .012, -.014), .015)): caps.append([(a, r), (b, r)])
+    caps.append([((-.012, -.034, -.024), .025), ((-.028, -.076, -.046), .0265), ((-.04, -.1, -.06), .029)])
+    m.organic(caps, glove, tris=1500); pads(m, pd, out=(1, 0, -.4)); strap(m, (-.026, -.072, -.044), (-.04, -.1, -.06), .0295)
+    m.sleeve([(-.034, -.088, -.053), (-.1, -.2, -.125), (-.27, -.44, -.28)], .038, .062, SLV, seed=2); m.build(ao=.03, k_ao=.5)
+    m = Model('h_l2'); caps = []; pd = []      # mão de apoio na pistola: envolve a direita pela esquerda
+    for i in range(4):
+        z = .014 - i * .0232; s = .36 * z; P = [(-.044, -.03 + s, z + .004), (-.046, .018 + s, z), (-.024, .0535 + s, z), (.014, .056 + s, z - .001), (.041, .038 + s, z - .002), (.045, .016 + s, z - .001)]
+        caps.append([(p, .0123 - .0004 * n) for n, p in enumerate(P)]); pd.append((P[0], P[1]))
+    caps.append([((-.04, -.036, .02), .0155), ((-.036, .0, .038), .0138), ((-.031, .034, .041), .012), ((-.028, .056, .041), .0108)])
+    for a, b, r in (((-.043, -.034, .012), (-.044, -.044, -.05), .018), ((-.034, -.046, .006), (-.036, -.056, -.044), .016)): caps.append([(a, r), (b, r)])
+    caps.append([((-.042, -.044, -.022), .026), ((-.056, -.078, -.044), .0268), ((-.068, -.1, -.058), .029)])
+    m.organic(caps, glove, tris=1500); pads(m, pd, out=(-1, 0, 0)); strap(m, (-.054, -.076, -.042), (-.068, -.1, -.058), .0295)
+    m.sleeve([(-.062, -.09, -.051), (-.12, -.2, -.105), (-.28, -.45, -.25)], .038, .062, SLV, seed=3); m.build(ao=.03, k_ao=.5)
 
 # ------------------------------------------------------------------ objetos de cenário (metros; base no chão, frente em +Y)
 def wheel(m, x, y, r=.33, w=.22, hub=0xa9aeb4):
@@ -558,6 +620,8 @@ def props():
 
 for low in (False, True):
     CFG['low'] = low; guns(); attach(); hands(); props()
+for o in list(bpy.context.scene.collection.objects):       # sobras repetidas do p_tire (nome com .001): nunca foram usadas
+    if '.' in o.name: bpy.data.objects.remove(o)
 tot = {}
 for o in bpy.context.scene.collection.objects: tot[o.name] = len(o.data.polygons)
 print('TRIS ' + ' '.join('%s=%d' % kv for kv in sorted(tot.items())))

@@ -898,18 +898,19 @@ const MDL = { ok: false, o: {}, wait: [], remap: false };
 const _mc = new THREE.Color();
 function mdlGeo(m) {
   const g = m.geometry, P = g.attributes.position, N = g.attributes.normal, C = g.attributes.color, n = P.count, v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(m.matrixWorld);
-  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), am = new Uint8Array(n * 4);      // am: classe, desgaste, rugosidade, metal (gfx-armas.js)
   for (let i = 0; i < n; i++) {
     v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); pos[i * 3] = v.x; pos[i * 3 + 1] = v.y; pos[i * 3 + 2] = v.z;
     v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor[i * 3] = v.x; nor[i * 3 + 1] = v.y; nor[i * 3 + 2] = v.z;
     if (C) { _mc.setRGB(C.getX(i), C.getY(i), C.getZ(i)).convertSRGBToLinear(); col[i * 3] = _mc.r; col[i * 3 + 1] = _mc.g; col[i * 3 + 2] = _mc.b; } else   // o gerador grava a cor hexadecimal direto (sRGB)
       col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = 1;
+    const k = C && C.itemSize > 3 ? Math.round(C.getW(i) * 255) : 255, c = k >> 4, q = GFX.ARMA_CLASSES[c] || [.6, 0]; am[i * 4] = c; am[i * 4 + 1] = k & 15; am[i * 4 + 2] = q[0] * 255; am[i * 4 + 3] = q[1] * 255;
   }
-  return { pos, nor, col, idx: g.index ? Array.from(g.index.array) : Array.from({ length: n }, (_, i) => i) };
+  return { pos, nor, col, am, idx: g.index ? Array.from(g.index.array) : Array.from({ length: n }, (_, i) => i) };
 }
 function mdlLoad() {
   if (!THREE.GLTFLoader || window.__noMdl) return;
-  new THREE.GLTFLoader().load('assets/modelos/modelos.glb?v=14', g => {
+  new THREE.GLTFLoader().load('assets/modelos/modelos.glb?v=16', g => {
     g.scene.updateMatrixWorld(true);
     g.scene.children.forEach(n => { const o = { meta: n.userData || {}, t: null, f: null }; n.traverse(m => { if (m.isMesh) o[m.material && m.material.name === 'Tinta' ? 't' : 'f'] = mdlGeo(m); }); MDL.o[n.name] = o; });
     MDL.ok = true; MDL.wait.splice(0).forEach(f => { try { f(); } catch (e) { console.warn(e); } });
@@ -917,11 +918,12 @@ function mdlLoad() {
 }
 // junta peças numa malha só. item: [nome, matriz ou null, cor da tinta ou null]
 const _bm3 = new THREE.Matrix3(), _bv = new THREE.Vector3(), _bc = new THREE.Color();
-function mdlBuild(items) {
+function mdlBuild(items, arma) {
   let vc = 0, ic = 0; const L = [];
   items.forEach(([name, mat, tint]) => { const o = MDL.o[name]; if (!o) return; [o.t, o.f].forEach((p, k) => { if (!p) return; L.push([p, mat, k === 0 ? tint : null]); vc += p.pos.length / 3; ic += p.idx.length; }); });
-  const pos = new Float32Array(vc * 3), nor = new Float32Array(vc * 3), col = new Float32Array(vc * 3), idx = vc > 65535 ? new Uint32Array(ic) : new Uint16Array(ic); let vo = 0, io = 0;
+  const pos = new Float32Array(vc * 3), nor = new Float32Array(vc * 3), col = new Float32Array(vc * 3), idx = vc > 65535 ? new Uint32Array(ic) : new Uint16Array(ic), am = arma ? new Uint8Array(vc * 4) : null; let vo = 0, io = 0;
   L.forEach(([p, mat, tint]) => {
+    if (am) am.set(p.am, vo * 4);
     const n = p.pos.length / 3; let flip = false, r = 1, g = 1, b = 1;
     if (mat) { _bm3.getNormalMatrix(mat); flip = mat.determinant() < 0; }
     if (tint != null) { _bc.set(tint); r = _bc.r; g = _bc.g; b = _bc.b; }
@@ -935,22 +937,26 @@ function mdlBuild(items) {
     vo += n; io += p.idx.length;
   });
   const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  if (am) geo.setAttribute('amat', new THREE.BufferAttribute(am, 4));
   geo.setIndex(new THREE.BufferAttribute(idx, 1)); geo.computeBoundingSphere(); geo.computeBoundingBox(); return geo;
 }
 // arma modelada. hi: 0 = leve (3ª pessoa, chão), 1 = detalhada com as mãos (1ª pessoa), 2 = detalhada sem mãos (vitrine)
-const VMMAT = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 34, specular: 0x4a4e55 }), GEOC = new Map(), DOTG = new THREE.BoxGeometry(.007, .007, .004);
+const VMMAT = GFX.arma, GEOC = new Map(), GLASSG = {}, FLIPX = new THREE.Matrix4().makeScale(-1, 1, 1);
+const GLASS = { reddot: [.029, .025, .034, .008], holo: [.038, .030, .040, .020], acog: [.041, .041, .036, .05] };      // vidro: largura, altura, altura do centro sobre o trilho, avanço
 const _bt = (x, yb, zb) => new THREE.Matrix4().makeTranslation(x, zb, -yb);          // Blender (x, frente, cima) -> jogo
 function gunMdl(kind, col, parts, hi) {
   _bc.set(col).convertLinearToSRGB(); const tint = new THREE.Color(_bc.r * .86 + .075, _bc.g * .86 + .078, _bc.b * .86 + .082).convertSRGBToLinear();   // aço escuro, mas sem virar uma mancha preta
-  const pre = hi ? '' : 'L', Mt = MDL.o['g_' + kind].meta, g = new THREE.Group(), W = WEAP[kind] || {}, it = [[pre + 'g_' + kind, null, tint]], dots = [];
-  let mz = Mt.mz, aim = Mt.top + .013; const top = Mt.top, ry = Mt.ry || 0, bz = Mt.bz || 0;
+  const pre = hi ? '' : 'L', Mt = MDL.o['g_' + kind].meta, g = new THREE.Group(), W = WEAP[kind] || {}, it = [[pre + 'g_' + kind, null, tint]]; let glass = null, adsZ = 0;
+  let mz = Mt.mz, aim = W.melee ? .3 : Mt.za || Mt.top + .013; const top = Mt.top, ry = Mt.ry || 0, bz = Mt.bz || 0;
   if (!W.melee) {
     const s = parts.sight || 'iron';
-    if (s === 'reddot') { it.push([pre + 'a_reddot', _bt(0, ry, top)]); aim = top + .03; dots.push([0, aim, -(ry + .012)]); }
-    else if (s === 'holo') { it.push([pre + 'a_holo', _bt(0, ry, top)]); aim = top + .04; dots.push([0, aim, -(ry + .022)]); }
-    else if (s === 'acog') { it.push([pre + 'a_acog', _bt(0, ry, top)]); aim = top + .034; }
+    if (s === 'reddot') { it.push([pre + 'a_reddot', _bt(0, ry, top)]); glass = s; }
+    else if (s === 'holo') { it.push([pre + 'a_holo', _bt(0, ry, top)]); glass = s; }
+    else if (s === 'acog') { it.push([pre + 'a_acog', _bt(0, ry, top)]); glass = s; adsZ = .1; }
     else if (s === 'scope4' && !W.scope) { it.push([pre + 'a_scope4', _bt(0, ry, top)]); aim = top + .036; }
     else if (s === 'scope6' && !W.scope) { it.push([pre + 'a_scope6', _bt(0, ry, top)]); aim = top + .042; }
+    else if (hi && MDL.o['i_' + kind]) it.push(['i_' + kind, null]);      // mira de ferro: peça à parte, some quando há óptica
+    if (glass) aim = top + GLASS[glass][2];
     const b = parts.barrel;
     if (b === 'sil') { it.push([pre + 'a_sil', _bt(0, mz, bz)]); mz += .2; } else if (b === 'comp') { it.push([pre + 'a_comp', _bt(0, mz, bz)]); mz += .07; } else if (b === 'longo') { it.push([pre + 'a_longo', _bt(0, mz, bz)]); mz += .2; }
     if (Mt.mb) { if (parts.mag === 'ext' && kind !== 'shotgun' && kind !== 'revolver') it.push([pre + 'a_ext', _bt(0, Mt.mb[0], Mt.mb[1] + .012)]); else if (parts.mag === 'tambor') it.push([pre + 'a_tambor', _bt(0, Mt.mb[0], Mt.mb[1] + .07)]); }
@@ -961,14 +967,14 @@ function gunMdl(kind, col, parts, hi) {
   }
   if (hi === 1 && Mt.hands && Mt.gr) {
     const gr = Mt.gr, gl = Mt.gl || gr, H = Mt.hands, dx = Mt.dx || 0;
-    if (H === 'dual') { it.push(['h_r', _bt(dx, gr[0], gr[1])]); it.push(['h_r', _bt(-dx, gr[0], gr[1]).multiply(new THREE.Matrix4().makeScale(-1, 1, 1))]); }
-    else { it.push(['h_r', _bt(0, gr[0], gr[1])]); if (H === 'rifle') it.push(['h_l', _bt(0, gl[0], gl[1] - (parts.grip === 'vert' ? .07 : 0))]); else if (H === 'pistol') it.push(['h_l2', _bt(0, gl[0], gl[1])]); }
+    if (H === 'dual') { it.push(['h_r', _bt(dx, gr[0], gr[1])]); it.push(['h_r', _bt(-dx, gr[0], gr[1]).multiply(FLIPX)]); }
+    else { it.push(['h_r', _bt(0, gr[0], gr[1])]); if (H === 'rifle') it.push(kind === 'rpg' ? ['h_r', _bt(0, gl[0], gl[1]).multiply(FLIPX)] : parts.grip === 'vert' && Mt.uy != null ? ['h_lv', _bt(0, Mt.uy, Mt.uz - .058).multiply(FLIPX)] : ['h_l', _bt(0, gl[0], gl[1] - (parts.grip === 'angle' ? .03 : 0))]); else if (H === 'pistol') it.push(['h_l2', _bt(0, gl[0], gl[1])]); }
   }
   const key = kind + '|' + col + '|' + hi + '|' + JSON.stringify(parts); let geo = GEOC.get(key);
-  if (!geo) { geo = mdlBuild(it); if (GEOC.size < 160) GEOC.set(key, geo); }
-  g.add(new THREE.Mesh(geo, hi ? VMMAT : VCMAT));
-  dots.forEach(d => { const m = new THREE.Mesh(DOTG, dotMat); m.position.set(d[0], d[1], d[2]); g.add(m); });
-  const muzzle = new THREE.Object3D(); muzzle.position.set(0, bz, -mz); g.add(muzzle); g.userData.muzzle = muzzle; g.userData.aimY = aim; g.userData.mdl = true;
+  if (!geo) { geo = mdlBuild(it, true); if (GEOC.size < 160) GEOC.set(key, geo); }
+  g.add(new THREE.Mesh(geo, VMMAT));
+  if (glass && hi) { const q = GLASS[glass], m = new THREE.Mesh(GLASSG[glass] || (GLASSG[glass] = new THREE.PlaneGeometry(q[0], q[1])), GFX.vidroMira(glass)); m.position.set(0, top + q[2], -(ry + q[3])); m.raycast = () => { }; g.add(m); }
+  const muzzle = new THREE.Object3D(); muzzle.position.set(0, bz, -mz); g.add(muzzle); g.userData.muzzle = muzzle; g.userData.aimY = aim; g.userData.adsZ = adsZ; g.userData.mdl = true;
   return g;
 }
 function gunModel(kind, col = 0x1e1f1c, parts = {}, hi = 0) {
@@ -3102,7 +3108,7 @@ function syncLocalCam(p, t, dt) {
   const run = p.sprint ? 1 : 0, a = p.ads, hl = p.healT > 0 ? .35 : 0, ml = p.meleeT > 0 ? Math.sin((.3 - p.meleeT) / .3 * Math.PI) : 0;
   const ay = vm.userData.aimY != null ? -vm.userData.aimY * .6 : -.15;      // com modelo: a linha de mira sobe até o centro da tela
   const vo = window.__vmo || (vm.userData.mdl ? VMO : VMO0);
-  vm.position.set(vo[0] * (1 - a) + Math.cos(p.bob * .5) * .012 * (1 - a) + run * .05 - ml * .15, vo[1] + (ay - vo[1]) * a + Math.abs(Math.sin(p.bob * .5)) * .012 * (1 - a * .8) - sw - rl - run * .06 - hl - (p.throwT > 0 ? .3 : 0), vo[2] + p.kickBack + a * .06 - ml * .2);
+  vm.position.set(vo[0] * (1 - a) + Math.cos(p.bob * .5) * .012 * (1 - a) + run * .05 - ml * .15, vo[1] + (ay - vo[1]) * a + Math.abs(Math.sin(p.bob * .5)) * .012 * (1 - a * .8) - sw - rl - run * .06 - hl - (p.throwT > 0 ? .3 : 0), vo[2] + p.kickBack + a * (.06 + (vm.userData.adsZ || 0)) - ml * .2);
   vm.rotation.set(-rl * 1.5 + p.kickBack * 2 - run * .5, run * .7 + ml * .8, rl * .6);
   vm.visible = p.alive && !(W.scope && a > .7) && !(W.zoom <= 20 && a > .7) && !p.onLadder && !p.zip;
   p.hg.visible = p.throwT > .2; if (p.hg.visible) p.hg.position.set(-.2, -.25 + (p.throwT - .2), -.5 - (.5 - p.throwT));
