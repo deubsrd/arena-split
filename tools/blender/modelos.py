@@ -90,8 +90,8 @@ def irons(gun, za, rear, front, w=1.):
         for sx in (-1, 1): m.prism([(ry - .006, rz + .004), (ry + .008, rz + .004), (ry + .003, za - R * .62), (ry - .002, za - R * .62)], .0022, x=sx * .0098, col=DRK, bevel=.0004, seg=1)
         m.torus(R, .0013, (0, ry, za), DRK, axis='y', seg=26, rseg=6); m.cyl(.0045, .005, (.0135 * w, ry, rz + .0045), DRK, axis='x', seg=10, d=1)
     elif rk == 'notch':     # chapa com entalhe em U
-        m.box((.021 * w, .012, .006), (0, ry, rz + .003), DRK, bevel=.0012); m.box((.018 * w, .0035, max(.002, za - .0095 - rz)), (0, ry, (rz + za - .0095) / 2), DRK, bevel=.0006)
-        for sx in (-1, 1): m.box((.0036 * w, .0035, .0105), (sx * .0072 * w, ry, za - .0052), DRK, bevel=.0006)
+        m.box((.0225 * w, .012, .004), (0, ry, rz + .002), DRK, bevel=.0012); m.box((.018 * w, .0035, max(.002, za - .0145 - rz)), (0, ry, (rz + za - .0145) / 2), DRK, bevel=.0006)
+        for sx in (-1, 1): m.box((.003 * w, .0035, .0155), (sx * .0092 * w, ry, za - .0077), DRK, bevel=.0006)
     # massa: poste de 2 mm com a ponta na linha de visada
     h = za - .0007 - fz
     if fk != 'bead': m.box((.012, .02, .007), (0, fy, fz + .0035), DRK, bevel=.0012)
@@ -354,7 +354,7 @@ def rotativa(name):
     m.prism(strip([(-.1, .06), (-.09, .12), (.06, .12), (.07, .06)], .018, r=.02), .022, col=DRK, bevel=.005, seg=1)
     grip(m, -.14, -.045, POLY); m.box((.03, .08, .04), (0, -.2, -.01), DRK, bevel=.008, seg=2)
     irons(name[2:], .155, (-.07, .127, 'peep'), (.04, .127, 'ears'))
-    return meta(m, za=.155, mz=.72, bz=0., top=.125, ry=.0, gr=[-.148, -.1], gl=[-.01, .13], hands='rifle')
+    return meta(m, za=.155, mz=.72, bz=0., top=.125, ry=.0, gr=[-.148, -.1], gl=[.2, -.057], hands='rifle')
 
 def guns():
     ar('g_rifle'); ar('g_burst', bar=.26, hg=.24, carry=True, classic=True); ar('g_dmr', bar=.36, hg=.32, mag='straight', stk='fixed')

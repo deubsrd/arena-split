@@ -13,7 +13,7 @@ const T = G.THREE, GFX = G.GFX;
 const CL = GFX.ARMA_CLASSES = [
   [.46, .35],   // 0 receptor pintado / anodizado (recebe a cor da arma)
   [.40, .85],   // 1 aço fosfatizado
-  [.24, 1],     // 2 aço polido
+  [.36, 1],     // 2 aço polido
   [.60, 0],     // 3 polímero
   [.42, 0],     // 4 madeira envernizada
   [.88, 0],     // 5 borracha
