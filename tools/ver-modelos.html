@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><title>Modelos</title><style>body{margin:0;background:#8fa3b5}canvas{display:block}</style>
+<body><script src="../lib/three.min.js"></script><script src="../lib/GLTFLoader.js"></script>
+<script>
+// visualizador dos modelos: ?so=g_ (armas) | p_ (objetos) | nome; ?cam=x,y,z,tx,ty,tz
+const q = new URLSearchParams(location.search), so = q.get('so') || '';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); document.body.appendChild(r.domElement);
+r.outputEncoding = THREE.sRGBEncoding;
+const sc = new THREE.Scene(); sc.background = new THREE.Color(0x9fb2c2);
+sc.add(new THREE.HemisphereLight(0xdfe9f5, 0x6a6258, .95)); const d = new THREE.DirectionalLight(0xfff2dc, 1.0); d.position.set(4, 8, 5); sc.add(d);
+const cam = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, .02, 400);
+const tinta = c => new THREE.MeshLambertMaterial({ vertexColors: true, color: c }), fixo = new THREE.MeshLambertMaterial({ vertexColors: true });
+const cores = [0x2a2d31, 0x8a2a22, 0x2c5a8a, 0xd8d4c8, 0x3d5a34, 0xc49a2a];
+new THREE.GLTFLoader().load('../assets/modelos/modelos.glb', g => {
+  const os = g.scene.children.filter(o => o.name.startsWith(so) || o.name === so); let i = 0, x = 0, maxd = 0, z = 0;
+  const arma = so.startsWith('g'), cols = +q.get('cols') || (arma ? 4 : 4);
+  os.forEach(o => {
+    o.traverse(m => { if (m.isMesh) m.material = m.material.name === 'Tinta' ? tinta(cores[i % cores.length]) : fixo; });
+    const b = new THREE.Box3().setFromObject(o), s = b.getSize(new THREE.Vector3());
+    const gx = arma ? 1.1 : 7, gz = arma ? .55 : 14;
+    o.position.set((i % cols) * gx, 0, -Math.floor(i / cols) * gz); if (arma) { o.rotation.y = Math.PI / 2; o.position.y = -Math.floor(i / cols) * .42; o.position.z = 0; }
+    sc.add(o); i++;
+  });
+  const c = (q.get('cam') || (arma ? '1.6,-.5,3.4,1.6,-.6,0' : '10,9,16,10,0,-8')).split(',').map(Number);
+  cam.position.set(c[0], c[1], c[2]); cam.lookAt(c[3], c[4], c[5]); r.render(sc, cam);
+  let t = 0; g.scene.traverse(m => { if (m.isMesh) t += m.geometry.index.count / 3; }); window.__ok = { n: os.length, tris: t, nomes: os.map(o => o.name + ' ' + JSON.stringify(o.userData)) };
+});
+</script>

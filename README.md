@@ -105,3 +105,17 @@ Celular ↔ TV por WebRTC (PeerJS). O pareamento usa o servidor público do Peer
 - Teclas: Q/E habilidades, X suprema, Z alterna mira, 3 ou roda do mouse troca de arma.
 - Testes novos em `/home/claude/test`: `tops.py` (habilidades), `tbrk.py` (portas/vidros), `tarsenal.py`, `tgg.py`,
   `ttv.py` (TV + celular), `tdraw.py` (chamadas de desenho antes × depois).
+
+## Modelos (armas, mãos, veículos e objetos)
+
+As armas, as mãos em 1ª pessoa, os acessórios e os objetos de cenário (carros, caminhão, contêiner, barril, caixote,
+saco de areia, pneu, cavalo...) são modelados por código no Blender e ficam num arquivo só: `assets/modelos/modelos.glb`.
+
+- `tools/blender/modelos.py` descreve cada peça (perfis arredondados, chanfros, sombra assada por vértice);
+  `tools/blender/modelos_lib.py` é a biblioteca de modelagem.
+- `sh tools/blender/modelos.sh` gera o arquivo (precisa de `python3.11` com `bpy` e do `gltf-transform`).
+- Cada peça sai em duas versões: detalhada (`g_`, `a_`, `h_`, `p_`) e leve (prefixo `L`), usada no celular, na TV e em 3ª pessoa.
+- No jogo (`game.js`, bloco "modelos feitos no Blender"): `gunMdl` monta a arma com acessórios e mãos; `mdl()` coloca um
+  objeto no mapa. A colisão continua sendo as mesmas caixas de antes e os tiros testam caixas simples (`rayBox`), não a malha.
+- Se o arquivo não carregar, o jogo cai de volta nas formas antigas de caixa.
+- `tools/ver-modelos.html?so=g_` (ou `p_`, `a_`, `h_`) mostra as peças fora do jogo.
