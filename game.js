@@ -2009,13 +2009,21 @@ function updSnap(p, dt) {
   const s = Math.min(1, dt * 18 * p.opt.aa); p.yaw += dyw * s; p.pitch += (tp - p.pitch) * s;
   if (p.snap.k <= 0) p.snap = null;
 }
-function autoFire(p, dt) {
-  if (!p.opt.af || p.bot || !p.alive) { p.afOn = false; return; }
-  p.afT -= dt; if (p.afT > 0) return; p.afT = .08;
+// a mira está em cima de um inimigo (ou zumbi)? arma branca só de perto; não vale aliado nem camuflado
+function afHit(p) {
   eye(p, eyeV); aimDir(p, tmpD);
   const W = p.st[p.cur]; const h = firstHit(p, eyeV, tmpD, (W ? W.range : 100) * .9), u = h && h.object.userData;
-  // só inimigo (não aliado, não quem está camuflado) ou zumbi; arma branca só de perto
-  p.afOn = !!(u && ((u.ag && u.ag !== p && u.ag.alive && enemies(p, u.ag) && !(u.ag.cloakT > 0)) || u.z)) && !(W && W.melee && h.distance > W.range);
+  return !!(u && ((u.ag && u.ag !== p && u.ag.alive && enemies(p, u.ag) && !(u.ag.cloakT > 0)) || u.z)) && !(W && W.melee && h.distance > W.range);
+}
+// tiro automático (anfitrião): confere a cada ~30 ms, no ponto em que o convidado VIU o alvo, e segura o gatilho
+// por um instante para não picotar. O convidado também avisa na hora que a mira dele encostou (p.afC).
+function autoFire(p, dt) {
+  if (!p.opt.af || p.bot || !p.alive) { p.afOn = false; p.afHold = 0; return; }
+  p.afHold = (p.afHold || 0) - dt;
+  p.afT -= dt;
+  if (p.afT <= 0) { p.afT = .03; const mv = lagRewind(p); const hit = afHit(p); lagRestore(mv); if (hit) p.afHold = .12; }
+  if (p.afC) p.afHold = Math.max(p.afHold, .1);
+  p.afOn = p.afHold > 0;
 }
 
 
@@ -2310,15 +2318,15 @@ function doPickups(p) { // itens
 function firing(p, W, dt) {
   p.cd -= dt; p.swapT -= dt; p.throwT -= dt;
   if (p.rl > 0) { p.rl -= dt; if (p.rl <= 0) { const st = p.w[p.cur], need = W.mag - st.mag, take = Math.min(need, st.res); st.mag += take; st.res -= take; p.rl = 0; } }
-  const trig = p.inp.f || p.afOn;
+  const trig = p.inp.f || p.afOn, afRep = p.afOn && !p.inp.f;
   if (W.burst) { // rajada de 3: um toque, três tiros
     const ok = p.rl <= 0 && p.swapT <= 0 && p.throwT <= 0 && !p.onLadder && p.healT <= 0;
     if (!ok) p.burstN = 0;
-    else { if (trig && !p.prevF && p.cd <= 0 && !(p.burstN > 0)) p.burstN = W.burst;
+    else { if (trig && (!p.prevF || afRep) && p.cd <= 0 && !(p.burstN > 0)) p.burstN = W.burst;
       if (p.burstN > 0 && p.cd <= 0) { fire(p); p.burstN--; if (p.burstN <= 0) p.cd = W.bcd; } }
     p.prevF = trig; return;
   }
-  if (trig && p.cd <= 0 && p.rl <= 0 && p.swapT <= 0 && p.throwT <= 0 && !p.onLadder && p.healT <= 0 && (W.auto || !p.prevF)) fire(p);
+  if (trig && p.cd <= 0 && p.rl <= 0 && p.swapT <= 0 && p.throwT <= 0 && !p.onLadder && p.healT <= 0 && (W.auto || !p.prevF || afRep)) fire(p);
   p.prevF = trig;
 }
 // animação do personagem 3D a partir do estado
@@ -2449,7 +2457,7 @@ function onData(p, c, d) {
   if (Array.isArray(d)) { // entrada: [seq, mx, my, flags, yaw, pitch, j, r, s, c, a, g, h, t]
     const q = d[0] | 0; if (q && q <= p.lastQ) return; p.lastQ = q;
     const fl = d[3] | 0; p.idl = Math.min(350, Math.max(0, d[15] | 0));
-    p.inp.mx = clamp(+d[1] || 0, -1, 1); p.inp.my = clamp(+d[2] || 0, -1, 1); p.inp.f = !!(fl & 1); p.inp.sp = !!(fl & 2); p.inp.ah = !!(fl & 4); p.opt.af = !!(fl & 8);
+    p.inp.mx = clamp(+d[1] || 0, -1, 1); p.inp.my = clamp(+d[2] || 0, -1, 1); p.inp.f = !!(fl & 1); p.inp.sp = !!(fl & 2); p.inp.ah = !!(fl & 4); p.opt.af = !!(fl & 8); p.afC = !!(fl & 16);
     if (p.alive && state === 'play') { p.yaw = +d[4] || 0; p.pitch = clamp(+d[5] || 0, -1.45, 1.45); }
     const C = { j: d[6] | 0, r: d[7] | 0, s: d[8] | 0, c: d[9] | 0, a: d[10] | 0, g: d[11] | 0, h: d[12] | 0, t: d[13] | 0, m: d[14] | 0, q: d[16] | 0, e: d[17] | 0, x: d[18] | 0 };
     if (!p.seen) p.seen = Object.assign({}, C);
@@ -2845,7 +2853,8 @@ function localInput(dt) {
   } else if (ROLE === 'client' && hostConn && hostConn.open) {
     if (me.alive) { me.yaw = LOCAL.yaw; me.pitch = LOCAL.pitch; }
     sendT -= dt; if (sendT > 0) return; sendT = relayMode ? 1 / 20 : 1 / 40;
-    const fl = (LOCAL.f ? 1 : 0) | (LOCAL.sp ? 2 : 0) | (LOCAL.ah ? 4 : 0) | (LOCAL.af ? 8 : 0), C = LOCAL.ctr;
+    if (LOCAL.af && me.alive && state === 'play') { LOCAL.afT = (LOCAL.afT || 0) - 1; if (LOCAL.afT <= 0) { LOCAL.afT = 1; me.afOn = afHit(me); } } else me.afOn = false;
+    const fl = (LOCAL.f ? 1 : 0) | (LOCAL.sp ? 2 : 0) | (LOCAL.ah ? 4 : 0) | (LOCAL.af ? 8 : 0) | (me.afOn ? 16 : 0), C = LOCAL.ctr;
     send(hostConn, [++LOCAL.seq, +LOCAL.mx.toFixed(3), +LOCAL.my.toFixed(3), fl, +LOCAL.yaw.toFixed(4), +LOCAL.pitch.toFixed(4), C.j, C.r, C.s, C.c, C.a, C.g, C.h, C.t, C.m, NCLK.off != null ? Math.round(netDelay()) : 0, C.q, C.e, C.x]);
   }
 }
