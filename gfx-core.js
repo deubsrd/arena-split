@@ -318,7 +318,7 @@ function setTime(k, force) {
   const x = GFX.exposure = E.expo * Math.pow(NIGHT.expo / E.expo, E.night ? 0 : k * .85); R.toneMappingExposure = x;
   const c = curveJS(scene.fog.color.r * x, scene.fog.color.g * x, scene.fog.color.b * x); (scene.background || (scene.background = new T.Color())).setRGB(c[0], c[1], c[2]);
   // rebote interno: neutro/quente mesmo com céu azul (senão o piso coberto fica azul-marinho)
-  const fl = E.floor, q = (lum(eUp) * .75 + lum(eDn) * .45) * (1 + .3 * k); U.gFloor.value.set(fl[0] * q, fl[1] * q, fl[2] * q);
+  const fl = E.floor, q = (lum(eUp) * .75 + lum(eDn) * .45) * (1 + 1.1 * k); U.gFloor.value.set(fl[0] * q, fl[1] * q, fl[2] * q);
   // de dia para a noite a imagem de ambiente é refeita em poucos degraus; entre eles só a força acompanha
   const now = performance.now(); if (force || (Math.abs(k - envK) > .001 && (Math.abs(k - envK) > .22 || k === 0 || k >= .9) && now - envT > 900)) envBake(k); else U.gEnvK.value = lum(eUp) / envE;
 }

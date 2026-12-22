@@ -4537,10 +4537,11 @@ const OB = { fl: [], pt: [], tick: 0 };
 const CTF_WIN = 3, DOM_WIN = 150, DOM_R = 4.5;
 const TCOLN = [0x2f7dff, 0xff3b3b], GRAYC = 0xb8b8b8;
 const TSCORE = t => OBJM() ? teamS[t] * 1000 + teamK[t] : teamK[t];
+const LTEX = {};                                   // uma textura por letra: antes sobravam duas a cada troca de mapa
 function letterSprite(txt) {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
   g.fillStyle = 'rgba(0,0,0,.55)'; g.beginPath(); g.arc(32, 32, 29, 0, Math.PI * 2); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 42px Oswald, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(txt, 32, 35);
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true })); sp.scale.set(1.3, 1.3, 1); sp.renderOrder = 5; return sp;
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: LTEX[txt] || (LTEX[txt] = Object.assign(new THREE.CanvasTexture(c), { encoding: THREE.sRGBEncoding })), depthTest: false, transparent: true })); sp.scale.set(1.3, 1.3, 1); sp.renderOrder = 5; return sp;
 }
 function objSites() {
   const D = MAPS[MAPID], S = D.spawns.map(s => [s[0], s[1], s[2] || 0]);
