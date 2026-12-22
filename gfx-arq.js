@@ -174,7 +174,7 @@ function toldo(F, u0, u1, v, dp, cor, s) { // aba de telha ondulada sobre mão f
   if (low) return; grade(() => { const cb = C('madeira', K.pinusE), k = Math.max(2, Math.round(w / 1.6) + 1); for (let i = 0; i < k; i++) { const u = u0 + .08 + (w - .16) * i / (k - 1), a = pt(F, u, v - .06, .01), b = add(add(a, dir, len * .94), Y, 0); bar('madeira', cb, a, b, .05, .07); bar('madeira', cb, pt(F, u, v - .42, .02), add(a, dir, len * .7), .04, .05); } bar('madeira', cb, add(pt(F, u0, v - .03, 0), dir, len * .85), add(pt(F, u1, v - .03, 0), dir, len * .85), .05, .05); });
 }
 function balcao(F, u0, u1, v, dp, s) { const c = C('concreto', K.conc), cg = C('metal_pintado', 0x3a3a3a); fb('concreto', c, F, u0, u1, v - .14, v, -.02, dp, .015); if (low) return; grade(() => { const n = Math.round((u1 - u0) / .14); for (const [a, b] of [[u0 + .03, u1 - .03]]) { fb('metal_pintado', cg, F, a, b, v + .92, v + .96, dp - .06, dp - .02, .006); fb('metal_pintado', cg, F, a, b, v + .06, v + .09, dp - .05, dp - .03, 0); for (let i = 0; i <= n; i++) { const u = a + (b - a) * i / n; tube('metal_pintado', cg, pt(F, u, v, dp - .04), pt(F, u, v + .93, dp - .04), .009, 4); } } for (const u of [u0 + .03, u1 - .03]) { fb('metal_pintado', cg, F, u - .02, u + .02, v + .92, v + .96, 0, dp - .04, .006); for (let k = 1; k < 4; k++) tube('metal_pintado', cg, pt(F, u, v, dp * k / 4), pt(F, u, v + .93, dp * k / 4), .009, 4); } }); }
-function cano(F, u, v0, v1, r = .045, c = C('metal_pintado', K.pvc)) { tube('metal_pintado', c, pt(F, u, v0, r + .012), pt(F, u, v1, r + .012), r, 8); if (low) return; for (let v = v0 + .6; v < v1; v += 1.9) fb('metal_pintado', mul(c, .8), F, u - r - .02, u + r + .02, v, v + .04, 0, r * 2 + .018, .004); }
+function cano(F, u, v0, v1, r = .045, c = C('metal_pintado', K.pvc)) { tube('metal_pintado', c, pt(F, u, v0, r + .012), pt(F, u, v1, r + .012), r, 6); if (low) return; for (let v = v0 + .6; v < v1; v += 1.9) fb('metal_pintado', mul(c, .8), F, u - r - .02, u + r + .02, v, v + .04, 0, r * 2 + .018, .004); }
 function luzParede(F, u, v) { fb('metal_pintado', C('metal_pintado', K.acoE), F, u - .07, u + .07, v, v + .2, 0, .09, .015); }
 const RYN = N => N[2] < -.5 ? 0 : N[2] > .5 ? PI : N[0] > .5 ? -PI / 2 : PI / 2;
 const arCond = (F, u, v) => { const p = pt(F, u, v, .17); E.mdl('p_ac', p[0], p[1], p[2], RYN(F.N)); };
@@ -197,7 +197,7 @@ function fachada(F, L, H, o) { // o: tipo, cor, s (semente), terreo ('loja' | 'c
     }
   }
   const barra = t === 'reboco' && h1(s, 40) < .6 && base < .1;
-  face(t, c, F, L, H, holes, { rev: .17, band: barra ? .95 : 0, bandC: mul(c, .58), v0: base }); J.forEach(f => f());
+  face(t, c, F, L, H, holes, { step: 1.8, rev: .17, band: barra ? .95 : 0, bandC: mul(c, .58), v0: base }); J.forEach(f => f());
   if (o.nu) return;
   if (t === 'reboco') { for (const u of [0, L - .3]) fb(t, mul(c, .9), F, u, u + .3, 0, H, -.02, .035, .012); for (let y = H0 - .12; y < H - .5; y += HF) fb('concreto', mul(dc, 1.08), F, 0, L, y, y + .13, -.02, y + base > 2.2 ? .07 : .04, .015); fb('concreto', dc, F, 0, L, 0, .28, -.02, .03, .012); }
   else { const k = Math.max(1, Math.round(L / 3.5)); for (let i = 0; i <= k; i++) { const u = cl(L * i / k, .14, L - .14); if (!holes.some(h => u + .16 > h.a && u - .16 < h.b)) fb('concreto', dc, F, u - .14, u + .14, 0, H, -.03, .028, .008); } for (let y = H0 - .2; y < H; y += HF) fb('concreto', dc, F, 0, L, y, y + .22, -.03, .035, .008); }
@@ -394,6 +394,11 @@ function chafariz() {
   cube('concreto', mul(d, .7), -R - .04, R + .04, 0, .12, -R - .04, R + .04, .02); quad('vidro', mul(C('vidro', 0x31504e), .9), [-1.75, .7, -1.75], [1.75, .7, -1.75], [1.75, .7, 1.75], [-1.75, .7, 1.75], Y);
   cube('concreto', d, -.62, .62, .6, 1.15, -.62, .62, .04); cube('concreto', c, -.5, .5, 1.15, 4.25, -.5, .5, .06); for (const [e, y, h] of [[.58, 1.15, .1], [.56, 4.1, .1], [.7, 4.25, .16], [.85, 4.41, .14], [1, 4.55, .22], [.9, 4.77, .1], [.55, 4.87, .13]]) cube('concreto', d, -e, e, y, y + h, -e, e, .03); if (!low) for (const [F] of lados(-.5, .5, -.5, .5, 1.3)) { fb('concreto', mul(d, .85), F, .15, .85, .1, 2.6, -.02, .012, .01); fb('concreto', c, F, .22, .78, .2, 2.5, 0, .03, .02); }
 }
+function palhoca(cx, cz, w, d, y) { // cabana: caibros, beiral de palha em camadas e barrotes do piso
+  const c = C('madeira', 0x6a5138), a = w / 2 + .62, b = d / 2 + .62, yb = y + 2.36, top = [cx, y + 4.22, cz]; for (const s of [-1, 1]) { bar('madeira', c, [cx - a, yb, cz + s * b], [cx + a, yb, cz + s * b], .08, .08); bar('madeira', c, [cx + s * a, yb, cz - b], [cx + s * a, yb, cz + b], .08, .08); for (const q of [-1, 1]) bar('madeira', c, [cx + s * a, yb, cz + q * b], top, .07, .09); }
+  if (low) return; for (const s of [-1, 1]) for (let i = -2; i <= 2; i++) { bar('madeira', c, [cx + i * w / 5, yb, cz + s * b], add(top, [i * .16, -.12, s * .1]), .045, .06, 0); bar('madeira', c, [cx + s * a, yb, cz + i * d / 5], add(top, [s * .1, -.12, i * .16]), .045, .06, 0); }
+  grade(() => { const p = C('madeira', 0xa08a55); for (const [F, L] of lados(cx - a - .06, cx + a + .06, cz - b - .06, cz + b + .06, yb)) for (let u = 0; u < L; u += .055) { const j = h1(u, F.O[0], F.O[2]), h = .1 + j * .2; bar('madeira', mul(p, .6 + j * .7), pt(F, u, .07, -.02 + j * .04), pt(F, u + (j - .5) * .08, -h, .02 + j * .05), .03, .012, 0); } });
+}
 function cerca(x0, z0, x1, z1, h) { const L = Math.hypot(x1 - x0, z1 - z0), U = norm([x1 - x0, 0, z1 - z0]), N = [-U[2], 0, U[0]], F = { O: [x0, 0, z0], U, N }, c = C('metal_pintado', 0x868a88), n = Math.max(1, Math.round(L / 3)); for (let i = 0; i <= n; i++) { const u = L * i / n; tube('metal_pintado', c, pt(F, u, 0), pt(F, u, h), .035, 8); fb('concreto', C('concreto', K.conc), F, u - .13, u + .13, 0, .08, -.05, .05, .015); if (!low) tube('metal_pintado', c, pt(F, u, h), pt(F, u, h + .4, .3), .022, 6); } for (const y of [h - .03, .08]) tube('metal_pintado', c, pt(F, 0, y), pt(F, L, y), .022, 6); if (!low) for (const k of [.35, .7, 1]) tube('metal_pintado', mul(c, .7), pt(F, 0, h + .4 * k, .3 * k), pt(F, L, h + .4 * k, .3 * k), .006, 3); fb('concreto', C('concreto', K.concE), F, 0, L, 0, .1, -.055, .055, .015); }
 
 /* ---------- mobília e entulho no lugar de cubos ---------- */
@@ -464,6 +469,6 @@ const ARQ = G.ARQ = {
     } BUF = {};
   },
   C, K, X, Y, Z, neg, mul, pt, h1, gasta, cube, bar, tube, face, fb, quad, decal, fdec, piso, junta, lados, dims, esconde, hex,
-  parede, galpao, luminaria, lambri, predio, casario, muro, fachada, laje, forro, cunhal, caixaDagua, vergalhao, movel, entulho, estante, deck, toldo, cano, arCond, brkGeo, osb, obraGalpao, patamar, cantos, catenaria, plinto, chafariz, arco, gerador, cerca, low: () => low
+  parede, galpao, luminaria, lambri, predio, casario, muro, fachada, laje, forro, cunhal, caixaDagua, vergalhao, movel, entulho, estante, deck, toldo, cano, arCond, brkGeo, osb, obraGalpao, patamar, cantos, catenaria, plinto, chafariz, arco, gerador, palhoca, cerca, low: () => low
 };
 })(window);
