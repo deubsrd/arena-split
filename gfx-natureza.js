@@ -210,7 +210,7 @@ function quads(L, m) {       // L: [centro V3, eixo u V3 (meia largura), eixo v 
 }
 function desenho(S, f) { const c = document.createElement('canvas'); c.width = c.height = S; f(c.getContext('2d'), S); const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; return t; }
 function sujMat() {           // terra acumulada no pé da parede: densa em v = 0, some em v = 1
-  if (!SUJ) { const t = desenho(256, (g, S) => { const r = rng(12), im = g.createImageData(S, S), k = [1, 2, 3, 5, 8, 13].map(f => [f, r() * 6.28, 1 / Math.sqrt(f)]); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const v = 1 - y / S, b = k.reduce((s, [f, p, a]) => s + Math.sin(x / S * 6.283 * f + p) * a, 0) * .07 + .52, e = Math.max(0, 1 - v / b), i = (y * S + x) * 4; im.data[i] = 92; im.data[i + 1] = 80; im.data[i + 2] = 64; im.data[i + 3] = Math.min(1, e * e * 1.1 + e * .25) * (.72 + r() * .28) * 200; } g.putImageData(im, 0, 0); }); t.wrapS = T.RepeatWrapping;
+  if (!SUJ) { const t = desenho(256, (g, S) => { const r = rng(12), im = g.createImageData(S, S), k = [1, 2, 3, 5, 8, 13].map(f => [f, r() * 6.28, 1 / Math.sqrt(f)]); for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { const v = 1 - y / S, b = k.reduce((s, [f, p, a]) => s + Math.sin(x / S * 6.283 * f + p) * a, 0) * .07 + .52, e = Math.max(0, 1 - v / b), i = (y * S + x) * 4; im.data[i] = 74; im.data[i + 1] = 64; im.data[i + 2] = 51; im.data[i + 3] = Math.min(1, Math.pow(e, 1.25) * 1.25) * (.7 + r() * .3) * 215; } g.putImageData(im, 0, 0); }); t.wrapS = T.RepeatWrapping;
     SUJ = G.GFX.lam({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); SUJ.userData.noBump = true; } return SUJ;
 }
 function pocaMat() {          // poça: lâmina lisa de contorno irregular
@@ -225,7 +225,7 @@ NAT.chao = o => {
   const B = o.OBS.filter(b => b.b < .1 && b.t > 1.2 && !b.soft && !b.off), dentro = (x, z) => o.OBS.some(b => b.b < .2 && x > b.x0 - .02 && x < b.x1 + .02 && z > b.z0 - .02 && z < b.z1 + .02);
   B.forEach(b => { const w = b.x1 - b.x0, d = b.z1 - b.z0; if (Math.max(w, d) < 1) return;
     [[0, -1, w], [0, 1, w], [-1, 0, d], [1, 0, d]].forEach(([nx, nz, L]) => { if (L < 1) return; const cx = (b.x0 + b.x1) / 2 + nx * w / 2, cz = (b.z0 + b.z1) / 2 + nz * d / 2, tx = nz ? 1 : 0, tz = nx ? 1 : 0, n = Math.max(1, Math.round(L / 2));
-      for (let i = 0; i < n; i++) { const u = (i + .5) / n * L - L / 2, x = cx + tx * u, z = cz + tz * u; if (Math.abs(x) > o.H || Math.abs(z) > o.H || dentro(x + nx * .25, z + nz * .25)) continue; const l = .4 + r() * .45;
+      for (let i = 0; i < n; i++) { const u = (i + .5) / n * L - L / 2, x = cx + tx * u, z = cz + tz * u; if (Math.abs(x) > o.H || Math.abs(z) > o.H || dentro(x + nx * .25, z + nz * .25)) continue; const l = .5 + r() * .6;
         if (C.suj && r() < C.suj) S.push([new V3(x + nx * l / 2, Y, z + nz * l / 2), new V3(tx * L / n / 2, 0, tz * L / n / 2), new V3(nx * l / 2, 0, nz * l / 2), [i * .5 + r(), 0, 0, 1], UP]);
         if (S.length && C.suj) { const q = S[S.length - 1][3]; q[2] = q[0] + .55; }
         for (let k = 0; k < 3; k++) if (r() < C.pedra * lv * .7) { const e = .02 + Math.pow(r(), 3) * .085, f = .04 + r() * r() * .6; R.push([x + nx * f + tx * (r() - .5) * 2, e * .2, z + nz * f + tz * (r() - .5) * 2, e, e, e * (1 + r()), r() * 6]); }
