@@ -11,11 +11,16 @@ const mats = {}, geos = {};
 const branco = new T.DataTexture(new Uint8Array([150, 148, 140, 255]), 1, 1); branco.needsUpdate = true;
 
 function tx(f, srgb) { return new Promise(ok => new T.TextureLoader().load(DIR + f + V, t => { t.flipY = false; if (srgb && G.GFX) t.encoding = T.sRGBEncoding; t.anisotropy = HIW ? 4 : 1; ok(t); }, undefined, () => ok(null))); }
-/* material de um atlas; tinta = cor (hex) para as peças "Tinta", null para o resto. Em cache: um só por atlas e cor */
+/* material de um atlas; tinta = cor (hex) para as peças "Tinta", null para o resto. Em cache: um só por atlas e cor.
+   Usa o material único do gfx-core (GMat): o atlas entra no lugar das texturas de um "tipo", com versão alta e leve. */
+const TGC = {};
+function tgCen(at) {
+  if (TGC[at]) return TGC[at]; const X = CEN.tex[at] || {}, a = X.a || branco, hi = { a, n: X.n || null, r: X.r || null };
+  return (TGC[at] = { t: 'cen_' + at, gen: 0, m: 1, lin: [.56, .56, .56], hi, lo: { a }, st: { hi: 1, lo: 1 } });
+}
 CEN.mat = (at, tinta = null) => {
   const k = at + '|' + (tinta == null ? '' : tinta); if (mats[k]) return mats[k];
-  const X = CEN.tex[at] || {}, pbr = G.GFX && HIW && X.n, m = pbr ? new T.MeshStandardMaterial({ map: X.a, normalMap: X.n, roughnessMap: X.r, metalnessMap: X.r, roughness: 1, metalness: 1 }) : new T.MeshLambertMaterial({ map: X.a || branco });
-  if (tinta != null) { m.color.set(tinta); m.color.multiplyScalar(1.35); }                           // a pintura foi assada em cinza-claro
+  const m = new G.GFX.GMat({ roughness: .75, metalness: 0 }); m.name = 'cen_' + at; m.tg = tgCen(at); m._tint = tinta != null; m._col.set(tinta != null ? tinta : 0xffffff);
   m.userData.noBump = true; m.userData.cen = 1; return (mats[k] = m);
 };
 function geoDe(m) {           // geometria em coordenadas do nó, com cor branca (o mergeStatic junta por cor de vértice)
@@ -95,7 +100,7 @@ CEN.marcas = (cena, PICK, cor, lim) => {
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(NM * 3), 3)); g.setAttribute('cor', new T.BufferAttribute(new Float32Array(NM * 4), 4));
     PT = new T.Points(g, new T.ShaderMaterial({ uniforms: { m: { value: b }, px: { value: 1 } }, transparent: true, depthWrite: false,
       vertexShader: 'attribute vec4 cor; varying vec4 c; uniform float px; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.); float d = -p.z; c = vec4(cor.rgb, smoothstep(2.2, 4., d) * (1. - smoothstep(24., 34., d)) * .8 + cor.a * 10.); gl_PointSize = px * mix(20., 13., clamp(d / 26., 0., 1.)); gl_Position = projectionMatrix * p; }',
-      fragmentShader: 'uniform sampler2D m; varying vec4 c; void main(){ float k = floor(c.a / 10. + .001); float a = c.a - k * 10.; vec4 t = texture2D(m, vec2((k + gl_PointCoord.x) / 5., 1. - gl_PointCoord.y)); gl_FragColor = vec4(mix(vec3(1.), c.rgb, .35) * t.r, t.a * a); if (gl_FragColor.a < .02) discard; }' }));
+      fragmentShader: 'uniform sampler2D m; varying vec4 c; void main(){ float k = floor(c.a / 10. + .001); float a = c.a - k * 10.; vec4 t = texture2D(m, vec2((k + gl_PointCoord.x) / 5., 1. - gl_PointCoord.y)); gl_FragColor = vec4(mix(vec3(1.), c.rgb, .35) * t.r * 2.2, t.a * a); if (gl_FragColor.a < .02) discard;\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}', fog: false }));
     PT.frustumCulled = false; PT.raycast = () => { }; PT.renderOrder = 3; cena.add(PT);
   }
   let s = PICK.length; for (let i = 0; i < PICK.length; i++) { const k = PICK[i]; if (k.active && k.mesh.visible) s = (s * 31 + i * 7 + k.x * 13 + k.z * 17 + k.y * 5) % 1e9; }

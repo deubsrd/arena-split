@@ -6,10 +6,7 @@ const BASE = (G.AS_BASE || '') + 'assets/chars/';
 const cache = {};        // id -> Promise<gltf>
 AS.loadChar = id => {
   if (!cache[id]) cache[id] = new Promise((res, rej) => new THREE.GLTFLoader().load(BASE + id + '.glb', g => {
-    // cores por vértice vêm lineares; o jogo não usa gestão de cor, então volta para sRGB
-    const done = new Set();
-    g.scene.traverse(o => { const a = o.isMesh && o.geometry.attributes.color; if (!a || done.has(a)) return; done.add(a);
-      for (let i = 0; i < a.count; i++) { a.setXYZ(i, Math.pow(a.getX(i), 1 / 2.2), Math.pow(a.getY(i), 1 / 2.2), Math.pow(a.getZ(i), 1 / 2.2)); } a.needsUpdate = true; });
+    // cores por vértice já vêm lineares e o jogo agora faz a conta em luz linear (gfx-core.js): nada a converter
     res(g);
   }, undefined, rej));
   return cache[id];
@@ -40,7 +37,7 @@ AS.makeChar = (gltf, opts = {}) => {
         const c = m.clone();
         // materiais Lambert são bem mais leves na TV
         // "Textura" (personagens com rosto escaneado): usa a imagem do atlas em vez das cores por vértice
-        if (c.map) { c.map.encoding = THREE.LinearEncoding; c.map.anisotropy = 4; return new THREE.MeshLambertMaterial({ map: c.map, name: c.name }); }
+        if (c.map) { c.map.encoding = THREE.sRGBEncoding; c.map.anisotropy = 4; return new THREE.MeshLambertMaterial({ map: c.map, name: c.name }); }
         const L = new THREE.MeshLambertMaterial({ color: /EQUIPE/.test(c.name) ? c.color : 0xffffff, vertexColors: !/EQUIPE/.test(c.name), name: c.name });
         if (/EQUIPE/.test(c.name)) { L.emissive = new THREE.Color(0x111111); teamMats.push(L); }
         return L;
@@ -66,7 +63,7 @@ AS.makeChar = (gltf, opts = {}) => {
   // contorno colorido (leitura de inimigo): casca invertida que acompanha o esqueleto; criada só quando pedir
   let outl = null, outlOn = false;
   const outlineMat = () => { const m = new THREE.MeshBasicMaterial({ color: 0xff3b4e, side: THREE.BackSide });
-    m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(objectNormal) * 0.028;'); }; return m; };
+    m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(objectNormal) * 0.017;'); }; return m; };
   const C = {
     g, root, mixer, acts, sockets, lods, cur: null, curName: '', lod: 0,
     setOutline(hex) {
