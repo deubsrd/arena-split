@@ -66,7 +66,8 @@ function hex(t, c, o, A, w, h, d, b = .012, k0 = 1) { // o centro · A = [eixo x
     const l = v.map((x, i) => x * (s[i] - (i === a ? 0 : b))), p = [0, 1, 2].map(i => o[i] + A[0][i] * l[0] + A[1][i] * l[1] + A[2][i] * l[2]);
     const g = j * k0 * (v[1] < 0 ? .9 : 1); vtx(f, p, A[a].map(x => x * v[a]), [c[0] * g, c[1] * g, c[2] * g]);
   }
-  for (const i of HX.Q) f.i.push(i0 + i); if (b > 0) for (const i of HX.TR) f.i.push(i0 + i);
+  const [q1, q2] = dot(cross(A[0], A[1]), A[2]) < 0 ? [2, 1] : [1, 2];                      // referencial canhoto: inverte a ordem para a face não sumir
+  for (const L of b > 0 ? [HX.Q, HX.TR] : [HX.Q]) for (let i = 0; i < L.length; i += 3) f.i.push(i0 + L[i], i0 + L[i + q1], i0 + L[i + q2]);
 }
 const AX = [X, Y, Z];
 const cube = (t, c, x0, x1, y0, y1, z0, z1, b, k) => { if (x1 - x0 > 1e-3 && y1 - y0 > 1e-3 && z1 - z0 > 1e-3) hex(t, c, [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], AX, x1 - x0, y1 - y0, z1 - z0, b, k); };
@@ -162,7 +163,7 @@ function portaCega(F, h, s, r = .14) { // porta fechada em fachada maciça
   batente({ O: F.O, U: F.U, N: F.N }, h, r - .02, t, mul(c, .75), .06);
 }
 function enrolar(F, h, c, r = .13, cx = true) { // porta de enrolar: lâminas, guias, caixa do eixo e soleira
-  const w = h.b - h.a, H = h.d - h.c; if (low) fb('metal_pintado', c, F, h.a, h.b, h.c, h.d, -r, -r + .03); else face('metal_pintado', c, { O: pt(F, h.a, h.c, -r + .02), U: Y, V: F.U, N: F.N }, H, w, [], { wave: { p: .11, a: .014, sin: true }, flat: true, g: .3 });
+  const w = h.b - h.a, H = h.d - h.c; fb('metal_pintado', low ? c : mul(c, .9), F, h.a, h.b, h.c, h.d, -r - .02, -r + .003, 0); grade(() => { if (!low) face('metal_pintado', c, { O: pt(F, h.a, h.c, -r + .02), U: Y, V: F.U, N: F.N }, H, w, [], { wave: { p: .11, a: .014, sin: true }, flat: true, g: .3 }); });
   for (const [a, b] of [[h.a - .02, h.a + .07], [h.b - .07, h.b + .02]]) fb('metal_pintado', C('metal_pintado', K.acoM), F, a, b, h.c, h.d, -r, .02, .006); fb('metal_pintado', mul(c, .7), F, h.a + .07, h.b - .07, h.c, h.c + .1, -r + .01, -r + .05, .006);
   if (cx) fb('metal_pintado', mul(c, .9), F, h.a - .06, h.b + .06, h.d - .02, h.d + .3, -.02, h.d > 2.35 ? .16 : .05, .03);
 }
@@ -226,7 +227,7 @@ function muro(m, o = {}) {
   if (grande && !low) grade(() => { const cf = C('metal_pintado', 0x6a6c6a); for (const [o2, y] of [[0, .25], [0, .45], [0, .65]]) for (let u = 0; u < L; u += 8) bar('metal_pintado', cf, pt(F, u, b.h + y, o2), pt(F, Math.min(L, u + 8), b.h + y, o2), .012, .012, 0); for (let u = .2; u < L; u += 4) fb('metal_pintado', cf, F, u - .02, u + .02, b.h, b.h + .7, -.02, .02, 0); });
 }
 function caixaDagua(p, r, h, c = 0x3d6f9e) { // caixa d'água de plástico com frisos e tampa
-  const k = C('polimero', c), n = low ? 8 : 16, R = [[0, .86], [.08, .9], [.3, .95], [.32, .98], [.36, .98], [.38, .96], [.62, .99], [.64, 1.02], [.68, 1.02], [.7, 1], [.86, 1.02], [.88, 1.08], [.92, 1.08], [.94, .9], [1, .3], [1.01, 0]].filter((_, i) => !low || i % 3 === 0 || i > 13);
+  const k = C('polimero', c), n = low ? 7 : 12, R = [[0, .86], [.08, .9], [.3, .95], [.32, .98], [.36, .98], [.38, .96], [.62, .99], [.64, 1.02], [.68, 1.02], [.7, 1], [.86, 1.02], [.88, 1.08], [.92, 1.08], [.94, .9], [1, .3], [1.01, 0]].filter((_, i) => !low || i % 3 === 0 || i > 13);
   for (let i = 0; i + 1 < R.length; i++) tube('polimero', mul(k, i % 2 ? 1 : .95), add(p, Y, R[i][0] * h), add(p, Y, R[i + 1][0] * h), R[i][1] * r, n, R[i + 1][1] * r);
   if (!low) tube('metal_pintado', C('metal_pintado', K.pvc), add(p, [r * .97, .12, 0]), add(p, [r + .2, .12, 0]), .025, 6);
 }
@@ -242,6 +243,7 @@ function tabuas(F, L, H, th, c, holes, vert, s = 0) { // tábuas soltas, cada um
 function osb(F, L, H, holes, th, o = {}) { // drywall de obra: placas de OSB de um lado, montantes de pinus à vista do outro
   const n = Math.max(1, Math.round(L / 1.22)), p = L / n, cp = C('madeira', K.pinus), st = o.st || .044;
   for (let i = 0; i < n; i++) { const a = i * p + .003, b = (i + 1) * p - .003, k = .86 + h1(i, F.O[0], F.O[2]) * .28, hs = holes.filter(h => h.b > a && h.a < b).map(h => ({ a: Math.max(0, h.a - a), b: Math.min(b - a, h.b - a), c: h.c, d: h.d })); face('osb', mul([1, 1, 1], k), { O: pt(F, a, 0, 0), U: F.U, N: F.N }, b - a, H, hs, { rev: .014, g: .5 }); if (!o.semVerso) face('osb', mul([1, 1, 1], k * .8), { O: pt(F, a, 0, -.014), U: F.U, N: neg(F.N) }, b - a, H, hs, { g: .5 }); }
+  if (o.semVerso) return;
   const z0 = -th, z1 = -.014, dentro = (u, w = st) => holes.find(h => u + w > h.a && u < h.b), m = Math.max(1, Math.round(L / .61));
   for (let i = 0; i <= m; i++) { const u = cl(L * i / m - st / 2, 0, L - st), h = dentro(u); if (!h) fb('madeira', mul(cp, .85 + h1(i, L) * .3), F, u, u + st, 0, H, z0, z1, .004); else { if (h.c > .1) fb('madeira', cp, F, u, u + st, 0, h.c, z0, z1, .004); if (h.d < H - .1) fb('madeira', cp, F, u, u + st, h.d, H, z0, z1, .004); } }
   for (const h of holes) { fb('madeira', cp, F, h.a - st, h.a, h.c, h.d, z0, .004, .004); fb('madeira', cp, F, h.b, h.b + st, h.c, h.d, z0, .004, .004); if (h.d < H - .05) fb('madeira', cp, F, h.a - st, h.b + st, h.d, h.d + .09, z0, .004, .004); if (h.c > .05) fb('madeira', cp, F, h.a - st, h.b + st, h.c - st, h.c, z0, .004, .004); }
