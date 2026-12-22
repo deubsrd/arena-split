@@ -39,8 +39,10 @@ function detTex() {
   const t = new T.DataTexture(D, S, S); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 const DET = { value: null };
+// mapa escuro (exposição alta): a arma na mão recebe um pouco mais do rebote, senão vira silhueta preta
+const LIFT = { get value() { return Math.min(2.6, Math.max(1, 1 + (GFX.exposure - .95) * 2)); } };
 const VPARS = `attribute vec4 amat; varying vec4 vAm; varying vec3 vOP, vON;
-`, FPARS = `varying vec4 vAm; varying vec3 vOP, vON; uniform sampler2D gDet;
+`, FPARS = `varying vec4 vAm; varying vec3 vOP, vON; uniform sampler2D gDet; uniform float gLift;
 float aHgt( vec2 uv, vec4 k ) { return dot( texture2D( gDet, uv ), k ); }
 `;
 const FCOR = `
@@ -80,11 +82,11 @@ const FLUZ = `
 	#if defined( STANDARD ) && defined( GFX_OCC )
 		// na sombra e dentro de prédio o metal reflete o rebote das paredes e uma faixa de janela, em vez de ficar preto
 		float aFx = ( .22 + .6 * smoothstep( -.35, .75, aRf.y ) + 1.1 * smoothstep( .25, .5, aRf.y ) * smoothstep( .85, .6, aRf.y ) * ( 1. - aRo ) );
-		reflectedLight.indirectSpecular += gFloor * ( 1. - .92 * gA ) * ( material.specularColor + ( 1. - aRo ) * aFr ) * aFx * 1.25;
+		reflectedLight.indirectSpecular += gFloor * ( 1. - .92 * gA / gLift ) * gLift * ( material.specularColor + ( 1. - aRo ) * aFr ) * aFx * 1.25; reflectedLight.indirectDiffuse *= gLift;
 	#elif ! defined( STANDARD )
-		vec3 aF0 = mix( vec3( .045 ), aBase * 1.3, aMe ) + ( 1. - aRo ) * aFr * .5; float aG2 = ( 1. - aRo * .55 );
+		vec3 aF0 = mix( vec3( aT == 8. || aT == 9. ? .008 : .032 ), aBase, aMe ) + ( 1. - aRo ) * aFr * .3; float aG2 = ( 1. - aRo * .55 );
 		#if NUM_HEMI_LIGHTS > 0
-			reflectedLight.indirectDiffuse += mix( hemisphereLights[ 0 ].groundColor, hemisphereLights[ 0 ].skyColor, smoothstep( -.25, .6, aRf.y ) ) * aF0 * aG2 * ( .3 + .7 * gOcc.x );
+			reflectedLight.indirectDiffuse += mix( hemisphereLights[ 0 ].groundColor, hemisphereLights[ 0 ].skyColor, smoothstep( -.25, .6, aRf.y ) ) * aF0 * aG2 * ( .3 + .7 * gOcc.x ); reflectedLight.indirectDiffuse *= .75 + .25 * gLift;
 		#endif
 		#if NUM_DIR_LIGHTS > 0
 			reflectedLight.directDiffuse += directionalLights[ 0 ].color * aF0 * gOcc.y * pow( saturate( dot( normal, normalize( aV + directionalLights[ 0 ].direction ) ) ), mix( 90., 6., aRo ) ) * mix( 2.2, .15, aRo );
@@ -94,7 +96,7 @@ const FLUZ = `
 const base = T.MeshStandardMaterial.prototype.onBeforeCompile, arma = GFX.arma = GFX.lam({ vertexColors: true, roughness: 1, metalness: 1 });
 arma.name = 'arma';
 arma.onBeforeCompile = function (sh, r) {
-  base.call(this, sh, r); if (!DET.value) DET.value = detTex(); sh.uniforms.gDet = DET;
+  base.call(this, sh, r); if (!DET.value) DET.value = detTex(); sh.uniforms.gDet = DET; sh.uniforms.gLift = LIFT;
   sh.vertexShader = VPARS + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvAm = amat; vOP = position; vON = normal;');
   sh.fragmentShader = FPARS + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>' + FCOR)
     .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\troughnessFactor = aRo; metalnessFactor = aMe;')

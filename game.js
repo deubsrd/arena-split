@@ -942,7 +942,7 @@ function mdlBuild(items, arma) {
 }
 // arma modelada. hi: 0 = leve (3ª pessoa, chão), 1 = detalhada com as mãos (1ª pessoa), 2 = detalhada sem mãos (vitrine)
 const VMMAT = GFX.arma, GEOC = new Map(), GLASSG = {}, FLIPX = new THREE.Matrix4().makeScale(-1, 1, 1);
-const GLASS = { reddot: [.029, .025, .034, .008], holo: [.038, .030, .040, .020], acog: [.041, .041, .036, .05] };      // vidro: largura, altura, altura do centro sobre o trilho, avanço
+const GLASS = { reddot: [.029, .025, .034, .008], holo: [.038, .030, .040, .020], acog: [.0448, .0448, .036, .05] };      // vidro: largura, altura, altura do centro sobre o trilho, avanço
 const _bt = (x, yb, zb) => new THREE.Matrix4().makeTranslation(x, zb, -yb);          // Blender (x, frente, cima) -> jogo
 function gunMdl(kind, col, parts, hi) {
   _bc.set(col).convertLinearToSRGB(); const tint = new THREE.Color(_bc.r * .86 + .075, _bc.g * .86 + .078, _bc.b * .86 + .082).convertSRGBToLinear();   // aço escuro, mas sem virar uma mancha preta
@@ -952,7 +952,7 @@ function gunMdl(kind, col, parts, hi) {
     const s = parts.sight || 'iron';
     if (s === 'reddot') { it.push([pre + 'a_reddot', _bt(0, ry, top)]); glass = s; }
     else if (s === 'holo') { it.push([pre + 'a_holo', _bt(0, ry, top)]); glass = s; }
-    else if (s === 'acog') { it.push([pre + 'a_acog', _bt(0, ry, top)]); glass = s; adsZ = .1; }
+    else if (s === 'acog') { it.push([pre + 'a_acog', _bt(0, ry, top)]); glass = s; adsZ = .12; }
     else if (s === 'scope4' && !W.scope) { it.push([pre + 'a_scope4', _bt(0, ry, top)]); aim = top + .036; }
     else if (s === 'scope6' && !W.scope) { it.push([pre + 'a_scope6', _bt(0, ry, top)]); aim = top + .042; }
     else if (hi && MDL.o['i_' + kind]) it.push(['i_' + kind, null]);      // mira de ferro: peça à parte, some quando há óptica
