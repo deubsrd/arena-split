@@ -1,0 +1,159 @@
+{
+ "nota": "x,y,w,h em fracao da imagem, origem no canto SUPERIOR esquerdo; metros = largura e altura no mundo",
+ "itens": {
+  "rachadura_1": {
+   "x": 0.0,
+   "y": 0.0,
+   "w": 0.25,
+   "h": 0.25,
+   "metros": [
+    1.2,
+    1.2
+   ],
+   "uso": "parede e piso"
+  },
+  "rachadura_2": {
+   "x": 0.25,
+   "y": 0.0,
+   "w": 0.25,
+   "h": 0.25,
+   "metros": [
+    1.2,
+    1.2
+   ],
+   "uso": "parede e piso"
+  },
+  "oleo_1": {
+   "x": 0.5,
+   "y": 0.0,
+   "w": 0.25,
+   "h": 0.25,
+   "metros": [
+    1.3,
+    1.3
+   ],
+   "uso": "piso; rugosidade sugerida .25"
+  },
+  "oleo_2": {
+   "x": 0.75,
+   "y": 0.0,
+   "w": 0.25,
+   "h": 0.25,
+   "metros": [
+    1.3,
+    1.3
+   ],
+   "uso": "piso; rugosidade sugerida .25"
+  },
+  "bala_concreto": {
+   "x": 0.0,
+   "y": 0.25,
+   "w": 0.25,
+   "h": 0.25,
+   "metros": [
+    0.16,
+    0.16
+   ],
+   "uso": "concreto"
+  },
+  "bala_metal": {
+   "x": 0.25,
+   "y": 0.25,
+   "w": 0.25,
+   "h": 0.25,
+   "metros": [
+    0.08,
+    0.08
+   ],
+   "uso": "metal"
+  },
+  "bala_madeira": {
+   "x": 0.5,
+   "y": 0.25,
+   "w": 0.25,
+   "h": 0.25,
+   "metros": [
+    0.1,
+    0.1
+   ],
+   "uso": "madeira"
+  },
+  "bala_vidro": {
+   "x": 0.75,
+   "y": 0.25,
+   "w": 0.25,
+   "h": 0.25,
+   "metros": [
+    0.22,
+    0.22
+   ],
+   "uso": "vidro"
+  },
+  "pneu": {
+   "x": 0.0,
+   "y": 0.5,
+   "w": 0.25,
+   "h": 0.5,
+   "metros": [
+    0.36,
+    1.44
+   ],
+   "uso": "piso; comprimento em v"
+  },
+  "descascado": {
+   "x": 0.25,
+   "y": 0.5,
+   "w": 0.25,
+   "h": 0.25,
+   "metros": [
+    1.0,
+    1.0
+   ],
+   "uso": "parede de reboco"
+  },
+  "escorrido": {
+   "x": 0.5,
+   "y": 0.5,
+   "w": 0.25,
+   "h": 0.25,
+   "metros": [
+    1.4,
+    1.4
+   ],
+   "uso": "parede, abaixo de janela ou laje"
+  },
+  "queimado": {
+   "x": 0.75,
+   "y": 0.5,
+   "w": 0.25,
+   "h": 0.25,
+   "metros": [
+    2.4,
+    2.4
+   ],
+   "uso": "piso e parede"
+  },
+  "pichacao_1": {
+   "x": 0.25,
+   "y": 0.75,
+   "w": 0.5,
+   "h": 0.25,
+   "metros": [
+    2.4,
+    1.2
+   ],
+   "uso": "parede e piso"
+  },
+  "pichacao_2": {
+   "x": 0.75,
+   "y": 0.75,
+   "w": 0.25,
+   "h": 0.25,
+   "metros": [
+    1.0,
+    1.0
+   ],
+   "uso": "parede e piso"
+  }
+ }
+}
