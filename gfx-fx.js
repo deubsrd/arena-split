@@ -198,9 +198,9 @@ FX.explosao = (pos, tam) => {
 };
 let fogoT = 0;
 function fogos(dt, L) {      // molotov: labaredas nascem sem parar enquanto o fogo durar (anfitrião e convidado têm a mesma lista)
-  fogoT += dt; const passo = .011 / Q; let n = Math.min(7, Math.floor(fogoT / passo)); fogoT -= n * passo; if (fogoT > passo) fogoT = 0;
+  fogoT += dt; const passo = .008 / Q; let n = Math.min(9, Math.floor(fogoT / passo)); fogoT -= n * passo; if (fogoT > passo) fogoT = 0;
   for (const F of L) { if (F.t <= 0) continue; const k = Math.min(1, F.t / 1.2), l = luz(F.pos.x, F.pos.y, F.pos.z); { const w = nova(); w.x = F.pos.x; w.y = F.pos.y + .35; w.z = F.pos.z; w.s0 = w.s1 = F.R * 2.6; w.vida = 1; w.a = .22 * k; w.q = 6; w.soma = 1; w.r = br(.9); w.g = br(.5); w.b = br(.25); extra(); }
-    for (let i = 0; i < n; i++) { const a = R() * 6.28, d = Math.sqrt(R()) * F.R * .92, x = F.pos.x + Math.cos(a) * d, z = F.pos.z + Math.sin(a) * d, w = nova(), c = 1 - d / F.R * .5; w.x = x; w.y = F.pos.y + .12; w.z = z; w.vx = rs(.25); w.vy = (1.1 + R() * 1.3) * c; w.vz = rs(.25); w.s0 = (.95 + R() * .55) * k; w.s1 = .3; w.rot = rs(.5); w.vr = rs(1.4); w.vida = (.4 + R() * .4) * c + .1; w.a = .85; w.q = 4 + (R() * 2 | 0); w.soma = .9; w.ent = .08; w.piso = F.pos.y - .12; w.r = br(1.5); w.g = br(.82); w.b = br(.4); emite();
+    for (let i = 0; i < n; i++) { const a = R() * 6.28, d = Math.sqrt(R()) * F.R * .92, x = F.pos.x + Math.cos(a) * d, z = F.pos.z + Math.sin(a) * d, w = nova(), c = 1 - d / F.R * .5; w.x = x; w.y = F.pos.y + .12; w.z = z; w.vx = rs(.25); w.vy = (1.1 + R() * 1.3) * c; w.vz = rs(.25); w.s0 = (.85 + R() * .6) * k; w.s1 = .35; w.risco = .4 * k; w.rot = rs(.5); w.vr = rs(1.4); w.vida = (.4 + R() * .4) * c + .1; w.a = 1; w.q = 4 + (R() * 2 | 0); w.soma = .9; w.ent = .08; w.piso = F.pos.y - .12; w.r = br(1.5); w.g = br(.82); w.b = br(.4); emite();
       if (R() < .1) { const w2 = nova(); w2.x = x; w2.y = F.pos.y + 1; w2.z = z; w2.vx = rs(.3); w2.vy = 1.5 + R(); w2.vz = rs(.3); w2.s0 = .4; w2.s1 = 1.7; w2.rot = R() * 6.28; w2.vr = rs(.6); w2.vida = 1.3 + R() * .8; w2.a = .3; w2.q = R() * 4 | 0; w2.ent = .3; cor([.1, .095, .09], l); emite(); } } }
 }
 /* cortina de fumaça: tão fechada quanto a regra do jogo (smokeBlocks), em qualquer nível, para ninguém ver através dela */
@@ -264,11 +264,11 @@ FX.clarao = tam => {
   return m;
 };
 // potência do clarão por arma (1 = fuzil); com silenciador quase some
-const FORCA = { pistol: .8, revolver: 1.15, smg: .75, vetor: .7, mpistol: .75, deagle: 1.2, duplas: .8, shotgun: 1.45, auto12: 1.3, sniper: 1.4, pesada: 1.7, dmr: 1.15, fal: 1.2, ak: 1.12, lmg: 1.1, rotativa: 1, launcher: .7, rpg: 1.8, besta: 0 };
+const FORCA = { pistol: .6, revolver: .95, smg: .7, vetor: .65, mpistol: .6, deagle: 1.2, duplas: .6, shotgun: 1.45, auto12: 1.3, sniper: 1.4, pesada: 1.7, dmr: 1.15, fal: 1.2, ak: 1.12, lmg: 1.1, rotativa: 1, launcher: .7, rpg: 1.8, besta: 0 };
 FX.acende = (f, p, a, meu, W) => {
   const d = f.userData, n = p.tiroN || 0, id = W && W.id || p.cur, k = FORCA[id] === undefined ? 1 : FORCA[id], lig = p.flashT > 0 && k > 0; f.visible = lig; if (!lig) { d.n = n; return; }
   if (d.n !== n || d.n < 0) { d.n = n; d.giro = R() * 6.28; d.q0 = R() * 4 | 0; d.q1 = R() * 2 | 0; d.sorte = .8 + R() * .45; }
-  const sil = W && W.silent ? .22 : 1; d.tam = d.s * d.sorte * k * (.5 + .5 * sil) * (meu ? 1.7 - .55 * a : 1.25); d.jato = meu ? 1.3 - .5 * a : 1.7; d.forca = clamp(p.flashT / .03, .35, 1) * (1 - a * .35) * sil * br(1.5); d.furo = meu ? .04 + a * .015 : 0;
+  const sil = W && W.silent ? .22 : 1; d.tam = d.s * d.sorte * k * (.5 + .5 * sil) * (meu ? 1.5 - .35 * a : 1.25); d.jato = meu ? 1.3 - .5 * a : 1.7; d.forca = clamp(p.flashT / .03, .35, 1) * (1 - a * .35) * sil * br(1.5); d.furo = meu ? .04 + a * .015 : 0;
 };
 const _w = new V3(), _d = new V3(), _l = new V3();
 // uma vez por tiro: fumaça da boca, luz do clarão e cápsula
