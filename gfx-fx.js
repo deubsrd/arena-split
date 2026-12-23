@@ -295,6 +295,14 @@ FX.mola = (p, dt, a, W, yaw, pitch) => {
   M.z = clamp(M.z, -.03, .11); M.r = clamp(M.r, -.1, .3); M.abre *= Math.exp(-dt * 6); M.t += dt; return M;
 };
 
+/* recarga: a mão de apoio larga o guarda-mão, tira o carregador, desce, volta com outro, bate e retorna. O modelo da arma não muda */
+const PASSOS = [[0, 0, 0], [.16, 1, 0], [.34, 1, 1], [.52, 1, 1], [.7, 1, 0], [.76, 1, -.12], [.82, 1, .05], [1, 0, 0]];
+FX.recarga = (m, u) => {
+  if (u <= 0) { if (m.userData.mexe) { m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.userData.mexe = false; } return; }
+  let i = 0; while (i < PASSOS.length - 2 && u > PASSOS[i + 1][0]) i++; const a = PASSOS[i], b = PASSOS[i + 1], k = sst(a[0], b[0], u), pe = a[1] + (b[1] - a[1]) * k, d = a[2] + (b[2] - a[2]) * k, g = m.userData.pente;
+  m.position.set(-.05 * Math.sin(pe * Math.PI) - .03 * Math.max(0, d), g[0] * pe - .24 * d, g[1] * pe + .07 * Math.max(0, d)); m.rotation.set(0, 0, .25 * Math.max(0, d)); m.userData.mexe = true;
+};
+
 /* ================= início e quadro ================= */
 FX.init = c => {
   C = c; Q = c.tv ? .5 : c.leve ? .7 : 1; MAX = c.tv ? 220 : c.leve ? 320 : 800; EXT = c.tv ? 72 : c.leve ? 88 : 136; U.map.value = atlas(c.tv || c.leve ? 64 : 128); const TT = MAX + EXT; P = new Float32Array(TT * N); ord = new Uint16Array(TT); key = new Uint8Array(TT); bk = new Uint16Array(TT); cnt = new Uint16Array(257);

@@ -234,13 +234,13 @@ AS.crossSVG = (c) => {
   const line = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke-linecap="butt"`;
   const cross = () => [[m, m - L, m, m - g], [m, m + g, m, m + L], [m - L, m, m - g, m], [m + g, m, m + L, m]];
   if (c.style === 'cruz' || c.style === 'cruzponto') {
-    if (c.outline) body += cross().map(a => line(...a) + ` ${o}/>`).join('');
-    body += cross().map(a => line(...a) + ` stroke="${col}" stroke-width="${t}"/>`).join('');
+    if (c.outline) body += cross().map((a, k) => line(...a) + ` class="k${k}" ${o}/>`).join('');
+    body += cross().map((a, k) => line(...a) + ` class="k${k}" stroke="${col}" stroke-width="${t}"/>`).join('');
   }
   if (c.style === 'circulo') {
     const r = Math.max(4, L - 1);
-    if (c.outline) body += `<circle cx="${m}" cy="${m}" r="${r}" fill="none" ${o}/>`;
-    body += `<circle cx="${m}" cy="${m}" r="${r}" fill="none" stroke="${col}" stroke-width="${t}"/>`;
+    if (c.outline) body += `<circle cx="${m}" cy="${m}" r="${r}" fill="none" class="kc" ${o}/>`;
+    body += `<circle cx="${m}" cy="${m}" r="${r}" fill="none" class="kc" stroke="${col}" stroke-width="${t}"/>`;
   }
   if (c.style === 'ponto' || c.style === 'cruzponto' || c.style === 'circulo') {
     const r = Math.max(1.5, t * .9);
