@@ -1413,7 +1413,8 @@ function vmFor(a, wid) {
   if (a.vm[wid]) a.cam.remove(a.vm[wid]);
   const gm = gunModel(wid, st ? st.color : 0x1e1f1c, (a.w[wid] && a.w[wid].parts) || {}, 1); gm.scale.setScalar(.6); gm.position.set(.2, -.2, -.4);
   const f = mkFlash(.34); f.position.copy(gm.userData.muzzle.position); f.visible = false; gm.add(f); gm.userData.flash = f;
-  gm.traverse(o => o.layers.set(vmLayer(a.i))); gm.visible = false; gm.userData.key = key; a.cam.add(gm); a.vm[wid] = gm;
+  gm.traverse(o => o.layers.set(vmLayer(a.i))); gm.traverse(o => { if (o.isMesh && !o.material.transparent) o.renderOrder = -5; });      // a arma tapa um quinto da tela: pintada antes, o que fica atrás dela nem é iluminado
+  gm.visible = false; gm.userData.key = key; a.cam.add(gm); a.vm[wid] = gm;
   return gm;
 }
 function giveWeapon(a, slot, wid, parts) {
@@ -5740,6 +5741,7 @@ function loadMap(id) {
   drawMiniBase(D); objBuild(); mxBuild(); if (OPS_READY) opsMapInit();
   PERF.lotes(MAPG); MAPG.traverse(o => { if (o.isInstancedMesh && o.material.name === 'folhagem') PERF.folhagem(o); });
   while (LAMPS.length < lightCap()) { const L = new THREE.PointLight(0xffffff, 0, 1, 2); L.position.set(0, -50, 0); L.userData.k = 0; MAPG.add(L); LAMPS.push(L); }      // sempre o mesmo número de luzes: trocar de mapa não recompila os materiais
+  if (ground) ground.renderOrder = 6; MAPG.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !o.userData.parada && o.geometry.type === 'PlaneGeometry' && !o.material.transparent && !o.renderOrder && Math.abs(o.rotation.x + Math.PI / 2) < .01) o.renderOrder = 5; });      // chão por último entre os opacos (antes só do céu)
   gfxEnv(true); shadowFlags(); bumpApply(); GFX.trim(scene);
   if (ROLE !== 'client' && state === 'lobby') AG.forEach(a => { if (a.active && a.alive) spawn(a, true); });
   if (typeof tvLayout === 'function' && ROLE === 'tv') { tvLayout.key = ''; }

@@ -2,7 +2,7 @@
 
    1. Modelos comprimidos: todo GLTFLoader do jogo passa a ler EXT_meshopt_compression (tools/desempenho/comprime.mjs).
    2. Blocos recortáveis: a malha única de cada material continua sendo UMA chamada, mas o índice é ordenado por quadra de 12 m e só
-      as quadras dentro da câmera (ou da câmera do sol) são desenhadas, com WEBGL_multi_draw. Sem a extensão, um drawElements por
+      as quadras dentro da câmera (ou da câmera do sol) são desenhadas (22 m e trechos vizinhos juntos nos níveis leves: cada trecho custa um pouco na placa do celular), com WEBGL_multi_draw. Sem a extensão, um drawElements por
       trecho, sem trocar estado. O detalhe miúdo da arquitetura entra na mesma malha, com raio próprio e fora da sombra.
    3. Sombra única: as malhas paradas do mapa projetam sombra juntas, numa malha só de posições. (PERF.prepasse = true usa a
       mesma malha como passe de profundidade; na selva rendeu 4% e custa ~200 mil triângulos: fica desligado.)
@@ -22,12 +22,12 @@ const RAIO = { baixo: 17, medio: 17, alto: 36, ultra: 52 };
 // triângulo miúdo (área em m²) deixa de ser desenhado a partir de: nos níveis leves ~3 pontos de tela, em alto/ultra ~1,5
 const MIUDO = { baixo: [.012, 26], medio: [.012, 28], alto: [.0016, 45], ultra: [.0008, 60] };
 /* geo: malha estática já com índice · det: Uint8Array por triângulo (1 = detalhe miúdo) ou null · sol: malha da sombra (sem corte por tamanho) */
-PERF.blocos = (geo, det = null, S = 12, sol = false) => {
+PERF.blocos = (geo, det = null, S = GFX.hi() ? 12 : 22, sol = false) => {
   const I = geo.index.array, P = geo.attributes.position.array, nt = I.length / 3; if (nt < 400 && !det) return;
   const mi = MIUDO[GFX.level()] || MIUDO.alto, am = sol ? 0 : (mi[0] * 2) ** 2, area = (a, b, c) => { const x = P[b] - P[a], y = P[b + 1] - P[a + 1], z = P[b + 2] - P[a + 2], u = P[c] - P[a], v = P[c + 1] - P[a + 1], w = P[c + 2] - P[a + 2]; return (y * w - z * v) ** 2 + (z * u - x * w) ** 2 + (x * v - y * u) ** 2; };
   const M = new Map(), L = [], bl = new Uint32Array(nt);
   for (let t = 0; t < nt; t++) {
-    const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3, d = det && det[t] ? 1 : area(a, b, c) < am ? 2 : 0, s = d === 1 ? 10 : S, k = (d << 20) | ((Math.floor((P[a + 2] + P[b + 2] + P[c + 2]) / 3 / s) + 512) << 10) | (Math.floor((P[a] + P[b] + P[c]) / 3 / s) + 512);
+    const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3, d = det && det[t] ? 1 : area(a, b, c) < am ? 2 : 0, s = d === 1 ? (GFX.hi() ? 10 : 15) : S, k = (d << 20) | ((Math.floor((P[a + 2] + P[b + 2] + P[c + 2]) / 3 / s) + 512) << 10) | (Math.floor((P[a] + P[b] + P[c]) / 3 / s) + 512);
     let q = M.get(k); if (!q) { M.set(k, q = { k, d, n: 0, i: 0, b: [1e9, 1e9, 1e9, -1e9, -1e9, -1e9] }); L.push(q); } q.n++;
     for (const v of [a, b, c]) for (let e = 0; e < 3; e++) { const x = P[v + e]; if (x < q.b[e]) q.b[e] = x; if (x > q.b[e + 3]) q.b[e + 3] = x; } bl[t] = k;
   }
@@ -44,7 +44,7 @@ function planos(cam) {
 }
 // trechos do índice que esta câmera vê; devolve quantos índices serão desenhados
 function faixas(B, cam, sombra) {
-  const p = planos(cam).p, e = cam.matrixWorld.elements, r = (RAIO[GFX.level()] || 26) * PERF.raio, r2 = r * r, m2 = (B.r2 * (.4 + .6 * PERF.raio)) ** 2, c = B.c, perto = MD && PERF.ordena && !sombra; let tot = 0; nF = 0;
+  const p = planos(cam).p, e = cam.matrixWorld.elements, r = (RAIO[GFX.level()] || 26) * PERF.raio, r2 = r * r, m2 = (B.r2 * (.4 + .6 * PERF.raio)) ** 2, c = B.c, perto = MD && PERF.ordena && !sombra && GFX.hi(); let tot = 0; nF = 0;
   for (let i = 0, k = 0; i < B.n; i++, k += 6) {
     const x = c[k], y = c[k + 1], z = c[k + 2], a = c[k + 3], b = c[k + 4], d = c[k + 5];
     if (B.d[i]) { if (sombra && B.d[i] === 1) continue; const u = Math.max(0, Math.abs(e[12] - x) - a), w = Math.max(0, Math.abs(e[14] - z) - d); if (u * u + w * w > (B.d[i] === 1 ? r2 : m2)) continue; }
@@ -60,7 +60,7 @@ PERF.init = c => {
   const de = gl.drawElements.bind(gl);
   gl.drawElements = (m, n, t, o) => {
     if (!ATIVO) return de(m, n, t, o); const b = t === gl.UNSIGNED_INT ? 4 : 2; if (nF === 1) return de(m, QT[0], t, DE[0] * b);
-    if (MD) { for (let i = 0; i < nF; i++) OFF[i] = DE[i] * b; MD.multiDrawElementsWEBGL(m, QT, 0, t, OFF, 0, nF); } else for (let i = 0; i < nF; i++) de(m, QT[i], t, DE[i] * b);
+    PERF.trechos = (PERF.trechos || 0) + nF; if (MD) { for (let i = 0; i < nF; i++) OFF[i] = DE[i] * b; MD.multiDrawElementsWEBGL(m, QT, 0, t, OFF, 0, nF); } else for (let i = 0; i < nF; i++) de(m, QT[i], t, DE[i] * b);
   };
   const o = R.renderBufferDirect;
   R.renderBufferDirect = function (cam, cena, geo, mat, obj, grupo) {
