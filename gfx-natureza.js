@@ -4,7 +4,7 @@
    Nada aqui cria colisão: quem chama mantém OBS e as caixas de tiro. */
 (function (G) {
 'use strict';
-const T = G.THREE, DIR = 'assets/modelos/', V = '?v=2';
+const T = G.THREE, DIR = 'assets/modelos/', V = '?v=3';
 const CEN = G.CEN = { ok: false, o: {}, tex: {} };
 const HIW = !(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in G || G.AS_TV);          // celular e TV baixam só a cor pequena
 const mats = {}, geos = {};
