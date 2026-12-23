@@ -25,7 +25,7 @@ function conj(id, map) {
   const put = a => { g.lo = { a }; g.hi = { a, n: null, r: null }; g.gen++; return g; };
   g.pronto = map ? Promise.resolve(put(map)) : load(id + '_a', true).then(put); return g;
 }
-function relevo(g, id) { if (g.rel || !GFX.hi() || !g.hi.a) return; g.rel = 1; Promise.all([load((REL[id] || id) + '_n').catch(() => null), load((REL[id] || id) + '_r').catch(() => null)]).then(([n, r]) => { g.hi = { a: g.hi.a, n, r }; g.gen++; }); }
+function relevo(g, id) { if (g.rel || !GFX.hi() || !g.hi.a) return; g.rel = 1; Promise.all([/_rosto$/.test(id) ? null : load((REL[id] || id) + '_n').catch(() => null), load((REL[id] || id) + '_r').catch(() => null)]).then(([n, r]) => { g.hi = { a: g.hi.a, n, r }; g.gen++; }); }
 function material(id, o = {}, map) { const { tinta, ...r } = o, m = new GFX.GMat(Object.assign({ roughness: .85, metalness: 0 }, r)); m.tg = conj(id, map); m._ver -= m.tg.gen; m._white = !tinta; m.userData.tile = [1, 1]; m.userData.noBump = true; relevo(m.tg, id); return m; }
 const carrega = id => conj(id).pronto;
 

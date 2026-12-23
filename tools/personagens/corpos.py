@@ -68,7 +68,7 @@ def corpo(pr, J, P):
     pr.let('pv', pv)
     # camisa por cima do cós
     base = U(.02, tr, neg(neg(I(.012, O(.006, pv), plane((0, 0, -1), -Z(.965))))))
-    colar = I(.004, shell(.0045, cone(V(0, .016, J['Neck'][2] - .01), V(0, .006, J['Neck'][2] + .060), .068 * P.get('nk', 1.), .064 * P.get('nk', 1.))), plane((0, -.30, 1), J['Neck'][2] + .040))
+    colar = I(.004, shell(.0045, cone(V(0, .016, J['Neck'][2] - .01), V(0, .006, J['Neck'][2] + .060 + P.get('gola', 0.)), .068 * P.get('nk', 1.), .064 * P.get('nk', 1.))), plane((0, -.30, 1), J['Neck'][2] + .040 + P.get('gola', 0.)))
     pr.emit('camisa', U(.014, S(.01, base, cone(V(0, .012, J['Neck'][2] - .01), V(0, .004, J['Neck'][2] + .1), .058 * P.get('nk', 1.))), colar))
     sl = P['sleeve']; arms = []
     for sd in ('Left', 'Right'):
@@ -235,4 +235,8 @@ def bigode(J):
     cabelo_base(pr, h, (.079, .099, .085), amp=.004, nf=220., back=-.045); bone(pr, h, tras=True); pr.part('bigode', noise=.007, nf=300.); pr.emit('bigode', U(.006, *[U(.005, cone(h(s * .004, -.1115, -.0405), h(s * .026, -.1005, -.0465), .0092, .0072), cone(h(s * .026, -.1005, -.0465), h(s * .043, -.0855, -.0570), .0072, .0030)) for s in (1, -1)]), (h(0, -.1, -.045), .06)); sobrancelha(pr, h, 1.35, fat=.007)
     y = frente(pr, pr.ref('tr'), 0, 1.22 * k, 1) + .036; pr.part('mochila', cloth=.8, molle=0., noise=.001, nf=120.); c = V(0, y + .070, 1.215 * k); pr.emit('mochila', U(.008, box(c, (.150, .072, .185), .034), box(c + V(0, .062, -.045), (.108, .026, .090), .020), box(c + V(0, .012, .172), (.146, .066, .032), .026)), (c, .30)); pr.fold(c, V(0, .2, 1), .24, .006, 9., 1.)
     pr.emit('rolo', U(.004, cone(c + V(-.130, .02, .245), c + V(.130, .02, .245), .046), *[tor(c + V(x, .02, .245), .046, .006, rot(0, 90, 0)) for x in (-.075, .075)]), (c + V(0, .02, .245), .20)); c3 = c + V(0, .090, -.045); pr.emit('cruz', U(0, box(c3, (.013, .0025, .038), .001), box(c3, (.038, .0025, .013), .001)), (c3, .06)); return _fim(pr, J, P), G
+def albuquerque(J):
+    """só o corpo: a cabeça escaneada entra pronta (albuquerque.py). O pescoço sobe por dentro da borda do escaneamento, coberta pela gola"""
+    pr, P = _ini(J, cw=1.02, ww=1.03, hw=.98, ar=1.0, lr=1.0, sleeve=1., nk=1.06, gola=.020, sh=1.02); k = corpo(pr, J, P); G = {s[0]: mao(pr, J, s) for s in ('Left', 'Right')}; colete(pr, J, P, k); coldre(pr, J, k, 1.); joelheira(pr, J, 1.)
+    z = J['Neck'][2]; pr.emit('pele', U(.02, cone(V(.002, .010, z - .05), V(.002, .006, z + .085), .066, .0575, sq=(1, 0, 0), s=.94)), (V(0, 0, z + .02), .16)); return _fim(pr, J, P), G
 TODOS = dict(rainha=rainha, nordica=nordica, morena=morena, tanque=tanque, vareta=vareta, bigode=bigode)

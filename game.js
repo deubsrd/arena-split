@@ -2644,7 +2644,7 @@ function syncChar(p, dt, viewer) {
   }
   const dv = viewer ? viewer.pos.distanceTo(p.pos) : 0;
   p.char.update(dt, dv > 35);
-  if (viewer) p.char.setLod(dv < 14 ? 0 : dv < 32 ? 1 : 2);
+  if (viewer) { const k = GFX.hi() ? 1 : .4; p.char.setLod(dv < 14 * k ? 0 : dv < 32 * k * (k < 1 ? 1.4 : 1) ? 1 : 2); }      // TV e celular: detalhe cheio só bem de perto
   if (p.gun3) { p.gun3.rotation.x = p.pitch * .8; p.gun3.visible = p.alive && !p.zip && p.healT <= 0; if (p.gun3.userData.flash && viewer !== undefined) { const W = p.st[p.cur]; GFX.FX.acende(p.gun3.userData.flash, p, 0, false, W); if (p.gun3.visible) GFX.FX.disparo(p, p.gun3, false, W, 0); } }
   syncGun3(p); CORPO.terceira(p, dv);
 }
@@ -5880,7 +5880,8 @@ function opsVis(dt, t) {
     }
     if (a.char && ROLE !== 'tv') { const foe = me && a !== me && a.alive && !(a.cloakT > 0) && enemies(me, a), hi = gfxApplied === 'alto' || gfxApplied === 'ultra';
       const want = foe && hi && a.char.lod < 2 ? 0xc42e3c : null, tint = foe && !(hi && a.char.lod < 2) ? 0x30080c : null;
-      if (a.olC !== want) { a.olC = want; a.char.setOutline(want); } if (a.tnC !== tint) { a.tnC = tint; a.char.setTint(tint); } }
+      const ok = Math.round((1 - .8 * (GFX.noite || 0)) * 20) / 20;      // contorno acompanha o escurecer do mapa
+      if (a.olC !== want || a.olK !== ok) { a.olC = want; a.olK = ok; a.char.setOutline(want, ok); } if (a.tnC !== tint) { a.tnC = tint; a.char.setTint(tint); } }
     const cl = a.cloakT > 0 && a.alive;
     if (cl !== !!a.cl && a.char) { a.cl = cl; a.char.g.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.transparent = cl; m.opacity = cl ? .1 : 1; m.depthWrite = !cl; }); }); }
     if (cl) { if (a.gun3) a.gun3.visible = false; a.mk.visible = false; if (a.blob) a.blob.visible = false; }

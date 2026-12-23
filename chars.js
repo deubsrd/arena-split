@@ -50,7 +50,7 @@ AS.makeChar = (gltf, opts = {}) => {
         if (/EQUIPE/.test(c.name)) { const E = new GFX.GMat({ color: 0xffffff, roughness: .8, metalness: 0, name: 'EQUIPE' }); E.emissive = new THREE.Color(0x0a0a0a); teamMats.push(E); return E; }
         // materiais Lambert são bem mais leves na TV
         // "Textura" (personagens com rosto escaneado): usa a imagem do atlas em vez das cores por vértice
-        if (c.map) { c.map.encoding = THREE.sRGBEncoding; c.map.anisotropy = 4; return CORPO.material(gltf.id, { name: c.name }, c.map); }
+        if (c.map) { c.map.encoding = THREE.sRGBEncoding; c.map.anisotropy = 4; return CORPO.material(gltf.id + '_rosto', { name: c.name }, c.map); }      // rosto escaneado: imagem original, brilho de pele e de cabelo
         return new GFX.GMat({ vertexColors: true, roughness: .8, metalness: 0, name: c.name });
       });
       o.material = Array.isArray(o.material) ? nm : nm[0];
@@ -78,10 +78,11 @@ AS.makeChar = (gltf, opts = {}) => {
   const C = {
     esq: CORPO.esqueleto(root, gltf.asset && gltf.asset.extras && gltf.asset.extras.garra),      // antes da 1ª animação: guarda a pose de repouso
     g, root, mixer, acts, sockets, lods, cur: null, curName: '', lod: 0,
-    setOutline(hex) {
+    // k: força do contorno. A cor não recebe luz, então à noite ele precisa cair junto com a cena para não virar neon
+    setOutline(hex, k = 1) {
       const on = hex !== null && hex !== undefined; if (!on && !outl) return;
       if (on && !outl) { outl = { mat: outlineMat(), list: [] }; lods.forEach((a, k) => a.forEach(m => { if (!m.isSkinnedMesh) return; const o2 = new THREE.SkinnedMesh(m.geometry, outl.mat); o2.bind(m.skeleton, m.bindMatrix); o2.frustumCulled = m.frustumCulled; o2.castShadow = false; o2.userData.lod = k; m.parent.add(o2); outl.list.push(o2); })); }
-      if (on) outl.mat.color.set(hex); outlOn = on; outl.list.forEach(o => { o.visible = on && o.userData.lod === C.lod; });
+      if (on) outl.mat.color.set(hex).multiplyScalar(k); outlOn = on; outl.list.forEach(o => { o.visible = on && o.userData.lod === C.lod; });
     },
     setColor(hex) { teamMats.forEach(m => m.color.set(hex)); },
     // brilho de cor (sem custo): usado para destacar inimigo nos níveis leves
