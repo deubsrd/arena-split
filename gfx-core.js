@@ -16,22 +16,23 @@ const s2l = c => c < .04045 ? c / 12.92 : Math.pow((c + .055) / 1.055, 2.4);
 
 /* ================= curva de filme (aproximação polinomial da AgX, de B. Wrensch, licença MIT) ================= */
 const CURVE = `
+// a mistura entre canais da AgX entra só a 45%: inteira, vermelho ao sol virava rosa e azul virava roxo
 vec3 gfxCurve(vec3 c){
-  c = mat3(.842479062253094, .0423282422610123, .0423756549057051, .0784335999999992, .878468636469772, .0784336, .0792237451477643, .0791661274605434, .879142973793104) * max(c, vec3(0.));
+  c = mat3(0.9291156, 0.01904771, 0.01906904, 0.03529512, 0.9453109, 0.03529512, 0.03565069, 0.03562476, 0.9456143) * max(c, vec3(0.));
   c = clamp((log2(max(c, vec3(1e-6))) + 12.47393) / 16.5, 0., 1.);
   vec3 a = c * c, b = a * a;
   c = 15.5 * b * a - 40.14 * b * c + 31.96 * b - 6.868 * a * c + .4298 * a + .1191 * c - .00232;
-  c = pow(max(c, vec3(0.)), vec3(1.1)); float l = dot(c, vec3(.2126, .7152, .0722)); c = l + (c - l) * 1.18;   // contraste e cor
-  c = mat3(1.19687900512017, -.0528968517574562, -.0529716355144438, -.0980208811401368, 1.15190312990417, -.0980434501171241, -.0990297440797205, -.0989611768448433, 1.15107367264116) * c;
+  c = pow(max(c, vec3(0.)), vec3(1.28)); float l = dot(c, vec3(.2126, .7152, .0722)); c = l + (c - l) * 1.06;   // contraste e cor
+  c = mat3(1.077891, -0.02092945, -0.02095532, -0.03878255, 1.060096, -0.03878608, -0.0391766, -0.03914865, 1.059765) * c;
   return pow(clamp(c, 0., 1.), vec3(2.2));       // devolve linear: quem chama codifica em sRGB
 }`;
 // a mesma curva em JS (cor de fundo do nível baixo, que não desenha o céu)
 function curveJS(r, g, b) {
   const m = (M, v) => [0, 1, 2].map(i => M[i] * v[0] + M[i + 3] * v[1] + M[i + 6] * v[2]);
-  let c = m([.842479, .0423282, .0423757, .0784336, .8784686, .0784336, .0792237, .0791661, .879143], [r, g, b]);
-  c = c.map(x => { x = Math.min(1, Math.max(0, (Math.log2(Math.max(x, 1e-6)) + 12.47393) / 16.5)); const a = x * x, d = a * a; return Math.pow(Math.max(0, 15.5 * d * a - 40.14 * d * x + 31.96 * d - 6.868 * a * x + .4298 * a + .1191 * x - .00232), 1.1); });
-  const l = c[0] * .2126 + c[1] * .7152 + c[2] * .0722; c = c.map(x => l + (x - l) * 1.18);
-  return m([1.196879, -.0528969, -.0529716, -.0980209, 1.1519031, -.0980435, -.0990297, -.0989612, 1.1510737], c).map(x => Math.pow(Math.min(1, Math.max(0, x)), 2.2));
+  let c = m([0.9291156, 0.01904771, 0.01906904, 0.03529512, 0.9453109, 0.03529512, 0.03565069, 0.03562476, 0.9456143], [r, g, b]);
+  c = c.map(x => { x = Math.min(1, Math.max(0, (Math.log2(Math.max(x, 1e-6)) + 12.47393) / 16.5)); const a = x * x, d = a * a; return Math.pow(Math.max(0, 15.5 * d * a - 40.14 * d * x + 31.96 * d - 6.868 * a * x + .4298 * a + .1191 * x - .00232), 1.28); });
+  const l = c[0] * .2126 + c[1] * .7152 + c[2] * .0722; c = c.map(x => l + (x - l) * 1.06);
+  return m([1.077891, -0.02092945, -0.02095532, -0.03878255, 1.060096, -0.03878608, -0.0391766, -0.03914865, 1.059765], c).map(x => Math.pow(Math.min(1, Math.max(0, x)), 2.2));
 }
 
 /* ================= trechos do three trocados uma vez, antes de compilar qualquer coisa ================= */
@@ -246,18 +247,18 @@ function buildOcc(OBS, RAMPS, half, sun) {
    zen/hor = céu no alto e no horizonte · sun = cor e força · gnd = cor média do chão (rebote) · expo = exposição
    floor = fração da luz ambiente que chega onde não se vê céu (rebote interno) · lamp = força das lâmpadas */
 const ENVS = {
-  campo: { zen: [0x2f6cb8, .95], hor: [0xc0d4e4, 1.15], sun: [0xffecd0, 4.3], gnd: 0x86806f, cloud: .6, expo: .8, floor: [.56, .52, .46] },
-  porto: { zen: [0x6680a4, .7], hor: [0xf0c49a, 1.05], sun: [0xffbd80, 4.2], gnd: 0x85807a, cloud: .6, expo: .92, floor: [.95, .9, .82], lamp: 1.4 },
-  galpao: { zen: [0x1c2b46, .5], hor: [0x3a4a66, .55], sun: [0xa9c0ff, .5], gnd: 0x85837e, cloud: .3, expo: 1.75, floor: [.78, .78, .8], lamp: 1.5, night: 1 },
-  selva: { zen: [0x4c86c0, .9], hor: [0xd4dfd2, 1.1], sun: [0xfff0cf, 4], gnd: 0x5c5a38, cloud: .6, expo: 1.12, floor: [.62, .64, .46] },
-  favela: { zen: [0x4a82c4, .9], hor: [0xf0dcc4, 1.1], sun: [0xffd9a4, 4.3], gnd: 0x948672, cloud: .5, expo: .78, floor: [.62, .55, .46] },
-  trincheira: { zen: [0xa8b4c0, 1.05], hor: [0xd4dade, 1.1], sun: [0xeef2fa, .95], gnd: 0x7a7266, cloud: .5, expo: .95, floor: [.58, .56, .52] },
-  cidadela: { zen: [0x2c6ec4, .95], hor: [0xc8dcea, 1.15], sun: [0xffeccc, 4.3], gnd: 0x8c8880, cloud: .55, expo: .78, floor: [.56, .52, .47] }
+  campo: { zen: [0x1c74bc, 1], hor: [0xb0d8ea, 1.1], sun: [0xffecd0, 4.3], gnd: 0x86806f, cloud: .5, expo: .9, floor: [0.78, 0.73, 0.64] },
+  porto: { zen: [0x5a80b4, .75], hor: [0xf0c8a0, 1], sun: [0xffbd80, 4.2], gnd: 0x85807a, cloud: .5, expo: 1.0, floor: [1.33, 1.26, 1.15], lamp: 1.4 },
+  galpao: { zen: [0x1c2b46, .5], hor: [0x3a4a66, .55], sun: [0xa9c0ff, .5], gnd: 0x85837e, cloud: .3, expo: 1.75, floor: [1.09, 1.09, 1.12], lamp: 1.5, night: 1 },
+  selva: { zen: [0x2a80c0, .95], hor: [0xc8dce4, 1.05], sun: [0xfff0cf, 4], gnd: 0x5c5a38, cloud: .5, expo: 1.12, floor: [0.87, 0.90, 0.64] },
+  favela: { zen: [0x247cc4, .95], hor: [0xd4dce4, 1.05], sun: [0xffd9a4, 4.3], gnd: 0x948672, cloud: .45, expo: .88, floor: [0.87, 0.77, 0.64] },
+  trincheira: { zen: [0x94a4b4, .95], hor: [0xccd4da, 1.05], sun: [0xeef2fa, .95], gnd: 0x7a7266, cloud: .6, expo: 1.15, floor: [0.81, 0.78, 0.73] },
+  cidadela: { zen: [0x1c74c4, 1], hor: [0xb2daec, 1.1], sun: [0xffeccc, 4.3], gnd: 0x8c8880, cloud: .5, expo: .88, floor: [0.78, 0.73, 0.66] }
 };
 const NIGHT = { zen: [0x101c34, .42], hor: [0x26344e, .5], sun: [0x9db8ff, .42], expo: 1.7 };
 const col = (a, out = new T.Color()) => out.set(a[0]).multiplyScalar(a[1]);
-const SKYU = { top: { value: new T.Color() }, hor: { value: new T.Color() }, gnd: { value: new T.Color() }, sunDir: { value: new T.Vector3(.4, .6, .3) }, sunCol: { value: new T.Color() }, night: { value: 0 }, cloud: { value: .7 }, t: { value: 0 } };
-const skyFrag = `uniform vec3 top, hor, gnd, sunCol, sunDir; uniform float night, t, cloud; varying vec3 vD;
+const SKYU = { top: { value: new T.Color() }, hor: { value: new T.Color() }, gnd: { value: new T.Color() }, sunDir: { value: new T.Vector3(.4, .6, .3) }, sunCol: { value: new T.Color() }, night: { value: 0 }, cloud: { value: .7 }, gain: { value: 1 }, t: { value: 0 } };
+const skyFrag = `uniform vec3 top, hor, gnd, sunCol, sunDir; uniform float night, t, cloud, gain; varying vec3 vD;
   float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
   float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1., 1.)), f.x), f.y); }
   void main(){
@@ -270,8 +271,9 @@ const skyFrag = `uniform vec3 top, hor, gnd, sunCol, sunDir; uniform float night
     if (d.y > 0.) {
       vec2 uv = d.xz / (d.y + .16) * 1.1 + vec2(t * .006, t * .002);
       float q = n(uv) * .5 + n(uv * 2.1 + 3.7) * .26 + n(uv * 4.4 + 9.1) * .14 + n(uv * 9.3) * .1, cl = smoothstep(.44, .8, q) * smoothstep(.0, .22, d.y) * cloud;
-      float lit = clamp(1. - (n(uv + normalize(sunDir.xz + .001) * .22) - n(uv)) * 1.3, .55, 1.25);
-      c = mix(c, (hor * .8 + top * .2 + sunCol * .2 * day) * lit, cl * .9);
+      float lit = clamp(1. - (n(uv + normalize(sunDir.xz + .001) * .22) - n(uv)) * 1.3, .84, 1.2);
+      vec3 wh = mix(hor, vec3(dot(hor, vec3(.2126, .7152, .0722))) * vec3(1., 1.01, 1.03), .8) * 1.75;   // nuvem branca, só tocada pela cor do horizonte
+      c = mix(c, (wh + sunCol * .1 * day) * lit, cl);
       #ifndef ENVPASS
         if (night > .5) { vec2 g = floor(d.xz / (d.y + .25) * 260.); c += vec3(step(.9972, h(g)) * smoothstep(.08, .45, d.y)) * .35 * (1. - cl); }
       #endif
@@ -282,6 +284,9 @@ const skyFrag = `uniform vec3 top, hor, gnd, sunCol, sunDir; uniform float night
         c = hor;
       #endif
     }
+    #ifndef ENVPASS
+      c *= gain;                                    // o céu visto é mais claro que a luz que ele entrega: dia aberto sem lavar o chão
+    #endif
     gl_FragColor = vec4(c, 1.);
     #include <tonemapping_fragment>
     #include <encodings_fragment>
@@ -314,7 +319,7 @@ function setTime(k, force) {
   skyIrr(); const s = SKYU.sunCol.value, sy = Math.max(.1, SKYU.sunDir.value.y);
   SKYU.gnd.value.set(E.gnd); const g = SKYU.gnd.value; g.r *= (s.r * sy * .55 + eUp.r * .8); g.g *= (s.g * sy * .55 + eUp.g * .8); g.b *= (s.b * sy * .55 + eUp.b * .8); eDn.copy(g);
   sun.color.copy(s); sun.intensity = 1; hemi.color.copy(eUp); hemi.groundColor.copy(eDn); hemi.intensity = 1;
-  const near = E.near, far = E.far * (1 - .3 * k); scene.fog.near = near; scene.fog.far = GFX.fogFar = far; scene.fog.color.copy(SKYU.hor.value);
+  const near = E.near, far = E.far * (1 - .4 * k); scene.fog.near = near; scene.fog.far = GFX.fogFar = far; SKYU.gain.value = E.night ? 1 : 1.55 - .55 * k; scene.fog.color.copy(SKYU.hor.value).multiplyScalar(SKYU.gain.value);
   const x = GFX.exposure = E.expo * Math.pow(NIGHT.expo / E.expo, E.night ? 0 : k * .85); R.toneMappingExposure = x;
   const c = curveJS(scene.fog.color.r * x, scene.fog.color.g * x, scene.fog.color.b * x); (scene.background || (scene.background = new T.Color())).setRGB(c[0], c[1], c[2]);
   // rebote interno: neutro/quente mesmo com céu azul (senão o piso coberto fica azul-marinho)
@@ -366,8 +371,9 @@ const GFX = G.GFX = {
   },
   /* céu, ambiente, exposição e neblina do mapa. E = env do mapa (posição do sol e distâncias) */
   env(id, E, OBS, RAMPS, half) {
-    const P = ENVS[id] || { zen: [E.hemi[0], .9], hor: [E.bg, 1], sun: [E.sun[0], E.sun[1] * 4], gnd: E.hemi[1], cloud: .6, expo: .65, floor: [.58, .54, .5] };
-    cur = Object.assign({ near: E.near, far: E.far * (LEVEL === 'baixo' ? .9 : LEVEL === 'ultra' ? 1.2 : 1.05) }, P); SKYU.sunDir.value.set(E.sun[2], E.sun[3], E.sun[4]).normalize();
+    const P = ENVS[id] || { zen: [E.hemi[0], .9], hor: [E.bg, 1], sun: [E.sun[0], E.sun[1] * 4], gnd: E.hemi[1], cloud: .6, expo: .65, floor: [0.81, 0.76, 0.70] };
+    const fz = P.night ? [1, 1.25] : [1.6, 1.9];                 // de dia, a 40 m o objeto ainda tem cor e contorno; a névoa só fecha o fundo
+    cur = Object.assign({ near: E.near * fz[0], far: E.far * fz[1] * (LEVEL === 'baixo' ? .9 : LEVEL === 'ultra' ? 1.2 : 1.05) }, P); SKYU.sunDir.value.set(E.sun[2], E.sun[3], E.sun[4]).normalize();
     if (OBS && GL2) buildOcc(OBS, RAMPS, half, SKYU.sunDir.value); setTime(0, true); return cur;
   },
   setTime, shadowCfg, shadowFollow, buildOcc,

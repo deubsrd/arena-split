@@ -10,3 +10,8 @@ As pichações são traços inventados no próprio código, sem marca, nome ou a
 | `decais_a`, `decais_n`, `decais_a_m`, `macro` | `tools/texturas/decalques.py` | do projeto |
 
 Quem acrescentar material externo: só CC0 conferida, com nome, endereço de origem, autor, licença e data nesta página.
+
+## Código de terceiros
+| Trecho | Origem | Licença |
+|---|---|---|
+| Curva de filme em `gfx-core.js` (`gfxCurve`): polinômio e matriz da AgX, modificados aqui | aproximação mínima da AgX publicada por Benjamin Wrensch, a partir da AgX de Troy Sobotka | MIT |
