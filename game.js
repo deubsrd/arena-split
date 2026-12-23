@@ -119,7 +119,7 @@ const hemi = new THREE.HemisphereLight(0xe8efe4, 0x4b4334, 0.85); scene.add(hemi
 const sun = new THREE.DirectionalLight(0xfff1d6, 0.75); sun.position.set(18, 30, 10); scene.add(sun);
 GFX.init({ renderer, scene, hemi, sun }); const PERF = window.PERF; PERF.init({ renderer });      // recorte, sombra única e controlador: gfx-perf.js
 // mãos, pernas em 1ª pessoa e encaixe da arma: ver gfx-corpo.js
-CORPO.init({ scene, camada: i => vmLayer(i), get escadas() { return LADDERS; }, get tirolesas() { return ZIPS; }, metaArma: k => MDL.ok && MDL.o['g_' + k] ? MDL.o['g_' + k].meta : null, alturaDe: p => AS.charById(p.charId).h / 1.8, som: p => { if (ROLE === 'tv' || p.i === ME) sfx('step', .5); } });          // cor linear, céu, ambiente e materiais: ver gfx-core.js
+CORPO.init({ scene, camada: i => vmLayer(i), get escadas() { return LADDERS; }, get tirolesas() { return ZIPS; }, metaArma: k => MDL.ok && MDL.o['g_' + k] ? MDL.o['g_' + k].meta : null, alturaDe: p => AS.charById(p.charId).h / 1.8, som: p => { if (ROLE === 'tv' || p.i === ME) sfx('degrau', .55 + Math.random() * .2, sfxAmb('degrau', p.pos.x, p.pos.y, p.pos.z)); } });          // cor linear, céu, ambiente e materiais: ver gfx-core.js
 const boomLight = new THREE.PointLight(0xffa040, 0, 24); boomLight.position.set(0, -10, 0); scene.add(boomLight); boomLight.visible = !LOWGFX;
 
 const TXS = matchMedia('(pointer: coarse)').matches ? 1 : 2;      // no computador as texturas têm o dobro da resolução
@@ -3187,7 +3187,11 @@ function syncLocalCam(p, t, dt) {
   const bob = p.alive && p.ground ? Math.sin(p.bob) * (p.sprint ? .06 : .035) : 0;
   p.shake = Math.max(0, Math.min(.6, p.shake) - dt * 1.6);
   const sh = p.shake * p.shake * .6;
-  const bl = CORPO.balanco(p), roll = p.slideT > 0 ? .06 : p.zip ? Math.sin(t * 9) * .03 : bl.rolo;
+  // escada: peso passa de um braço para o outro; tirolesa: pêndulo lento com a trepidação do cabo. Entra e sai sem tranco
+  const b0 = CORPO.balanco(p), bl = p._bal || (p._bal = { x: 0, y: 0, rolo: 0 }), kb = 1 - Math.exp(-dt * 12), zp = p.alive && p.zip ? 1 : 0;
+  bl.x += (b0.x + zp * Math.sin(t * 2.4) * .05 - bl.x) * kb; bl.y += (b0.y + zp * Math.sin(t * 27) * .006 - bl.y) * kb; bl.rolo += (b0.rolo + zp * (Math.sin(t * 2.4) * .045 + Math.sin(t * 23) * .003) - bl.rolo) * kb;
+  if (zp && ROLE !== 'tv') { p._zs = (p._zs || 0) - dt; if (p._zs <= 0) { p._zs = .16; sfx('zip', .16); } } else p._zs = 0;
+  const roll = p.slideT > 0 ? .06 : bl.rolo;
   const DR = p.drone || (ROLE === 'client' && p.droneC);
   if (p.alive && DR) {
     cam.position.set(DR.pos.x - Math.sin(p.yaw) * .34, DR.pos.y - .1, DR.pos.z - Math.cos(p.yaw) * .34); cam.rotation.set(p.pitch, p.yaw, 0);
@@ -3382,6 +3386,42 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 let FRAMES = 0;
+/* ---------- relógio do jogo ----------
+   A regra anda em passos de no máximo 50 ms. Aparelho lento dá vários passos por quadro para acompanhar o relógio de verdade; antes o
+   tempo que passava de 50 ms era jogado fora, e abaixo de 20 quadros/s a partida inteira (contagem, cronômetro, robôs, tiros) andava em
+   câmera lenta, para o anfitrião e para todos os convidados dele. Vale igual para a simulação e para a previsão do convidado.
+   - engasgo isolado não vira salto: só se recupera até 2,5 vezes o quadro típico (mínimo 250 ms)
+   - se a própria regra pesar, ela não passa de metade do quadro (senão um atraso puxaria o outro) */
+const RELOGIO = { L: [], ms: 0, real: 0 };
+function passos(bruto, f) {
+  const L = RELOGIO.L; L.push(bruto); if (L.length > 7) L.shift(); const tip = L.slice().sort((a, b) => a - b)[L.length >> 1];
+  const real = Math.max(0, bruto > 4000 ? .05 : Math.min(bruto, 2500, Math.max(250, tip * 2.5)) / 1000); let n = Math.max(1, Math.ceil(real / .05 - .01)); if (n > 1 && RELOGIO.ms > 0) n = Math.min(n, Math.max(1, Math.floor(bruto * .5 / RELOGIO.ms)));
+  const h = Math.min(.05, real / n), a = performance.now(); RELOGIO.real = h * n;
+  for (let i = 0; i < n; i++) { if (i) AG.forEach(p => { if (!p.active) return; const B = p.body; B.position.copy(p.pos); B.rotation.y = p.yaw; B.updateWorldMatrix(false, false); p.hb.updateMatrixWorld(true); p.hh.updateMatrixWorld(true); }); f(h); }      // o tiro testa as caixas: precisam acompanhar cada passo
+  RELOGIO.ms += ((performance.now() - a) / n - RELOGIO.ms) * .1;
+}
+function simula(dt, t) {
+  if (state === 'countdown') {
+    const before = Math.floor(countT); countT -= dt; const after = Math.floor(countT);
+    if (after !== before && after >= 1) sfx('beep');
+    if (countT <= 1) { state = 'play'; sfx('go'); AG.forEach(p => vib(p, 120)); mxOnPlay(); if (mode === 'coop' && wave === 0) startWave(1); }
+    AG.forEach(p => { p.pdx = p.pdy = 0; if (p.seen) Object.assign(p.seen, p.ctr); });
+  } else if (state === 'play') {
+    AG.forEach(p => updatePlayer(p, dt));
+    separateAgents();
+    if (mode !== 'coop' && !OWNCLOCK()) { matchT -= dt; if (matchT <= 0) { matchT = 0; endMatch(); } }
+    else { updZombies(dt); updWaves(dt); AG.forEach(p => { if (p.active && !p.alive && interT > 0 && interT < 7.5) spawn(p, false); }); }
+    updThrown(dt); updMines(dt, t); updHorses(dt); updNpcs(dt); updObj(dt); mxUpdate(dt); updDogs(dt);
+    if (mode !== 'coop') { supplyT -= dt; if (supplyT <= 0) { supplyT = 95; supplyDrop(0, 0, null); } }
+    PICK.forEach(k => { if (!k.active && !k.dead) { k.t -= dt; if (k.t <= 0) { k.active = true; k.mesh.visible = k.ring.visible = true; } } if (k.drop !== undefined && k.active) { k.drop -= dt; if (k.drop <= 0) { k.active = false; k.dead = true; k.mesh.visible = k.ring.visible = false; } } });
+    const far = (x, z) => AG.every(p => !p.active || Math.hypot(p.pos.x - x, p.pos.z - z) > 1.6);
+    BARRELS.forEach(b => { if (!b.alive) { b.t -= dt; if (b.t <= 0 && far(b.x, b.z)) { b.alive = true; b.m.visible = true; b.o.off = false; b.hp = 30; } } });
+    CRATES.forEach(c => { if (!c.alive) { c.t -= dt; if (c.t <= 0 && far(c.x, c.z)) crateReset(c); } });
+  }
+  updFires(dt, t); updSmokes(dt, t);
+  flareT -= dt; if (flareT <= 0) { flareB.visible = false; flareL.intensity = 0; } else { flareL.intensity = 2 + Math.sin(t * 17) * .6; flareB.position.y -= dt * .3; }
+  opsWorld(dt);
+}
 function frame(now) { FRAMES++;
   requestAnimationFrame(frame);
   const bruto = now - last, dt = Math.min(.05, bruto / 1000); last = now; const t = now / 1000;
@@ -3389,27 +3429,9 @@ function frame(now) { FRAMES++;
   localInput(dt);
   const me = H[ME];
   if (ROLE === 'host' || ROLE === 'tv') {
-    if (state === 'countdown') {
-      const before = Math.floor(countT); countT -= dt; const after = Math.floor(countT);
-      if (after !== before && after >= 1) sfx('beep');
-      if (countT <= 1) { state = 'play'; sfx('go'); AG.forEach(p => vib(p, 120)); mxOnPlay(); if (mode === 'coop' && wave === 0) startWave(1); }
-      AG.forEach(p => { p.pdx = p.pdy = 0; if (p.seen) Object.assign(p.seen, p.ctr); });
-    } else if (state === 'play') {
-      AG.forEach(p => updatePlayer(p, dt));
-      separateAgents();
-      if (mode !== 'coop' && !OWNCLOCK()) { matchT -= dt; if (matchT <= 0) { matchT = 0; endMatch(); } }
-      else { updZombies(dt); updWaves(dt); AG.forEach(p => { if (p.active && !p.alive && interT > 0 && interT < 7.5) spawn(p, false); }); }
-      updThrown(dt); updMines(dt, t); updHorses(dt); updNpcs(dt); updObj(dt); mxUpdate(dt); updDogs(dt);
-      if (mode !== 'coop') { supplyT -= dt; if (supplyT <= 0) { supplyT = 95; supplyDrop(0, 0, null); } }
-      PICK.forEach(k => { if (!k.active && !k.dead) { k.t -= dt; if (k.t <= 0) { k.active = true; k.mesh.visible = k.ring.visible = true; } } if (k.drop !== undefined && k.active) { k.drop -= dt; if (k.drop <= 0) { k.active = false; k.dead = true; k.mesh.visible = k.ring.visible = false; } } });
-      const far = (x, z) => AG.every(p => !p.active || Math.hypot(p.pos.x - x, p.pos.z - z) > 1.6);
-      BARRELS.forEach(b => { if (!b.alive) { b.t -= dt; if (b.t <= 0 && far(b.x, b.z)) { b.alive = true; b.m.visible = true; b.o.off = false; b.hp = 30; } } });
-      CRATES.forEach(c => { if (!c.alive) { c.t -= dt; if (c.t <= 0 && far(c.x, c.z)) crateReset(c); } });
-    }
-    updFires(dt, t); updSmokes(dt, t);
-    flareT -= dt; if (flareT <= 0) { flareB.visible = false; flareL.intensity = 0; } else { flareL.intensity = 2 + Math.sin(t * 17) * .6; flareB.position.y -= dt * .3; }
-    lagRecord(now); opsWorld(dt);
-    if (ROLE === 'host') hostNet(dt, now); else { tvNet(dt, now); if (H.some(p => p.net && p.conn)) hostNet(dt, now); }
+    passos(bruto, h => simula(h, t));
+    lagRecord(now);
+    if (ROLE === 'host') hostNet(RELOGIO.real, now); else { tvNet(RELOGIO.real, now); if (H.some(p => p.net && p.conn)) hostNet(RELOGIO.real, now); }
   } else if (ROLE === 'client') {
     // suaviza posições recebidas
     const k = Math.min(1, dt * 14), kp = Math.min(1, dt * 16), nowT = performance.now();
@@ -3418,7 +3440,7 @@ function frame(now) { FRAMES++;
       else if (a.nb && a.nb.length && NCLK.off != null && !window.__noInterp) interpRemote(a, nowT);
       else { const ag = a.alive ? Math.min(.15, (nowT - (T.t || nowT)) / 1000) : 0; a.pos.lerp(tmpV.set(T.x + (T.vx || 0) * ag, T.y, T.z + (T.vz || 0) * ag), kp); let dy = T.yaw - a.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2; a.yaw += dy * k; a.pitch += (T.pitch - a.pitch) * k; }
     });
-    predictMe(dt);
+    passos(bruto, predictMe);
     AG.forEach(a => { if (!a.active) return; if (!a.alive) a.deadT += dt; else a.deadT = 0; const sp = Math.hypot(a.vel.x, a.vel.y); a.bob += dt * (sp > .8 && a.ground ? (a.sprint ? 15 : 11) * (a.crouch ? .6 : 1) : 0); a.flashT -= Math.min(dt, .03); a.throwT -= dt; a.swapT -= dt; a.meleeT -= dt; });
     me.blind = Math.max(0, me.blind - dt);
     ZOMB.forEach(z => { if (!z.g.visible) return; z.pos.x += (z.tx - z.pos.x) * k; z.pos.y += (z.ty - z.pos.y) * k; z.pos.z += (z.tz - z.pos.z) * k;
@@ -3449,7 +3471,8 @@ function frame(now) { FRAMES++;
   const inMatch = (ROLE === 'host' || ROLE === 'client' || ROLE === 'tv') && state !== 'lobby' && state !== 'menu';
   const nearV = ROLE === 'tv' ? null : (me && me.active ? me : null);
   updSnow(dt); objAnim(dt, performance.now() / 1000); mxAnim(dt, performance.now() / 1000); dayNight(dt); dogAnim(dt); if (ROLE === 'tv') flashUpd(null); droneVis(performance.now() / 1000);
-  AG.forEach(a => { if (!a.active) return; placeBody(a, t); if (ROLE === 'tv') { let v = null, bd = 1e9; VIEWS.forEach(w => { const d = w.p.pos.distanceTo(a.pos); if (d < bd) { bd = d; v = w.p; } }); syncChar(a, dt, v); return; } if (a !== me || !inMatch) syncChar(a, dt, me && me.active ? me : null); else if (a.char) { a.char.update(dt); syncGun3(a); } });
+  const dta = Math.min(.25, bruto / 1000);      // animação no tempo de verdade mesmo com poucos quadros
+  AG.forEach(a => { if (!a.active) return; placeBody(a, t); if (ROLE === 'tv') { let v = null, bd = 1e9; VIEWS.forEach(w => { const d = w.p.pos.distanceTo(a.pos); if (d < bd) { bd = d; v = w.p; } }); syncChar(a, dta, v); return; } if (a !== me || !inMatch) syncChar(a, dta, me && me.active ? me : null); else if (a.char) { a.char.update(dta); syncGun3(a); } });
   let cam = menuCam;
   if (ROLE === 'tv') {
     GFX.FX.quadro(dt, VIEWS.length ? VIEWS[0].p.cam : menuCam, FIRES, SMOKES, CFG.half, t);
@@ -5934,7 +5957,8 @@ function opsVis(dt, t) {
     }
     if (a.char && ROLE !== 'tv') { const foe = me && a !== me && a.alive && !(a.cloakT > 0) && enemies(me, a), hi = gfxApplied === 'alto' || gfxApplied === 'ultra';
       const want = foe && hi && a.char.lod < 2 ? 0xc42e3c : null, tint = foe && !(hi && a.char.lod < 2) ? 0x30080c : null;
-      if (a.olC !== want) { a.olC = want; a.char.setOutline(want); } if (a.tnC !== tint) { a.tnC = tint; a.char.setTint(tint); } }
+      const ok = Math.round((1 - .8 * (GFX.noite || 0)) * 20) / 20;      // contorno acompanha o escurecer do mapa
+      if (a.olC !== want || a.olK !== ok) { a.olC = want; a.olK = ok; a.char.setOutline(want, ok); } if (a.tnC !== tint) { a.tnC = tint; a.char.setTint(tint); } }
     const cl = a.cloakT > 0 && a.alive;
     if (cl !== !!a.cl && a.char) { a.cl = cl; a.char.g.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.transparent = cl; m.opacity = cl ? .1 : 1; m.depthWrite = !cl; }); }); }
     if (cl) { if (a.gun3) a.gun3.visible = false; a.mk.visible = false; if (a.blob) a.blob.visible = false; }

@@ -25,7 +25,7 @@ function conj(id, map) {
   const put = a => { g.lo = { a, n: null, r: null }; g.hi = { a, n: null, r: null }; g.gen++; return g; };
   g.pronto = map ? Promise.resolve(put(map)) : load(id + '_a_m', true).catch(() => load(id + '_a', true)).then(put); if (map) g.unica = true; return g;      // 512 px para entrar em cena; no PC a de 1024 vem depois, com o relevo
 }
-function relevo(g, id) { if (g.rel || GFX.leve || !GFX.hi() || !g.hi.a) return; g.rel = 1; GFX.depois(() => Promise.all([g.unica ? g.hi.a : load(id + '_a', true).catch(() => g.hi.a), load((REL[id] || id) + '_n').catch(() => null), load((REL[id] || id) + '_r').catch(() => null)]).then(([a, n, r]) => GFX.umPorQuadro(() => { const v = g.lo.a; g.lo = { a, n: null, r: null }; g.hi = { a, n, r }; g.gen++; if (v && v !== a) v.dispose(); }))); }
+function relevo(g, id) { if (g.rel || GFX.leve || !GFX.hi() || !g.hi.a) return; g.rel = 1; GFX.depois(() => Promise.all([g.unica ? g.hi.a : load(id + '_a', true).catch(() => g.hi.a), /_rosto$/.test(id) ? null : load((REL[id] || id) + '_n').catch(() => null), load((REL[id] || id) + '_r').catch(() => null)]).then(([a, n, r]) => GFX.umPorQuadro(() => { const v = g.lo.a; g.lo = { a, n: null, r: null }; g.hi = { a, n, r }; g.gen++; if (v && v !== a) v.dispose(); }))); }
 function material(id, o = {}, map) { const { tinta, ...r } = o, m = new GFX.GMat(Object.assign({ roughness: .85, metalness: 0 }, r)); m.tg = conj(id, map); m._ver -= m.tg.gen; m._white = !tinta; m.userData.tile = [1, 1]; m.userData.noBump = true; relevo(m.tg, id); return m; }
 const carrega = id => conj(id).pronto;
 

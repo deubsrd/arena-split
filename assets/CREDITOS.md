@@ -7,6 +7,8 @@ As pichações são traços inventados no próprio código, sem marca, nome ou a
 | Arquivos | Origem | Licença |
 |---|---|---|
 | `TIPO_a`, `TIPO_n`, `TIPO_r`, `TIPO_a_m` (24 tipos) | `tools/texturas/gerar.py` | do projeto |
+| `modelos/cenario*.glb`, `modelos/cen_A|B|C_*` | `tools/blender/cenario.py` (cenario.sh) | do projeto |
+| `modelos/cen_folhas*` | `tools/blender/folhas.py` + `pos_folhas.py` | do projeto |
 | `decais_a`, `decais_n`, `decais_a_m`, `macro` | `tools/texturas/decalques.py` | do projeto |
 
 Quem acrescentar material externo: só CC0 conferida, com nome, endereço de origem, autor, licença e data nesta página.

@@ -18,9 +18,9 @@ function tgCen(at) {
   if (TGC[at]) return TGC[at];
   return (TGC[at] = { t: 'cen_' + at, gen: 0, m: 1, lin: [.56, .56, .56], hi: {}, lo: { a: branco, n: null, r: null }, st: { hi: 1, lo: 1 } });      // as imagens entram depois, sem recompilar
 }
-CEN.mat = (at, tinta = null) => {
+CEN.mat = (at, tinta = null) => {      // face dupla só em B e C, que têm aros e calotas abertos
   const k = at + '|' + (tinta == null ? '' : tinta); if (mats[k]) return mats[k];
-  const m = new G.GFX.GMat({ roughness: .75, metalness: 0, side: T.DoubleSide }); m.name = 'cen_' + at; m.tg = tgCen(at); m._tint = tinta != null; m._col.set(tinta != null ? tinta : 0xffffff);
+  const m = new G.GFX.GMat({ roughness: .75, metalness: 0, side: at === 'A' ? T.FrontSide : T.DoubleSide }); m.name = 'cen_' + at; m.tg = tgCen(at); m._tint = tinta != null; m._col.set(tinta != null ? tinta : 0xffffff);
   m.userData.noBump = true; m.userData.cen = 1; return (mats[k] = m);
 };
 function geoDe(m) {           // geometria em coordenadas do nó, com cor branca (o mergeStatic junta por cor de vértice)
