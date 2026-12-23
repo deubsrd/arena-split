@@ -106,7 +106,9 @@ function sfx(kind, vol = 1, amb = 0) {
 // volume pelo ponto de vista mais próximo
 /* ================= renderer e cena ================= */
 const LOWGFX = isTV || matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window; // celular/TV: sem luzes dinâmicas
-const renderer = new THREE.WebGLRenderer({ antialias: !isTV && !(matchMedia('(pointer: coarse)').matches), powerPreference: 'high-performance' });
+// serrilhado: em alto/ultra quem suaviza é o alvo do pós (4 amostras); pedir também na tela pagava duas vezes. No baixo fica sem, que é o nível para máquina fraca
+const AA0 = (() => { const q = store('as-gfx'), a = (() => { try { return JSON.parse(store('as-gfxauto')).q; } catch (_) { return ''; } })(); return !isTV && !LOWGFX && (q === 'medio' || ((!q || q === 'auto') && a === 'medio')); })();
+const renderer = new THREE.WebGLRenderer({ antialias: AA0, powerPreference: 'high-performance' });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setScissorTest(true);
 const GFX = window.GFX, ARQ = window.ARQ;
@@ -4308,7 +4310,7 @@ let CTL = null, ESCADA = [], DEGRAU = null, nivelT = 0;
 function degraus() { ESCADA = gfxPick === 'auto' ? PERF.ESCADAS[gfxApplied] : PERF.manual(gfxApplied); CTL = new PERF.Controle({ n: ESCADA.length, lim: LOWGFX ? 22.5 : 20.5 }); degrau(0); }
 function degrau(g) {
   const e = DEGRAU = ESCADA[g], ao = POST.on && (gfxApplied === 'ultra' || !TOUCH) && !!e.ao, ms = POST.on && !TOUCH && !!e.msaa;
-  if (POST.on && (ao !== POST.ao || ms !== POST.msaa)) postFree(); POST.ao = ao; POST.msaa = ms; PERF.raio = e.det; PERF.lod = e.lod;
+  if (POST.on && (ao !== POST.ao || ms !== POST.msaa)) postFree(); POST.ao = ao; POST.msaa = ms; PERF.raio = e.det; PERF.lod = e.lod; SHQ.passo = e.passo;
   if (SHQ.k !== e.sombra) { SHQ.k = e.sombra; SHQ.feita = 0; if (SHADOWS && !SHQ.unica) GFX.shadowCfg(sun, true, SHQ.k); }
   pixelRatio = Math.max(Math.min(.5, prMax), prMax * e.res); resize(); if (ROLE === 'tv') tvLayout.key = '';
 }
@@ -4337,13 +4339,13 @@ function shadowFlags() {
   AG.forEach(a => { if (a.char) a.char.g.traverse(o => { if (o.isMesh || o.isSkinnedMesh) o.castShadow = on; }); });
 }
 // sombra acompanha a câmera de cada tela (alinhada à grade para não tremer)
-const SHQ = { k: 0, unica: false, feita: 0 };      // k > 0: sombra a cada 2 quadros (controlador)
+const SHQ = { k: 0, passo: 1, unica: false, feita: 0 };      // k = tamanho, passo = de quantos em quantos quadros (controlador)
 const _rr = renderer.render.bind(renderer);
 renderer.render = (sc, cam) => {
-  PERF.novaVista(); if (cam && cam.isCamera && sc === scene) { PERF.encheLotes(sc, cam); if (!cam.parent) cam.updateMatrixWorld(); PERF.encheFolhas(cam); }
+  PERF.novaVista(); if (sc === scene) PERF.cam = cam; if (cam && cam.isCamera && sc === scene) { PERF.encheLotes(sc, cam); if (!cam.parent) cam.updateMatrixWorld(); PERF.encheFolhas(cam); }
   if (SHADOWS && cam && cam.isCamera && sc === scene) {
     if (SHQ.unica) { if (SHQ.feita !== FRAMES) { SHQ.feita = FRAMES; GFX.shadowTudo(sun, CFG.half); shadowNear(cam); renderer.shadowMap.needsUpdate = true; } }      // tela dividida: um passe de sombra para todas as telas
-    else if (!SHQ.k || !SHQ.feita || FRAMES - SHQ.feita > 1) { SHQ.feita = FRAMES; GFX.shadowFollow(sun, cam); shadowNear(cam); renderer.shadowMap.needsUpdate = true; }
+    else if (!SHQ.feita || FRAMES - SHQ.feita >= SHQ.passo) { SHQ.feita = FRAMES; GFX.shadowFollow(sun, cam); shadowNear(cam); renderer.shadowMap.needsUpdate = true; }
   }
   _rr(sc, cam);
 };
@@ -5758,7 +5760,7 @@ MDL.wait.push(() => {      // granada na mão, arremessados, minas e drones que 
   AG.forEach(a => { if (a.hg) { const v = a.hg.visible, L = a.hg.children[0] ? a.hg.children[0].layers.mask : 1, n = grenModel(); a.cam.remove(a.hg); n.traverse(o => { o.layers.mask = L; }); n.position.set(-.25, -.3, -.45); n.visible = v; a.cam.add(n); a.hg = n; } });
   THR.forEach(T => { T.kind = ''; T.m.clear(); });
 });
-MDL.wait.push(() => { MDL.k = lowProps() ? 'M' : ''; armasRefaz(); MDL.remap = true; if (state === 'lobby' || ROLE === 'client' || (ROLE === 'menu' && !querEntrar)) mapaRefaz(); });      // quem está entrando numa sala espera o mapa dela: monta uma vez só
+MDL.wait.push(() => { MDL.k = lowProps() ? 'M' : ''; armasRefaz(); MDL.remap = true; if (ROLE === 'client' ? ROSTER.length : state === 'lobby' || (ROLE === 'menu' && !querEntrar)) mapaRefaz(); });      // quem está entrando numa sala espera o mapa dela: monta uma vez só
 mdlLoad();
 window.__AS = { NAV, navPath, navNear, DOGS, spawnDog, get matchT() { return matchT; }, set matchT(v) { matchT = v; }, MX, get modeWin() { return modeWin; }, damage, hurtDrone, OB, get teamS() { return teamS; }, scene, NPC, hurtNpc, onIncoming, get VIEWS() { return VIEWS; }, giveWeapon, setWeapon, streakReward, supplyDrop, endMatch, mount, fire, THR, PICK, applyGfx, HORSES, planVault, renderer, RAYOBJ, MAPG, MAPS, loadMap, get map() { return MAPID; }, OBS, PICK, balanceSim, AG, H, ZOMB, get state() { return state; }, get countT() { return countT; }, get frames() { return FRAMES; }, get ROLE() { return ROLE; }, get ME() { return ME; }, SET, setMode: m => setMode(m), matchStart: () => matchStart(), hostStart, LOCAL };
 renderer.setScissorTest(true);

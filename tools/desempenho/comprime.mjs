@@ -48,10 +48,11 @@ async function leve(f) {
    é preservada pelo simplificador; erro máximo de 1,2% do tamanho da peça. */
 async function cenLeve(f) {
   const doc = await io.read(f), rel = {}; doc.setLogger(log); await doc.transform(weld());
-  for (const n of doc.getRoot().getDefaultScene().listChildren()) { const a = tris(n); if (a < 600) continue; const k = Math.max(.42, 500 / a); n.traverse(o => { const m = o.getMesh(); if (m) m.listPrimitives().forEach(p => simplifyPrimitive(p, { simplifier: MeshoptSimplifier, ratio: k, error: .012 })); }); rel[n.getName()] = [a, tris(n)]; }
-  await grava(doc, f); console.log('cenario_leve.glb', kb(f), JSON.stringify(rel));
+  for (const n of doc.getRoot().getDefaultScene().listChildren()) { if (!/^Lc_/.test(n.getName())) continue; const a = tris(n); const saco = /saco/.test(n.getName()); if (a < 600 && !saco) continue; const k = saco ? .45 : Math.max(.42, 500 / a);      // o saco se repete às centenas
+    n.traverse(o => { const m = o.getMesh(); if (m) m.listPrimitives().forEach(p => simplifyPrimitive(p, { simplifier: MeshoptSimplifier, ratio: k, error: saco ? .04 : .012 })); }); rel[n.getName()] = [a, tris(n)]; }
+  await grava(doc, f); console.log(path.basename(f), kb(f), JSON.stringify(rel));
 }
 const M = path.join(A, 'modelos'), Q = path.join(A, 'chars'), L = [path.join(M, 'modelos.glb'), path.join(M, 'cenario.glb'), path.join(M, 'cenario_leve.glb'), ...fs.readdirSync(Q).filter(f => f.endsWith('.glb')).map(f => path.join(Q, f))];
 if (!comprimido(await io.read(L[0]))) await leve(L[0]);
-if (!comprimido(await io.read(L[2]))) await cenLeve(L[2]);
+for (const f of [L[1], L[2]]) if (!comprimido(await io.read(f))) await cenLeve(f);      // as versões Lc_* existem nos dois arquivos
 for (const f of L) { const doc = await io.read(f); if (comprimido(doc)) { console.log(path.basename(f), 'já comprimido'); continue; } const a = kb(f); await grava(doc, f); console.log(path.basename(f), a, '->', kb(f)); }

@@ -239,7 +239,7 @@ acc('color', function () {
 acc('defines', function () {
   const s = real(this), k = this._uvk || (this._uvk = { value: new T.Vector2(1, 1) });
   if (s) { const t = this.userData.tile || [this.tg.m, this.tg.m]; k.value.set(t[0] / this.tg.m, t[1] / this.tg.m); } else k.value.set(1, 1);
-  return defs((HI ? '1' : '0') + (HI && this.tg ? '1' : '0') + (HI && this.tg && !this.tg.semMacro ? '1' : '0') + (this.tg ? '1' : '0') + (this.occA ? '1' : '0') + (this.occA && !HI && ASSADO ? '1' : '0'));
+  return defs((HI && !this.fosco ? '1' : '0') + (HI && this.tg ? '1' : '0') + (HI && this.tg && !this.tg.semMacro ? '1' : '0') + (this.tg ? '1' : '0') + (this.occA ? '1' : '0') + (this.occA && !HI && ASSADO ? '1' : '0'));
 });
 
 /* ================= oclusão do céu e sol por grade =================
@@ -446,6 +446,9 @@ const GFX = G.GFX = {
     const poe = (f, n) => new Promise((ok, no) => LD.load(base + f + '.webp' + v, x => Promise.resolve(pronta(x)).then(() => umPorQuadro(() => { if (n > q) { if (q) t.dispose(); q = n; t.image = x.image; t.anisotropy = n > 1 ? aniso : 1; t.needsUpdate = true; } ok(t); })), undefined, no));
     t.userData = { pequena: poe('_m', 1).catch(() => { }) }; if (!LEVE) depois(() => poe('', 2)).catch(() => { }); return t;
   },
+  /* material sempre Lambert, também em alto: para o que cobre muita tela em camadas e não tem brilho (folhagem). A luz do céu vem da
+     hemisférica, que sai da mesma conta da imagem de ambiente */
+  fosco(m) { const f = v => ({ configurable: true, get: () => v, set() { } }); Object.defineProperties(m, { type: f('MeshLambertMaterial'), isMeshStandardMaterial: f(false), isMeshLambertMaterial: f(true) }); m.fosco = true; return m; },
   decais: () => GFX._dec || (GFX._dec = GFX.duas(BASE + 'decais_a')),      // atlas de decalques: um só para arquitetura e chão
   leve: LEVE, depois, pronta, umPorQuadro, get fila() { return { livre: LIVRE, esperando: FILA.length, abertos: ABERTOS }; },
   // a partida já dá para jogar: começa a baixar o conjunto grande (PC)

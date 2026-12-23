@@ -48,7 +48,7 @@ CEN.pecas = (itens, tinta = null, leve = false) => {
     const Q = {}; itens.forEach(([n, m]) => { const r = CEN.tem(n, leve); if (r) CEN.o[r].forEach(p => { const k = p.at + (p.tinta ? 'T' : ''); (Q[k] || (Q[k] = { at: p.at, tinta: p.tinta, l: [] })).l.push([p.g, m]); }); });
     R = geos[key] = Object.values(Q).map(q => ({ at: q.at, tinta: q.tinta, g: q.l.length === 1 && !q.l[0][1] ? q.l[0][0] : junta(q.l) }));
   }
-  return R.map(r => { const m = new T.Mesh(r.g, CEN.mat(r.at, r.tinta ? (tinta == null ? 0xffffff : tinta) : null)); m.userData.noRay = m.userData.mdl = m.userData.cen = true; m.name = itens[0][0]; return m; });
+  return R.map((r, i) => { const m = new T.Mesh(r.g, CEN.mat(r.at, r.tinta ? (tinta == null ? 0xffffff : tinta) : null)); m.userData.noRay = m.userData.mdl = m.userData.cen = true; m.name = itens[0][0]; if (!leve) m.userData.leve = () => { const q = CEN.pecas(itens, tinta, true)[i]; return q && q.material === m.material && q.geometry.index.count < m.geometry.index.count * .7 ? q.geometry : null; }; return m; });      // leve(): geometria para longe (lotes do gfx-perf.js)
 };
 function junta(L) {
   let vc = 0, ic = 0; L.forEach(([g]) => { vc += g.attributes.position.count; ic += g.index.count; });
@@ -130,7 +130,7 @@ let FOL = null;
 NAT.folhaMat = () => {
   if (FOL) return FOL;
   const tx = G.GFX.duas('assets/modelos/cen_folhas', { v: '?v=1' });
-  const m = FOL = G.GFX.lam({ map: tx, alphaTest: .4, side: T.DoubleSide, roughness: .72 }); m.name = 'folhagem'; m.userData.noBump = true; const base = m.onBeforeCompile, key = m.customProgramCacheKey;
+  const m = FOL = G.GFX.lam({ map: tx, alphaTest: .4, side: T.DoubleSide, roughness: .72 }); m.name = 'folhagem'; G.GFX.fosco(m); m.userData.noBump = true; const base = m.onBeforeCompile, key = m.customProgramCacheKey;
   m.onBeforeCompile = function (sh, r) {
     base.call(this, sh, r); sh.uniforms.gVento = uT; sh.vertexShader = 'uniform float gVento;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
 	#ifdef USE_INSTANCING

@@ -207,10 +207,14 @@ function vesteNpc(grupo, J, tipo, tons, pronto) {
     // tira as caixas antigas (as de acerto são invisíveis e ficam)
     const velho = []; grupo.traverse(o => { if (o.isMesh && o.material.visible !== false && !o.userData.fica) velho.push(o); }); velho.forEach(o => o.parent.remove(o));
     root.updateMatrixWorld(true); const m = new T.SkinnedMesh(geo, mat); m.bind(new T.Skeleton(L), new M4()); m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; m.raycast = () => { }; root.add(m); m.bindMode = 'attached'; root.updateMatrixWorld(true); m.bind(m.skeleton, m.matrixWorld); L.forEach((b, i) => m.skeleton.boneInverses[i].copy(b.matrixWorld).invert()); grupo.add(root);
+    // versão leve no mesmo esqueleto: em alto entra a mais de 16 m da câmera; fora da câmera (e da sombra) não desenha
+    const m2 = GFX.hi() ? new T.SkinnedMesh(npcGeo(g, tipo + '_L', tons), mat) : null; if (m2) { m2.castShadow = m2.receiveShadow = true; m2.raycast = () => { }; root.add(m2); m2.bind(m.skeleton, m.bindMatrix); m2.visible = false; }
+    [m, m2].forEach(q => { if (!q) return; const G2 = q.geometry; if (!G2.userData.bs) { G2.computeBoundingSphere(); G2.boundingSphere.radius *= 1.6; G2.userData.bs = 1; } q.frustumCulled = true; });
     const cai = {}; ['E', 'D'].forEach(s => { if (B['Ante' + s]) cai[s] = new Q4().setFromUnitVectors(B['Ante' + s].position.clone().normalize(), new V3(0, -1, 0)); }); if (cai.D) { B.maoD = new T.Group(); B.maoD.quaternion.copy(cai.D).invert(); B.AnteD.add(B.maoD); B.BracoE.quaternion.copy(cai.E); B.BracoD.quaternion.copy(cai.D); }      // a malha é feita de braço aberto
     const an = { pv: {}, k: {} }, dobra = (b, f, r, max) => { const d = r - (an.pv[b] === undefined ? r : an.pv[b]); an.pv[b] = r; const w = Math.abs(d) < 1e-5 ? .06 : d * f > 0 ? max : .08; an.k[b] = (an.k[b] || 0) + (w - (an.k[b] || 0)) * .22; return an.k[b]; }, up = grupo.updateMatrixWorld;
     grupo.updateMatrixWorld = function (f) {
       if (this.visible) {
+        const P = G.PERF; if (m2 && P && P.cam) { const e = P.cam.matrixWorld.elements, w = this.matrixWorld.elements, l = Math.hypot(w[12] - e[12], w[13] - e[13], w[14] - e[14]) > 16 * P.lod; m.visible = !l; m2.visible = l; }
         if (J.legL) {
           B.CoxaE.rotation.x = J.legL.rotation.x; B.CoxaD.rotation.x = J.legR.rotation.x; B.CanelaE.rotation.x = dobra('CanelaE', -1, J.legL.rotation.x, .95); B.CanelaD.rotation.x = dobra('CanelaD', -1, J.legR.rotation.x, .95);
           B.BracoE.quaternion.copy(J.armL.quaternion).multiply(cai.E); B.BracoD.quaternion.copy(J.armR.quaternion).multiply(cai.D); const z = tipo[0] === 'z'; B.AnteE.rotation.x = z ? -.18 + J.legL.rotation.x * .2 : J.armL.rotation.x < -1 ? -.12 : -.35; B.AnteD.rotation.x = z ? -.34 - J.legR.rotation.x * .2 : J.armR.rotation.x < -1 ? -.10 : -.35;
