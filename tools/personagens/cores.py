@@ -3,8 +3,10 @@ import numpy as np
 from sdf import noise
 def H(h): c = np.array([(h >> 16) & 255, (h >> 8) & 255, h & 255]) / 255.; return np.where(c < .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
 OLIVA, OLIVA_E, AREIA, AREIA_E, CINZA, PRETO, RANGER = 0x5c6143, 0x43492f, 0xa8946c, 0x84714e, 0x484a4b, 0x1e1f21, 0x4b5141
-CAMO = dict(mata=(0x5b6142, 0x3a4229, 0x59472f, 0x23251d), arido=(0xa8956f, 0x7c6a49, 0x6a6c4b, 0x4f4130), cinza=(0x5e6062, 0x44474a, 0x707274, 0x2c2e31))
-Q = dict(   # pele, camisa, calça, colete, bolsas, bota, cabelo, olhos
+CAMO = dict(mata=(0x5b6142, 0x3a4229, 0x59472f, 0x23251d), arido=(0xa8956f, 0x7c6a49, 0x6a6c4b, 0x4f4130), cinza=(0x5e6062, 0x44474a, 0x707274, 0x2c2e31), br=(0x343e26, 0x4a3a24, 0x161611, 0x808868))
+Q = dict(
+ albuquerque=dict(pele=0xb98268, camisa='br', calca='br', colete=0x3f462e, bolsa=0x474e36, bota=0x1f1d1b, cabelo=0x2a1d15, iris=0x3b2817, labio=0x9a5c50),
+   # pele, camisa, calça, colete, bolsas, bota, cabelo, olhos
  rainha=dict(pele=0x6b4630, camisa=OLIVA, calca=AREIA_E, colete=OLIVA_E, bolsa=RANGER, bota=0x4a3826, cabelo=0x17110e, iris=0x2c1a10, labio=0x6a3230),
  nordica=dict(pele=0xd9a68b, camisa='arido', calca='arido', colete=0x7d7050, bolsa=0x6d6247, bota=0x6e573b, cabelo=0xb08a4c, iris=0x5b7f96, labio=0xb06a62, capacete=0x847654),
  morena=dict(pele=0xb07c5a, camisa=OLIVA, calca=CINZA, colete=AREIA_E, bolsa=0x6f6143, bota=0x33302c, cabelo=0x15100e, iris=0x3a2415, labio=0x98524a, bone=0x8c7b58, lenco=0x7d4530),
@@ -39,10 +41,10 @@ def cor_de(id_, pr, J):
                 y = h[m]; c = c * (.90 + .2 * big[m]) * (.94 + .12 * fino[m]); ax = np.abs(y[:, 0]); G = lambda cx, cy, cz, r: np.exp(-((ax - cx) ** 2 + (y[:, 1] - cy) ** 2 + (y[:, 2] - cz) ** 2) / r ** 2); face = y[:, 2] > -.16
                 red = (.55 * G(.044, -.07, -.022, .026) + .5 * G(0, -.108, -.022, .014) + .5 * G(.078, .01, 0, .028)) * face; c = c * (1 + red[:, None] * np.array([.22, -.16, -.18])); c = c * (1 - (.38 * G(.031, -.085, .012, .019) * face)[:, None] * np.array([.8, 1, 1]))
                 lb = np.clip(1.25 - np.sqrt((y[:, 0] / .0235) ** 2 + ((y[:, 2] + .0568) / .0105) ** 2), 0, .35) / .35 * (y[:, 1] < -.085); c = c * (1 - lb[:, None] * .75) + H(q['labio']) * lb[:, None] * .75; c = np.where((np.abs(y[:, 2] + .0566) < .0012)[:, None] & (lb > .5)[:, None], c * .35, c); R[m] = np.where(lb > .3, .42, .56 - .1 * G(0, -.1, .02, .03) * face)
-                if not fem and id_ != 'tanque': st = np.clip((-.030 - y[:, 2]) / .02, 0, 1) * np.clip((y[:, 2] + .125) / .03, 0, 1) * np.clip((.012 - y[:, 1]) / .03, 0, 1) * (1 - lb); c = c * (1 - st[:, None] * np.array([.30, .24, .18]) * (.7 + .6 * fino[m]))
+                if not fem and id_ not in ('tanque', 'albuquerque'): st = np.clip((-.030 - y[:, 2]) / .02, 0, 1) * np.clip((y[:, 2] + .125) / .03, 0, 1) * np.clip((.012 - y[:, 1]) / .03, 0, 1) * (1 - lb); c = c * (1 - st[:, None] * np.array([.30, .24, .18]) * (.7 + .6 * fino[m]))
                 c = c * (.55 + .45 * A[m, None]) ** np.array([.6, 1, 1.05])
             C[m] = c
         # poeira nas pernas e botas, desgaste nas quinas, encardido nas dobras
-        z = X[:, 2]; tec = np.isin(part[M], ['camisa', 'calca', 'colete', 'bolsa', 'bota', 'sola', 'mochila', 'bolsa', 'cadarco']); du = np.clip((.62 - z) / .6, 0, 1) ** 1.6 * (.10 + .9 * big[:, 0]) * .42 + np.exp(-((z - J['LeftLeg'][2]) / .06) ** 2) * .22 * (N[:, 1] < -.2) + .05; du = du * np.where(part[M] == 'bota', .55, 1); du = np.where(tec, np.clip(du, 0, .75), 0)[:, None]
+        z = X[:, 2]; tec = np.isin(part[M], ['camisa', 'calca', 'colete', 'bolsa', 'bota', 'sola', 'mochila', 'bolsa', 'cadarco']); du = np.clip((.62 - z) / .6, 0, 1) ** 1.6 * (.10 + .9 * big[:, 0]) * .42 + np.exp(-((z - J['LeftLeg'][2]) / .06) ** 2) * .22 * (N[:, 1] < -.2) + .05; du = du * np.where(part[M] == 'bota', .16 if id_ == 'albuquerque' else .55, 1); du = np.where(tec, np.clip(du, 0, .75), 0)[:, None]
         C = C * (1 - du) + H(0x8f7c60) * du * (.8 + .4 * fino); C *= np.where(np.isin(part[M], ['pele', 'olho', 'lente', 'ouro']), 1, .62 + .38 * A)[:, None]; R = np.clip(R + .3 * du[:, 0] * (R < .8), .05, 1); return np.clip(C, 0, 1), R, Me
     return cor

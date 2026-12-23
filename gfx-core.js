@@ -315,7 +315,7 @@ function setTime(k, force) {
   const E = cur; if (!E || !CX) return; curK = k; const { scene, hemi, sun } = CX, L = (a, b, out) => col(a, out).lerp(col(b, tmpB), k);
   L(E.zen, NIGHT.zen, SKYU.top.value); L(E.hor, NIGHT.hor, SKYU.hor.value); L(E.sun, NIGHT.sun, SKYU.sunCol.value);
   if (k > 0 && k < 1) SKYU.sunCol.value.multiplyScalar(1 - .75 * Math.sin(k * Math.PI));                  // crepúsculo: o sol some antes de a lua valer
-  SKYU.night.value = E.night || k > .55 ? 1 : 0; SKYU.cloud.value = E.cloud * (1 - .5 * k);
+  GFX.noite = E.night ? 1 : k; SKYU.night.value = E.night || k > .55 ? 1 : 0; SKYU.cloud.value = E.cloud * (1 - .5 * k);
   skyIrr(); const s = SKYU.sunCol.value, sy = Math.max(.1, SKYU.sunDir.value.y);
   SKYU.gnd.value.set(E.gnd); const g = SKYU.gnd.value; g.r *= (s.r * sy * .55 + eUp.r * .8); g.g *= (s.g * sy * .55 + eUp.g * .8); g.b *= (s.b * sy * .55 + eUp.b * .8); eDn.copy(g);
   sun.color.copy(s); sun.intensity = 1; hemi.color.copy(eUp); hemi.groundColor.copy(eDn); hemi.intensity = 1;

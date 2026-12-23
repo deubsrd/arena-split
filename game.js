@@ -5765,7 +5765,8 @@ function opsVis(dt, t) {
     }
     if (a.char && ROLE !== 'tv') { const foe = me && a !== me && a.alive && !(a.cloakT > 0) && enemies(me, a), hi = gfxApplied === 'alto' || gfxApplied === 'ultra';
       const want = foe && hi && a.char.lod < 2 ? 0xc42e3c : null, tint = foe && !(hi && a.char.lod < 2) ? 0x30080c : null;
-      if (a.olC !== want) { a.olC = want; a.char.setOutline(want); } if (a.tnC !== tint) { a.tnC = tint; a.char.setTint(tint); } }
+      const ok = Math.round((1 - .8 * (GFX.noite || 0)) * 20) / 20;      // contorno acompanha o escurecer do mapa
+      if (a.olC !== want || a.olK !== ok) { a.olC = want; a.olK = ok; a.char.setOutline(want, ok); } if (a.tnC !== tint) { a.tnC = tint; a.char.setTint(tint); } }
     const cl = a.cloakT > 0 && a.alive;
     if (cl !== !!a.cl && a.char) { a.cl = cl; a.char.g.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.transparent = cl; m.opacity = cl ? .1 : 1; m.depthWrite = !cl; }); }); }
     if (cl) { if (a.gun3) a.gun3.visible = false; a.mk.visible = false; if (a.blob) a.blob.visible = false; }
