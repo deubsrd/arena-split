@@ -38,7 +38,7 @@ MATS = {
     'carbono': ('polimero', 0x1c1e20, .35, 0, 'fibra', .1, 0x4a4c4e, .1), 'casco': ('polimero', 0x33373a, .5, 0, 'grao', .3, 0x6c6e70, .15), 'garrafa': (None, 0x3d5a2a, .12, 0, None, 0, 0, .1), 'pano': ('tecido', 0xc8bb98, .95, 0, 'juta', 0, 0, .35),
     'panob': ('tecido', 0xd6d6d6, .9, 0, 'trama', 0, 0, .1), 'espuma': (None, 0x2a2b2c, .98, 0, 'grao', 0, 0, .2),
 }
-MATS.update({'pelo': (None, 0xcfccc6, .62, 0, 'pelo', 0, 0, .12), 'crina': (None, 0x1b1613, .6, 0, 'pelo', 0, 0, .15), 'casco_c': (None, 0x2a2420, .55, 0, None, 0, 0, .5), 'couro_m': ('borracha', 0x6b432a, .5, 0, 'couro', .3, 0xa07850, .25), 'olho': (None, 0x0a0705, .08, 0, None, 0, 0, 0)})
+MATS.update({'interior': (None, 0x101112, .9, 0, None, 0, 0, 0), 'paralamas_p': ('polimero', 0x202122, .6, 0, 'grao', .15, 0x4a4a48, .35), 'vidro_carro': (None, 0x14191c, .06, 0, None, 0, 0, .06), 'pelo': (None, 0xcfccc6, .62, 0, 'pelo', 0, 0, .12), 'crina': (None, 0x1b1613, .6, 0, 'pelo', 0, 0, .15), 'casco_c': (None, 0x2a2420, .55, 0, None, 0, 0, .5), 'couro_m': ('borracha', 0x6b432a, .5, 0, 'couro', .3, 0xa07850, .25), 'olho': (None, 0x0a0705, .08, 0, None, 0, 0, 0)})
 TINTAS = ('pintura', 'panob', 'pelo')           # o jogo multiplica pela cor pedida
 
 class Item(Model):
@@ -148,6 +148,22 @@ class Item(Model):
         me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get())); bm = bmesh.new(); bm.from_mesh(me)
         bpy.data.objects.remove(ob)
         with s.m('hi'): s._fin(bm, loc, rot, col)
+        return s
+    def loft(s, aneis, col, fecha=True):
+        """superfície por anéis de mesmo número de pontos"""
+        bm = bmesh.new(); V = [[bm.verts.new(p) for p in a] for a in aneis]; n = len(V[0])
+        for a, b in zip(V, V[1:]):
+            for k in range(n): bm.faces.new((a[k], a[(k + 1) % n], b[(k + 1) % n], b[k]))
+        if fecha: bm.faces.new(V[0]); bm.faces.new(V[-1][::-1])
+        return s._fin(bm, col=col)
+    def recorta(s, alvo, corte):
+        """subtrai da peça `alvo` as peças que `corte(item temporário)` criar"""
+        T_ = Item.__new__(Item); Model.__init__(T_, 't'); T_.inf = []; T_.modo = 'base'; T_.det = False; corte(T_)
+        a = objeto('a', [(s.parts[alvo][0], 'aco', None)], lambda n: None)
+        for b, c, _ in T_.parts:
+            o = objeto('b', [(b, 'aco', None)], lambda n: None); m = a.modifiers.new('b', 'BOOLEAN'); m.object = o; m.operation = 'DIFFERENCE'; m.solver = 'EXACT'
+        bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(a.evaluated_get(bpy.context.evaluated_depsgraph_get())); bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.triangulate(bm, faces=bm.faces[:]); bmesh.ops.dissolve_degenerate(bm, dist=1e-5, edges=bm.edges[:]); s.parts[alvo] = (bm, s.parts[alvo][1], s.parts[alvo][2])
+        for o in [o for o in bpy.data.objects if o.name[0] in 'ab' and o.name.split('.')[0] in ('a', 'b')]: bpy.data.objects.remove(o)
         return s
     def organico(s, formas, col, voxel=.024, tris=2600, suav=10):
         """corpo único: une elipsoides e cones (centro, raios, rot) por voxel, alisa e dizima para o jogo"""

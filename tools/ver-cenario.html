@@ -10,7 +10,7 @@ const TL = new THREE.TextureLoader(), t = (f, s) => new Promise(ok => TL.load('.
 function ceu() { const s = new THREE.Scene(), g = new THREE.SphereGeometry(10, 32, 16), c = []; for (let i = 0; i < g.attributes.position.count; i++) { const y = g.attributes.position.getY(i) / 10, x = g.attributes.position.getX(i) / 10, k = y > 0 ? [.55 + .5 * (1 - y), .68 + .42 * (1 - y), .95 + .2 * (1 - y)] : [.34, .31, .27], h = y > -.05 && y < .25 && x > .2 ? 1.6 : 1; c.push(k[0] * h, k[1] * h, k[2] * h); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); s.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide }))); return new THREE.PMREMGenerator(r).fromScene(s, .02).texture; }
 (async () => {
   const M = {};
-  for (const k of 'AB') {
+  for (const k of 'ABC') {
     if (cel) { const a = await t(`cen_${k}_a_m.webp`, true); M[k] = new THREE.MeshLambertMaterial({ map: a }); }
     else { const [a, n, o] = await Promise.all([t(`cen_${k}_a.webp`, true), t(`cen_${k}_n.webp`), t(`cen_${k}_r.webp`)]); M[k] = new THREE.MeshStandardMaterial({ map: a, normalMap: n, roughnessMap: o, metalnessMap: o, roughness: 1, metalness: 1 }); }
   }

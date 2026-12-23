@@ -8,7 +8,7 @@ def enche(im, ok):
     for a, b in N[-2::-1]: c = cv2.resize(c, (a.shape[1], a.shape[0]), interpolation=cv2.INTER_LINEAR); w = np.clip(b, 0, 1)[..., None]; c = np.where(w > 1e-4, a / np.maximum(w, 1e-4) * np.minimum(1, w * 4) + c * (1 - np.minimum(1, w * 4)), c)
     return c
 w = lambda f, im, q: cv2.imwrite(f, np.clip(im + .5, 0, 255).astype(np.uint8), [cv2.IMWRITE_WEBP_QUALITY, q])
-for k in 'AB':
+for k in 'ABC':
     a, n, r = (cv2.imread(f'{ent}/{k}_{m}.png', cv2.IMREAD_UNCHANGED) for m in ('cor', 'normal', 'orm')); ok = a[..., 3] > 250; ok2 = ok & (n[..., 0] > 60)
     print(k, 'ocupação', round(ok.mean(), 3)); a, n, r = enche(a[..., :3], ok), enche(n[..., :3], ok2), enche(r[..., :3], ok); S = a.shape[0]
     w(f'{sai}/cen_{k}_a.webp', a, 86); w(f'{sai}/cen_{k}_n.webp', n, 86); w(f'{sai}/cen_{k}_r.webp', cv2.resize(r, (S // 2, S // 2), interpolation=cv2.INTER_AREA), 82)

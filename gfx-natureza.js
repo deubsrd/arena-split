@@ -4,7 +4,7 @@
    Nada aqui cria colisão: quem chama mantém OBS e as caixas de tiro. */
 (function (G) {
 'use strict';
-const T = G.THREE, DIR = 'assets/modelos/', V = '?v=1';
+const T = G.THREE, DIR = 'assets/modelos/', V = '?v=2';
 const CEN = G.CEN = { ok: false, o: {}, tex: {} };
 const HIW = !(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in G || G.AS_TV);          // celular e TV baixam só a cor pequena
 const mats = {}, geos = {};
@@ -31,7 +31,7 @@ function geoDe(m) {           // geometria em coordenadas do nó, com cor branca
 CEN.load = pronto => {
   if (!T.GLTFLoader || G.__noCen) return pronto();
   const L = [new Promise(ok => new T.GLTFLoader().load(DIR + (HIW ? 'cenario.glb' : 'cenario_leve.glb') + V, ok, undefined, e => { console.warn('cenário', e); ok(null); }))];
-  for (const k of 'AB') { const X = CEN.tex[k] = {}; if (HIW) { L.push(tx(`cen_${k}_a.webp`, true).then(t => X.a = t)); if (G.GFX) L.push(tx(`cen_${k}_n.webp`).then(t => X.n = t), tx(`cen_${k}_r.webp`).then(t => X.r = t)); } else L.push(tx(`cen_${k}_a_m.webp`, true).then(t => X.a = t)); }
+  for (const k of 'ABC') { const X = CEN.tex[k] = {}; if (HIW) { L.push(tx(`cen_${k}_a.webp`, true).then(t => X.a = t)); if (G.GFX) L.push(tx(`cen_${k}_n.webp`).then(t => X.n = t), tx(`cen_${k}_r.webp`).then(t => X.r = t)); } else L.push(tx(`cen_${k}_a_m.webp`, true).then(t => X.a = t)); }
   if (G.NAT) L.push(G.NAT.pronto);
   Promise.all(L).then(([g]) => {
     if (g) { g.scene.updateMatrixWorld(true); g.scene.children.forEach(n => { const o = CEN.o[n.name] = []; n.traverse(m => { if (m.isMesh) { const [tipo, at] = m.material.name.split('_'); o.push({ g: geoDe(m), at, tinta: tipo === 'Tinta' }); } }); }); CEN.ok = true; }
@@ -195,7 +195,7 @@ function ondas() {            // normal repetível, soma de senos em frequência
 }
 let ONDC = null;
 // nos níveis leves não há reflexo: o céu refletido na ondulação vai pintado na cor
-function ondasCor() { if (ONDC) return ONDC; const n = ondas(), S = n.image.width, D = new Uint8Array(S * S * 4); for (let i = 0; i < S * S; i++) { const q = Math.max(0, Math.min(1, .42 + (n.image.data[i * 4] - 128) / 52 + (n.image.data[i * 4 + 1] - 128) / 90)), k = q * q; D[i * 4] = 78 + 118 * k; D[i * 4 + 1] = 82 + 132 * k; D[i * 4 + 2] = 74 + 156 * k; D[i * 4 + 3] = 255; } ONDC = new T.DataTexture(D, S, S); ONDC.encoding = T.sRGBEncoding; ONDC.wrapS = ONDC.wrapT = T.RepeatWrapping; ONDC.minFilter = T.LinearMipmapLinearFilter; ONDC.magFilter = T.LinearFilter; ONDC.generateMipmaps = true; ONDC.needsUpdate = true; return ONDC; }
+function ondasCor() { if (ONDC) return ONDC; const n = ondas(), S = n.image.width, D = new Uint8Array(S * S * 4); for (let i = 0; i < S * S; i++) { const q = Math.max(0, Math.min(1, .42 + (n.image.data[i * 4] - 128) / 52 + (n.image.data[i * 4 + 1] - 128) / 90)), k = q * q; D[i * 4] = 112 + 70 * k; D[i * 4 + 1] = 118 + 76 * k; D[i * 4 + 2] = 116 + 90 * k; D[i * 4 + 3] = 255; } ONDC = new T.DataTexture(D, S, S); ONDC.encoding = T.sRGBEncoding; ONDC.wrapS = ONDC.wrapT = T.RepeatWrapping; ONDC.minFilter = T.LinearMipmapLinearFilter; ONDC.magFilter = T.LinearFilter; ONDC.generateMipmaps = true; ONDC.needsUpdate = true; return ONDC; }
 NAT.aguaMat = (c, opac, forca = .5, vel = [.02, .012]) => {
   const a = new T.DataTexture(new Uint8Array([52, 52, 52, 255]), 1, 1); a.wrapS = a.wrapT = T.RepeatWrapping; a.needsUpdate = true; const la = ondasCor().clone(); la.needsUpdate = true; const m = new G.GFX.GMat({ roughness: .06, metalness: 0, transparent: opac < 1, opacity: opac }); m.name = 'agua'; m.tg = { t: 'agua', gen: 0, m: 1, lin: [1, 1, 1], hi: { a, n: ondas(), r: null }, lo: { a: la }, st: { hi: 1, lo: 1 } };
   m._tint = true; m._col.set(c); m.normalScale.set(forca, forca); m.userData.noBump = true; AG.push([a, vel], [la, vel]); return m;

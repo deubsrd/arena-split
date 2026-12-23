@@ -440,6 +440,92 @@ def cavalo():
         p = Item(nome, atlas='B', dens=230, dist=.02, chao=False, seco=True); p.organico(E_, 'pelo', voxel=.013, tris=420, suav=5); y = .035 if nome[-1] != '2' else -.022
         p.lathe([(0, 0), (.066, 0), (.052, .075), (0, .08)], (0, y, -1.02), 'casco_c', seg=12)
 
+# ---------------- carros: lataria em superfície curva, caixas de roda recortadas ----------------
+def interp(T, y):
+    """curva suave por pontos (y, valor)"""
+    if y <= T[0][0]: return T[0][1]
+    for (a, va), (b, vb) in zip(T, T[1:]):
+        if y <= b: t = (y - a) / (b - a); return va + (vb - va) * (t * t * (3 - 2 * t) * .5 + t * .5)
+    return T[-1][1]
+def carro(nome, pic=False):
+    m = Item(nome, atlas='C', dens=190, dist=.006, chao=False, seco=True); Wy = 1.3
+    BELT = [(-2.1, .80), (-2.0, 1.0), (-1.9, 1.04), (.9, 1.04), (1.55, .985), (1.95, .86), (2.1, .70)] if pic else [(-2.1, .74), (-2.02, .90), (-1.8, .965), (-1.2, .995), (.95, 1.0), (1.5, .955), (1.92, .84), (2.1, .66)]
+    LARG = [(-2.1, .78), (-2.0, .83), (-1.6, .862), (0, .872), (1.3, .866), (1.8, .835), (2.0, .79), (2.1, .70)]; BASE = [(-2.1, .40), (-1.9, .31), (-1.5, .27), (1.5, .27), (1.9, .30), (2.1, .38)]
+    ys = [-2.1, -2.07, -2.0, -1.88, -1.7, -1.45, -1.15, -.8, -.4, 0, .4, .8, 1.0, 1.25, 1.5, 1.7, 1.86, 1.98, 2.06, 2.1]; An = []
+    for y in ys:
+        W, b, z0 = interp(LARG, y), interp(BELT, y), interp(BASE, y); h = b - z0; cr = .035 if y > .9 or y < -1.1 else .01
+        S = [(.80, 0), (.955, .05), (.99, .16), (1.0, .38), (1.0, .60), (.985, .76), (.955, .885), (.90, .965), (.80, 1.0)]; P = [(W * a, z0 + h * t) for a, t in S] + [(W * .5, b + cr * .8), (0, b + cr)]
+        An.append([Vector((x, y, z)) for x, z in P] + [Vector((-x, y, z)) for x, z in P[-2::-1]])
+    m.loft(An, 'pintura'); casca = len(m.parts) - 1
+    def corte(c):
+        for y in (-Wy, Wy): c.cyl(.405, 2.4, (0, y, .33), 'aco', axis='x', seg=28)
+        if pic: c.box((1.46, 1.36, .5), (0, -1.28, 1.13), 'aco')
+    m.recorta(casca, corte)
+    for y in (-Wy, Wy): m.cyl(.402, 1.3, (0, y, .33), 'interior', axis='x', seg=20); m.box((1.2, .8, .2), (0, y, .42), 'interior')
+    if pic:
+        m.box((1.45, 1.35, .02), (0, -1.28, .885), 'paralamas_p')
+        with m.m('hi'): [m.box((.05, 1.34, .014), (-.63 + k * .14, -1.28, .9), 'paralamas_p') for k in range(10)]
+        for sx in (-1, 1): m.box((.06, 1.42, .025), (sx * .765, -1.28, 1.052), 'paralamas_p', bevel=.008)
+        m.box((1.46, .05, .025), (0, -1.985, 1.05), 'paralamas_p', bevel=.008)
+    # cabine de vidro e teto
+    G = ([(1.02, .765, -.53, .98), (1.15, .725, -.50, .80), (1.3, .675, -.465, .60), (1.42, .635, -.44, .44), (1.50, .59, -.40, .32), (1.535, .50, -.32, .22), (1.55, .30, -.16, .08)] if pic else [(.965, .765, -1.28, 1.02), (1.08, .735, -1.13, .83), (1.2, .695, -.98, .65), (1.31, .655, -.84, .48), (1.39, .61, -.73, .34), (1.43, .52, -.60, .22), (1.447, .30, -.38, .02)])
+    def anel(z, hw, y0, y1, e=0, n=4): r = min(.13, hw * .4); return [Vector((x, y + (y0 + y1) / 2, z + e - .012 * 0)) for x, y in aro(hw * 2 + e * 2, y1 - y0 + e * 2, r, n=n)]
+    m.loft([anel(*g) for g in G], 'vidro_carro'); T0 = 3 if not pic else 3
+    m.loft([anel(*g, e=.012) for g in G[T0:]], 'pintura')
+    def q(z, k):       # canto da cabine na altura z: (x, y de trás ou da frente)
+        for a, b in zip(G, G[1:]):
+            if z <= b[0]: t = (z - a[0]) / (b[0] - a[0]); return a[1] + (b[1] - a[1]) * t, a[k] + (b[k] - a[k]) * t
+    zs = [G[0][0], (G[0][0] + G[3][0]) / 2, G[3][0] + .02]
+    for sx in (-1, 1):
+        for k, w, c in ((3, .075, 'pintura'), (2, .13 if pic else .20, 'pintura')):     # coluna da frente e de trás
+            s_ = -1 if k == 3 else 1; m.band([(sx * (q(z, k)[0] - .012), q(z, k)[1] + s_ * (w / 2 + .012), z) for z in zs], w, .03, c, side=(0, 1, 0)); m.band([(sx * (q(z, k)[0] - .045), q(z, k)[1] - s_ * .006, z) for z in zs], .11, .03, c, side=(1, 0, 0))
+        if not pic: m.band([(sx * (q(z, 3)[0] + .001), -.12, z) for z in zs], .085, .012, 'paralamas_p', side=(0, 1, 0))
+        y0, y1 = (-.36, .72) if pic else (-1.02, .74); zc = interp(BELT, 0); m.band([(sx * .79, y0, zc + .008), (sx * .79, y1, zc + .008)], .02, .02, 'paralamas_p', side=(0, 0, 1))         # borracha da janela
+        # frisos de porta, maçanetas, soleira, espelho
+        g = len(m.parts)
+        with m.m('hi'):
+            C = [(.70, .37), (.86, .60), (.80, .98)]; portas = [[(.80, .985), (.78, .62), (.66, .37), (-.28, .37), (-.36, .62), (-.38, .985)]] if pic else [[(.80, .955), (.80, .62), (.70, .37), (-.10, .37), (-.12, .955)], [(-.12, .955), (-.10, .37), (-.78, .37), (-.92, .66), (-1.02, .955)]]
+            for P in portas: m.tube([(sx * .87, y, z) for y, z in suave([(a, b, 0) for a, b in P], 1) for _ in (0,)] if False else [(sx * .87, y, z) for y, z in P], .0045, 'interior', seg=6)
+            m.tube([(sx * .87, y / 10, .69) for y in range(-9 if not pic else -5, 9)], .004, 'interior', seg=6)
+        for i in range(g, len(m.parts)): bmesh.ops.subdivide_edges(m.parts[i][0], edges=[e for e in m.parts[i][0].edges if e.calc_length() > .08], cuts=6)
+        for i in range(g, len(m.parts)):
+            t = BVHTree.FromBMesh(m.parts[casca][0])
+            for v in m.parts[i][0].verts:
+                h = t.ray_cast(Vector((sx * 1.5, v.co.y, v.co.z)), Vector((-sx, 0, 0)))
+                if h[0] is not None: v.co.x = h[0].x + sx * (abs(v.co.x) - .87) * .4
+        for y in ((-.25,) if pic else (.02, -.78)): m.box((.022, .15, .026), (sx * .872, y, .84), 'paralamas_p', bevel=.008)
+        m.box((.05, 1.75, .09), (sx * .855, 0, .30), 'paralamas_p', bevel=.02); m.soft((.10, .13, .13), (sx * .94, .72, 1.05), 'pintura', r=.04, n=(3, 3, 3), bulge=.004); m.box((.09, .05, .03), (sx * .87, .73, 1.0), 'paralamas_p', bevel=.008)
+        with m.m('hi'): m.box((.08, .006, .095), (sx * .94, .652, 1.05), 'cromado', bevel=.01)
+        # arcos das rodas
+        for y in (-Wy, Wy): m.tube([(sx * .866, y + .412 * math.cos(a), .33 + .412 * math.sin(a)) for a in [math.radians(-4 + i * 188 / 12) for i in range(13)]], .02, 'paralamas_p' if pic else 'pintura', seg=6)
+        # farol e lanterna
+        k = len(m.parts); m.soft((.36, .10, .15), (sx * .54, 2.04, .665), 'lente', r=.035, n=(4, 2, 3), bulge=.006); m.warp(k, lambda x, y, z: (x, y - 1.0 * max(0, abs(x) - .42) ** 1.7, z + .02 * (abs(x) - .54)))
+        with m.m('hi'): m.cyl(.045, .02, (sx * .48, 2.09, .665), 'cromado', axis='y', seg=20); m.box((.05, .02, .10), (sx * .66, 2.05, .665), 'lente_amb', bevel=.01)
+        k = len(m.parts); m.soft((.15 if pic else .34, .09, .26 if pic else .15), (sx * (.70 if pic else .57), -2.045, .82 if pic else .76), 'lente_verm', r=.03, n=(4, 2, 3), bulge=.005); m.warp(k, lambda x, y, z: (x, y + 1.0 * max(0, abs(x) - .45) ** 1.7 * .8, z))
+        with m.m('hi'): m.box((.10, .012, .045), (sx * (.70 if pic else .52), -2.094, .74), 'remendo', bevel=.004)
+        m.cyl(.045, .02, (sx * .6, 2.115, .42), 'lente', axis='y', seg=12)
+    # para-choques, grade, placas, escapamento, limpador
+    for sy in (1, -1): k = len(m.parts); m.soft((1.66, .15, .24), (0, sy * 2.075, .455), 'paralamas_p' if pic else 'pintura', r=.055, n=(10, 2, 3), bulge=.004); m.warp(k, lambda x, y, z, sy=sy: (x, y - sy * .20 * (abs(x) / .83) ** 3, z)); m.box((1.2, .03, .06), (0, sy * 2.148, .42), 'paralamas_p', bevel=.01)
+    m.box((.66, .05, .13), (0, 2.07, .665), 'interior', bevel=.02)
+    with m.m('hi'): [m.box((.64, .012, .011), (0, 2.098, .615 + k * .025), 'cromado' if k in (0, 4) else 'paralamas_p') for k in range(5)]; m.cyl(.04, .012, (0, 2.102, .665), 'cromado', axis='y', seg=24)
+    for sy, t in ((1, 'ARN 2C26'), (-1, 'ARN 2C26')): m.box((.40, .012, .13), (0, sy * (2.158 if sy > 0 else 2.162), .50 if sy > 0 else .56), 'remendo'); m.texto(t, .085, (0, sy * 2.169, .492 if sy > 0 else .552), (90, 0, 180 if sy > 0 else 0), 'estencil_p', .0008)
+    m.tube([(-.5, -1.9, .3), (-.5, -2.17, .29)], .026, 'escap', seg=8); m.box((1.3, 3.6, .1), (0, 0, .27), 'interior')
+    for sx in (0, 1): m.tube([(-.45 + sx * .55, .99 - .04 * 0, G[0][0] + .035), (-.05 + sx * .55, .90, G[0][0] + .075)], .008, 'plast_preto', seg=4)
+    if pic: m.tube([(-.62, -.62, 1.05), (-.60, -.6, 1.5), (.60, -.6, 1.5), (.62, -.62, 1.05)], .028, 'quadro', seg=8)       # santantônio
+    # rodas: pneu, aro de cinco raios, disco
+    r, w = .325, .20; k = len(m.parts); X = .775
+    m.lathe([(.20, -.09), (.215, -.10), (.295, -.10), (r, -.075), (r, .075), (.295, .10), (.215, .10), (.20, .09)], (0, 0, 0), 'borracha', axis='x', seg=26)
+    with m.m('hi'):
+        for a in range(44): m.box((.075, .016, .02), (.045, 0, 0), 'borracha', rot=(0, 0, 22)); bmesh.ops.transform(m.parts[-1][0], matrix=RX(a * 360 / 44) @ T3(0, 0, r - .004), verts=m.parts[-1][0].verts); m.box((.075, .016, .02), (-.045, 0, 0), 'borracha', rot=(0, 0, -22)); bmesh.ops.transform(m.parts[-1][0], matrix=RX(a * 360 / 44) @ T3(0, 0, r - .004), verts=m.parts[-1][0].verts)
+        for z in (-.028, .0, .028): m.torus(r - .001, .004, (z, 0, 0), 'interior', axis='x', seg=60, rseg=5)
+    m.lathe([(.196, -.08), (.20, .07), (.212, .088), (.216, .098), (.206, .1), (.192, .085), (.185, -.08)], (0, 0, 0), 'aluminio', axis='x', seg=26); m.lathe([(0, .02), (.14, .02), (.14, .0)], (0, 0, 0), 'aco_esc', axis='x', seg=16)
+    j = len(m.parts); m.prism([(.03, -.03), (.03, .03), (.19, .034), (.195, .02), (.195, -.02), (.19, -.034)], .022, (.068, 0, 0), 'aluminio', bevel=.005, wfn=lambda y, z: 1); m.dup(j, [RX(72 * a) for a in range(1, 5)]); m.lathe([(0, .092), (.032, .09), (.045, .082), (.05, .05)], (0, 0, 0), 'aluminio', axis='x', seg=14)
+    with m.m('hi'):
+        for a in range(5): t = math.radians(a * 72 + 36); m.cyl(.008, .02, (.075, .032 * math.cos(t), .032 * math.sin(t)), 'aco_esc', axis='x', seg=6)
+    for i in range(k, len(m.parts)): bmesh.ops.transform(m.parts[i][0], matrix=T3(X, Wy, r), verts=m.parts[i][0].verts)
+    inv = T3(-X, -Wy, -r); m.dup(k, [T3(X, -Wy, r) @ inv, T3(-X, Wy, r) @ RZ(180) @ inv, T3(-X, -Wy, r) @ RZ(180) @ inv])
+def carros(): carro('c_carro'); carro('c_picape', True)
+
 # ---------------- escada de marinheiro e peças de torre ----------------
 def escada():
     U = lambda w, d, t: [(-w / 2, -d / 2), (w / 2, -d / 2), (w / 2, -d / 2 + t), (-w / 2 + t, -d / 2 + t), (-w / 2 + t, d / 2 - t), (w / 2, d / 2 - t), (w / 2, d / 2), (-w / 2, d / 2)]
@@ -540,7 +626,7 @@ def explosivos():
     for z in (1.86, 2.53): m.torus(.026, .006, (0, 0, z), 'aco_esc', seg=12, rseg=5); m.box((.03, .01, .01), (.035, 0, z), 'aco_esc')
     m.tube([(.03, -.012, 2.53), (.034, -.02, 1.6), (.03, -.01, .75)], .0035, 'barbante', seg=4); m.box((.05, .012, .012), (.03, 0, .74), 'aco_esc', bevel=.003)
 
-FONTES = [kit, cunhete, colete, saco, moto, descanso, empilhadeira, cavalo, escada, explosivos]
+FONTES = [kit, cunhete, colete, saco, moto, descanso, empilhadeira, cavalo, carros, escada, explosivos]
 def tudo():
     for f in FONTES: f()
 if __name__ == '__main__':
@@ -548,5 +634,5 @@ if __name__ == '__main__':
     if A[0] == 'previa':
         print({n: sum(len(p[0].faces) for p, f in zip(i.parts, i.inf) if f['modo'] != 'hi') for n, i in ITENS.items()}, flush=True); ns = [n for n in ITENS if not len(A) > 2 or n in A[2].split(',')]; previa(ns, A[1], amostras=int(A[3]) if len(A) > 3 else 20)
     else:
-        LEVE = {'c_moto': .35, 'c_rodaf': .45, 'c_rodat': .45, 'c_empilha': .4, 'c_colete': .3, 'c_kit': .35, 'c_cunhete': .5, 'c_saco': .28, 'c_saco2': .28, 'c_escada': .55, 'c_escada_pe': .4, 'c_escada_topo': .45, 'c_viga': 1, 'c_cant': 1, 'c_drone': .4, 'c_mina': .35, 'c_cavalo': .4, 'c_cavaloperna': .45, 'c_cavaloperna2': .45, 'c_caixagr': .6, 'c_carreg': .6, 'c_cart': .45}
-        F = assa('A', int(A[3]) if len(A) > 3 else 2048, A[2]) + assa('B', int(A[3]) if len(A) > 3 else 2048, A[2]); exporta(F, A[1], LEVE, A[1].replace('.glb', '_leve.glb'))
+        LEVE = {'c_moto': .35, 'c_carro': .4, 'c_picape': .4, 'c_rodaf': .45, 'c_rodat': .45, 'c_empilha': .4, 'c_colete': .3, 'c_kit': .35, 'c_cunhete': .5, 'c_saco': .28, 'c_saco2': .28, 'c_escada': .55, 'c_escada_pe': .4, 'c_escada_topo': .45, 'c_viga': 1, 'c_cant': 1, 'c_drone': .4, 'c_mina': .35, 'c_cavalo': .4, 'c_cavaloperna': .45, 'c_cavaloperna2': .45, 'c_caixagr': .6, 'c_carreg': .6, 'c_cart': .45}
+        t = int(A[3]) if len(A) > 3 else 2048; F = sum((assa(k, t, A[2]) for k in 'ABC'), []); exporta(F, A[1], LEVE, A[1].replace('.glb', '_leve.glb'))
