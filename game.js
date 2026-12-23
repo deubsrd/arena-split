@@ -2565,7 +2565,7 @@ function syncChar(p, dt, viewer) {
   }
   const dv = viewer ? viewer.pos.distanceTo(p.pos) : 0;
   p.char.update(dt, dv > 35);
-  if (viewer) p.char.setLod(dv < 14 ? 0 : dv < 32 ? 1 : 2);
+  if (viewer) { const k = GFX.hi() ? 1 : .4; p.char.setLod(dv < 14 * k ? 0 : dv < 32 * k * (k < 1 ? 1.4 : 1) ? 1 : 2); }      // TV e celular: detalhe cheio só bem de perto
   if (p.gun3) { p.gun3.rotation.x = p.pitch * .8; p.gun3.visible = p.alive && !p.zip && p.healT <= 0; if (p.gun3.userData.flash) p.gun3.userData.flash.visible = p.flashT > 0; }
   syncGun3(p); CORPO.terceira(p, dv);
 }
