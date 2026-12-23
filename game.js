@@ -3111,8 +3111,8 @@ function syncLocalCam(p, t, dt) {
   const ay = vm.userData.aimY != null ? -vm.userData.aimY * .6 : -.15;      // com modelo: a linha de mira sobe até o centro da tela
   const vo = window.__vmo || (vm.userData.mdl ? VMO : VMO0);
   const K = GFX.FX.mola(p, dt, a, W, p.yaw, p.pitch), and = p.ground ? Math.min(1, p.vel.length() / CFG.speed) : 0, rs1 = Math.sin(M_t(t, p)) * .0022 * (1 - and) * (1 - a * .8);      // respiração parado
-  vm.position.set(vo[0] * (1 - a) + Math.cos(p.bob * .5) * .012 * (1 - a) + run * .05 - ml * .15 + K.sx * (1 - a * .85), vo[1] + (ay - vo[1]) * a + Math.abs(Math.sin(p.bob * .5)) * .012 * (1 - a * .8) - sw - rl * .3 - run * .06 - hl - (p.throwT > 0 ? .3 : 0) + rs1 + K.y - K.sy * .6 * (1 - a * .85) - K.r * .12 * a, vo[2] + K.z + a * (.06 + (vm.userData.adsZ || 0)) - ml * .2);
-  vm.rotation.set(rl * 1.1 + K.r - run * .5 + K.sy * .8 * (1 - a), run * .7 + ml * .8 - K.sx * 1.4 * (1 - a), rl * 1.5 + K.rolo + (Math.cos(p.bob * .5) * .018 * and - K.sx * 1.2) * (1 - a));
+  vm.position.set(vo[0] * (1 - a) + Math.cos(p.bob * .5) * .012 * (1 - a) + run * .05 - ml * .15 - rl * .2 + K.sx * (1 - a * .85), vo[1] + (ay - vo[1]) * a + Math.abs(Math.sin(p.bob * .5)) * .012 * (1 - a * .8) - sw + rl * .1 - run * .06 - hl - (p.throwT > 0 ? .3 : 0) + rs1 + K.y - K.sy * .6 * (1 - a * .85) - K.r * .12 * a, vo[2] + K.z + a * (.06 + (vm.userData.adsZ || 0)) - ml * .2);
+  vm.rotation.set(rl * .8 + K.r - run * .5 + K.sy * .8 * (1 - a), run * .7 + ml * .8 + rl * .9 - K.sx * 1.4 * (1 - a), rl * -1.6 + K.rolo + (Math.cos(p.bob * .5) * .018 * and - K.sx * 1.2) * (1 - a));
   if (vm.userData.maoE) GFX.FX.recarga(vm.userData.maoE, p.rl > 0 ? clamp((rlT - p.rl) / rlT, 0, 1) : 0);
   vm.visible = p.alive && !(W.scope && a > .7) && !(W.zoom <= 20 && a > .7) && !p.onLadder && !p.zip;
   p.hg.visible = p.throwT > .2; if (p.hg.visible) p.hg.position.set(-.2, -.25 + (p.throwT - .2), -.5 - (.5 - p.throwT));
