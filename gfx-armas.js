@@ -45,6 +45,17 @@ const VPARS = `attribute vec4 amat; varying vec4 vAm; varying vec3 vOP, vON;
 `, FPARS = `varying vec4 vAm; varying vec3 vOP, vON; uniform sampler2D gDet; uniform float gLift;
 float aHgt( vec2 uv, vec4 k ) { return dot( texture2D( gDet, uv ), k ); }
 `;
+// níveis leves: sem grão, trama nem veio (a arma ocupa um quinto da tela e cada leitura de textura pesa no celular). O desenho das
+// peças vem da cor, da classe e do desgaste por vértice; no médio uma leitura só ainda dá a variação da tinta
+const FLEVE = `
+	float aT = floor( vAm.x + .5 ), aRo = vAm.z / 255., aMe = vAm.w / 255., aH = .5, aSuj = .5;
+	#ifdef ARMA_UMA
+		vec3 aN = abs( vON ); vec2 aP = aN.x > aN.y && aN.x > aN.z ? vOP.zy : aN.y > aN.z ? vOP.zx : vOP.xy; vec4 aD = texture2D( gDet, aP * ( aT == 4. ? 7. : aT > 7. && aT < 10. ? 17. : 3.1 ) ); aSuj = aT > 7. && aT < 10. ? aD.b : aT == 4. ? aD.a : aD.g;
+	#endif
+	if ( aT == 4. ) diffuseColor.rgb *= .62 + .7 * aSuj; else if ( aT == 8. || aT == 9. ) diffuseColor.rgb *= .7 + .6 * aSuj; else if ( aT != 7. ) diffuseColor.rgb *= .86 + .28 * aSuj;
+	float aW = smoothstep( .56, .8, vAm.y / 15. * ( .38 + .95 * aSuj ) );
+	if ( aT < 2. || aT == 10. ) { diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .27, .27, .265 ), aW * .55 ); aMe = mix( aMe, .95, aW * .8 ); } else if ( aT == 3. || aT == 4. ) diffuseColor.rgb *= 1. + aW * .55;
+	vec3 aBase = diffuseColor.rgb; diffuseColor.rgb *= 1. - .6 * aMe;`;
 const FCOR = `
 	float aT = floor( vAm.x + .5 ), aRo = vAm.z / 255., aMe = vAm.w / 255., aBu = .0, aSc = 8.; vec4 aK = vec4( 0., 1., 0., 0. );
 	vec3 aN = abs( vON ); vec2 aP = aN.x > aN.y && aN.x > aN.z ? vOP.zy : aN.y > aN.z ? vOP.zx : vOP.xy;
@@ -98,12 +109,12 @@ arma.name = 'arma';
 arma.onBeforeCompile = function (sh, r) {
   base.call(this, sh, r); if (!DET.value) DET.value = detTex(); sh.uniforms.gDet = DET; sh.uniforms.gLift = LIFT;
   sh.vertexShader = VPARS + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvAm = amat; vOP = position; vON = normal;');
-  sh.fragmentShader = FPARS + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>' + FCOR)
+  sh.fragmentShader = FPARS + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>' + (GFX.hi() ? FCOR : (GFX.level() === 'medio' ? '\n#define ARMA_UMA\n' : '') + FLEVE))
     .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n\troughnessFactor = aRo; metalnessFactor = aMe;')
     .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n\tmaterial.specularColor *= aT == 8. || aT == 9. ? .3 : aT == 6. ? .15 : aT == 3. || aT == 5. ? .65 : 1.;      // tecido e furo quase não refletem')
-    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + FNOR).replace('#include <aomap_fragment>', '#include <aomap_fragment>' + FLUZ);
+    .replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>' + (GFX.hi() ? FNOR : '')).replace('#include <aomap_fragment>', '#include <aomap_fragment>' + FLUZ);
 };
-arma.customProgramCacheKey = function () { return 'arma' + T.MeshStandardMaterial.prototype.customProgramCacheKey.call(this); };
+arma.customProgramCacheKey = function () { return 'arma' + (GFX.hi() ? '' : GFX.level()) + T.MeshStandardMaterial.prototype.customProgramCacheKey.call(this); };
 
 /* ================= vidro da mira com ponto colimado =================
    O ponto não está pintado no vidro: aparece onde a linha do olho fica paralela ao cano, como numa mira de verdade.

@@ -117,7 +117,7 @@ scene.background = new THREE.Color(SKY);
 scene.fog = new THREE.Fog(SKY, 38, 110);
 const hemi = new THREE.HemisphereLight(0xe8efe4, 0x4b4334, 0.85); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1d6, 0.75); sun.position.set(18, 30, 10); scene.add(sun);
-GFX.init({ renderer, scene, hemi, sun });
+GFX.init({ renderer, scene, hemi, sun }); const PERF = window.PERF; PERF.init({ renderer });      // recorte, sombra única e controlador: gfx-perf.js
 // mãos, pernas em 1ª pessoa e encaixe da arma: ver gfx-corpo.js
 CORPO.init({ scene, camada: i => vmLayer(i), get escadas() { return LADDERS; }, get tirolesas() { return ZIPS; }, metaArma: k => MDL.ok && MDL.o['g_' + k] ? MDL.o['g_' + k].meta : null, alturaDe: p => AS.charById(p.charId).h / 1.8, som: p => { if (ROLE === 'tv' || p.i === ME) sfx('step', .5); } });          // cor linear, céu, ambiente e materiais: ver gfx-core.js
 const boomLight = new THREE.PointLight(0xffa040, 0, 24); boomLight.position.set(0, -10, 0); scene.add(boomLight); boomLight.visible = !LOWGFX;
@@ -889,24 +889,31 @@ function buildCampo() {
   tireStack(-6, 22, 2); tireStack(18, 36, 1);
 }
 // junta geometria estática por material (bem mais leve para TV)
+// materiais de cor lisa (sem textura, opacos) viram um só por acabamento: a cor passa para o vértice e some uma chamada por cor
+const LISAS = {};
+function lisa(m) {
+  if (!m.isGfx || m.tg || m._map || m.transparent || m.vertexColors || m.alphaTest || m.emissiveMap || m.emissive.getHex() || m.polygonOffset || Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile')) return [m.uuid, m];
+  const k = 'lisa' + m.side + '|' + m._rough.toFixed(1) + '|' + m._metal.toFixed(1); return [k, LISAS[k] || (LISAS[k] = lam({ vertexColors: true, side: m.side, roughness: m._rough, metalness: m._metal, name: 'lisa' }))];
+}
 function mergeStatic() {
   ARQ.flush();                                    // caixas lisas -> peças detalhadas; as caixas ficam só para o tiro
   const cells = new Map();
   const groups = new Map();
   const rayOnly = [];
-  STATIC.forEach(m => { m.updateMatrixWorld(true); if (m.userData.rayOnly) { rayOnly.push(m); return; } const k = m.material.uuid + (m.userData.cel || ''); if (!groups.has(k)) groups.set(k, { mat: m.material, list: [], cel: m.userData.cel }); groups.get(k).list.push(m); });
+  STATIC.forEach(m => { m.updateMatrixWorld(true); if (m.userData.rayOnly) { rayOnly.push(m); return; } const [k, mt] = lisa(m.material); if (!groups.has(k)) groups.set(k, { mat: mt, list: [] }); groups.get(k).list.push(m); });
   const cellTri = (ax, ay, az, bx, by, bz, cx, cy, cz, fk = 255) => { const key = Math.floor((ax + bx + cx) / 36) + ':' + Math.floor((az + bz + cz) / 36); let L = cells.get(key); if (!L) { cells.set(key, L = []); L.fk = []; } L.fk.push(fk); L.push(ax, ay, az, bx, by, bz, cx, cy, cz); };
   { const q = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
     rayOnly.forEach(m => { const P = m.geometry.attributes.position, I = m.geometry.index; for (let i = 0; i < I.count; i += 3) { for (let k = 0; k < 3; k++) q[k].fromBufferAttribute(P, I.getX(i + k)).applyMatrix4(m.matrixWorld); cellTri(q[0].x, q[0].y, q[0].z, q[1].x, q[1].y, q[1].z, q[2].x, q[2].y, q[2].z); } }); }
   const v = new THREE.Vector3(), nm = new THREE.Matrix3();
-  for (const { mat, list, cel } of groups.values()) {
+  for (const { mat, list } of groups.values()) {
     let vc = 0, ic = 0;
     list.forEach(m => { const g = m.geometry; vc += g.attributes.position.count; ic += g.index ? g.index.count : g.attributes.position.count; });
     const pos = new Float32Array(vc * 3), nor = new Float32Array(vc * 3), uv = new Float32Array(vc * 2), idx = vc > 65535 ? new Uint32Array(ic) : new Uint16Array(ic);
-    let vo = 0, io = 0; const noRay = [];
+    let vo = 0, io = 0; const noRay = [], det = list.some(m => m.userData.cel) ? new Uint8Array(ic / 3) : null;
     list.forEach(m => {
       const g = m.geometry, Pp = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
       if (m.userData.noRay) noRay.push(io, io + (g.index ? g.index.count : Pp.count));
+      if (m.userData.cel) det.fill(1, io / 3, (io + (g.index ? g.index.count : Pp.count)) / 3);
       nm.getNormalMatrix(m.matrixWorld);
       for (let i = 0; i < Pp.count; i++) {
         v.fromBufferAttribute(Pp, i).applyMatrix4(m.matrixWorld); pos[(vo + i) * 3] = v.x; pos[(vo + i) * 3 + 1] = v.y; pos[(vo + i) * 3 + 2] = v.z;
@@ -932,6 +939,7 @@ function mergeStatic() {
     const col = mat.vertexColors ? new Float32Array(vc * 3).fill(1) : null, occ = new Uint8Array(vc).fill(255); let k0 = 0;
     list.forEach(m => {
       const Pp = m.geometry.attributes.position, N = m.geometry.attributes.normal, Cc = (m.userData.mdl || m.userData.arq) && m.geometry.attributes.color;
+      if (col && !m.material.vertexColors && m.material !== mat) { const q = m.material._col; for (let i = 0; i < Pp.count; i++) { col[(k0 + i) * 3] = q.r; col[(k0 + i) * 3 + 1] = q.g; col[(k0 + i) * 3 + 2] = q.b; } }
       if (Cc) { if (col) for (let i = 0; i < Pp.count; i++) { col[(k0 + i) * 3] = Cc.getX(i); col[(k0 + i) * 3 + 1] = Cc.getY(i); col[(k0 + i) * 3 + 2] = Cc.getZ(i); } if (!m.userData.arq) { k0 += Pp.count; return; } }
       m.geometry.computeBoundingBox(); const bb = m.geometry.boundingBox, hy = Math.max(1e-3, bb.max.y - bb.min.y), sy = m.scale.y * hy;
       for (let i = 0; i < Pp.count; i++) {
@@ -945,7 +953,7 @@ function mergeStatic() {
     if (col) geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
     geo.setAttribute('gocc', new THREE.BufferAttribute(occ, 1, true));
     const vm = !mat.isGfx ? mat : mat.userData.vcm || (mat.userData.vcm = GFX.occMat(mat));
-    const mm = new THREE.Mesh(geo, vm); MAPG.add(mm); if (cel) { mm.userData.semSombra = true; ARQ.dets.push(mm); }
+    const mm = new THREE.Mesh(geo, vm); mm.userData.parada = true; MAPG.add(mm); GFX.parada(geo);
     let nr = 0; const fk = GFX.FX.tipoDe(mat);
     for (let i = 0; i < ic; i += 3) { // triângulos em blocos de 12 m: tiro e visão testam só os blocos no caminho
       while (nr < noRay.length && i >= noRay[nr + 1]) nr += 2;
@@ -953,6 +961,7 @@ function mergeStatic() {
       const a = idx[i] * 3, b = idx[i + 1] * 3, c = idx[i + 2] * 3;
       cellTri(pos[a], pos[a + 1], pos[a + 2], pos[b], pos[b + 1], pos[b + 2], pos[c], pos[c + 1], pos[c + 2], fk);
     }
+    PERF.blocos(geo, det);                                    // índice por quadra: só se desenha a parte que a câmera vê
   }
   cells.forEach(L => {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(L), 3)); g.computeBoundingSphere(); g.computeBoundingBox();
@@ -1002,15 +1011,26 @@ function mdlGeo(m) {
   }
   return { pos, nor, col, am, idx: g.index ? Array.from(g.index.array) : Array.from({ length: n }, (_, i) => i) };
 }
+/* modelos.glb = completo (PC em médio, alto e ultra) · modelos_leve.glb = versões L* e armas/mãos simplificadas M* (celular, TV, nível baixo) */
+const MDLF = {};
+function mdlArq(leve) {
+  const f = leve ? 'modelos_leve.glb' : 'modelos.glb'; return MDLF[f] || (MDLF[f] = new Promise((ok, no) => new THREE.GLTFLoader().load('assets/modelos/' + f + '?v=17', g => {
+    g.scene.updateMatrixWorld(true);
+    g.scene.children.forEach(n => { const o = { meta: n.userData || {}, t: null, f: null }; n.traverse(m => { if (m.isMesh) o[m.material && m.material.name === 'Tinta' ? 't' : 'f'] = mdlGeo(m); }); if (!MDL.o[n.name] || MDL.o[n.name].emp) MDL.o[n.name] = o; if (n.name[0] === 'M' && !MDL.o[n.name.slice(1)]) MDL.o[n.name.slice(1)] = Object.assign({ emp: 1 }, o); });
+    ok();
+  }, undefined, no)));
+}
+const mdlLeve = () => LOWGFX || ROLE === 'tv' || !!window.AS_TV || gfxLevel() === 'baixo';
 function mdlLoad() {
   if (!THREE.GLTFLoader || window.__noMdl) return;
-  const cen = new Promise(ok => window.CEN ? CEN.load(ok) : ok());
-  new THREE.GLTFLoader().load('assets/modelos/modelos.glb?v=16', g => {
-    g.scene.updateMatrixWorld(true);
-    g.scene.children.forEach(n => { const o = { meta: n.userData || {}, t: null, f: null }; n.traverse(m => { if (m.isMesh) o[m.material && m.material.name === 'Tinta' ? 't' : 'f'] = mdlGeo(m); }); MDL.o[n.name] = o; });
-    cen.then(() => { MDL.ok = true; MDL.wait.splice(0).forEach(f => { try { f(); } catch (e) { console.warn(e); } }); });
-  }, undefined, e => console.warn('modelos', e));
+  const cen = new Promise(ok => window.CEN ? CEN.load(ok) : ok()); MDL.vem = true;
+  mdlArq(mdlLeve()).then(() => cen).then(() => { MDL.ok = true; MDL.vem = false; MDL.wait.splice(0).forEach(f => { try { f(); } catch (e) { console.warn(e); } }); }).catch(e => { MDL.vem = false; console.warn('modelos', e); });
 }
+// trocou de nível: garante o arquivo que o novo nível usa e refaz as armas já montadas
+function mdlNivel() { if (!MDL.ok) return; const L = lowProps(), k = L ? 'M' : ''; if (MDL.k === k) return; MDL.k = k; mdlArq(L).then(() => { if ((lowProps() ? 'M' : '') !== k) return; armasRefaz(); MDL.remap = true; if (state === 'lobby' || state === 'menu') mapaRefaz(); }).catch(() => { }); }
+function armasRefaz() { GEOC.forEach(g => g.dispose()); GEOC.clear(); AG.forEach(a => { a.gun3k = null; Object.values(a.vm || {}).forEach(v => { v.userData.key = null; }); if (a.char) syncGun3(a); if (a.i === ME && a.cur && a.vm && a.vm[a.cur]) { const v = a.vm[a.cur].visible; vmFor(a, a.cur).visible = v; } }); }
+// o mapa montado antes de os modelos chegarem é refeito na primeira hora segura (antes, quem entrava cedo jogava com caixas)
+function mapaRefaz(id = MAPID) { if (id !== MAPID || (MDL.remap && MDL.ok)) { MDL.remap = false; loadMap(id); } }
 // junta peças numa malha só. item: [nome, matriz ou null, cor da tinta ou null]
 const _bm3 = new THREE.Matrix3(), _bv = new THREE.Vector3(), _bc = new THREE.Color();
 function mdlBuild(items, arma) {
@@ -1041,7 +1061,7 @@ const GLASS = { reddot: [.029, .025, .034, .008], holo: [.038, .030, .040, .020]
 const _bt = (x, yb, zb) => new THREE.Matrix4().makeTranslation(x, zb, -yb);          // Blender (x, frente, cima) -> jogo
 function gunMdl(kind, col, parts, hi) {
   _bc.set(col).convertLinearToSRGB(); const tint = new THREE.Color(_bc.r * .86 + .075, _bc.g * .86 + .078, _bc.b * .86 + .082).convertSRGBToLinear();   // aço escuro, mas sem virar uma mancha preta
-  const pre = hi ? '' : 'L', Mt = MDL.o['g_' + kind].meta, g = new THREE.Group(), W = WEAP[kind] || {}, it = [[pre + 'g_' + kind, null, tint]]; let glass = null, adsZ = 0;
+  const pre = hi ? hi === 1 && lowProps() && MDL.o['Mg_' + kind] ? 'M' : '' : 'L', Mt = MDL.o['g_' + kind].meta, g = new THREE.Group(), W = WEAP[kind] || {}, it = [[pre + 'g_' + kind, null, tint]]; let glass = null, adsZ = 0;
   let mz = Mt.mz, aim = W.melee ? .3 : Mt.za || Mt.top + .013; const top = Mt.top, ry = Mt.ry || 0, bz = Mt.bz || 0;
   if (!W.melee) {
     const s = parts.sight || 'iron';
@@ -1050,7 +1070,7 @@ function gunMdl(kind, col, parts, hi) {
     else if (s === 'acog') { it.push([pre + 'a_acog', _bt(0, ry, top)]); glass = s; adsZ = .12; }
     else if (s === 'scope4' && !W.scope) { it.push([pre + 'a_scope4', _bt(0, ry, top)]); aim = top + .036; }
     else if (s === 'scope6' && !W.scope) { it.push([pre + 'a_scope6', _bt(0, ry, top)]); aim = top + .042; }
-    else if (hi && MDL.o['i_' + kind]) it.push(['i_' + kind, null]);      // mira de ferro: peça à parte, some quando há óptica
+    else if (hi && MDL.o['i_' + kind]) it.push([(MDL.o[pre + 'i_' + kind] ? pre : '') + 'i_' + kind, null]);      // mira de ferro: peça à parte, some quando há óptica
     if (glass) aim = top + GLASS[glass][2];
     const b = parts.barrel;
     if (b === 'sil') { it.push([pre + 'a_sil', _bt(0, mz, bz)]); mz += .2; } else if (b === 'comp') { it.push([pre + 'a_comp', _bt(0, mz, bz)]); mz += .07; } else if (b === 'longo') { it.push([pre + 'a_longo', _bt(0, mz, bz)]); mz += .2; }
@@ -1061,12 +1081,12 @@ function gunMdl(kind, col, parts, hi) {
     }
   }
   if (hi === 1 && Mt.hands && Mt.gr) {
-    const gr = Mt.gr, gl = Mt.gl || gr, H = Mt.hands, dx = Mt.dx || 0;
-    if (H === 'dual') { it.push(['h_r', _bt(dx, gr[0], gr[1])]); it.push(['h_r', _bt(-dx, gr[0], gr[1]).multiply(FLIPX)]); }
-    else { it.push(['h_r', _bt(0, gr[0], gr[1])]); if (H === 'rifle') it.push(kind === 'rpg' ? ['h_r', _bt(0, gl[0], gl[1]).multiply(FLIPX)] : parts.grip === 'vert' && Mt.uy != null ? ['h_lv', _bt(0, Mt.uy, Mt.uz - .058).multiply(FLIPX)] : ['h_l', _bt(0, gl[0], gl[1] - (parts.grip === 'angle' ? .03 : 0))]); else if (H === 'pistol') it.push(['h_l2', _bt(0, gl[0], gl[1])]); }
+    const gr = Mt.gr, gl = Mt.gl || gr, H = Mt.hands, hp = pre && MDL.o.Mh_r ? 'M' : '', dx = Mt.dx || 0;
+    if (H === 'dual') { it.push([hp + 'h_r', _bt(dx, gr[0], gr[1])]); it.push([hp + 'h_r', _bt(-dx, gr[0], gr[1]).multiply(FLIPX)]); }
+    else { it.push([hp + 'h_r', _bt(0, gr[0], gr[1])]); if (H === 'rifle') it.push(kind === 'rpg' ? [hp + 'h_r', _bt(0, gl[0], gl[1]).multiply(FLIPX)] : parts.grip === 'vert' && Mt.uy != null ? [hp + 'h_lv', _bt(0, Mt.uy, Mt.uz - .058).multiply(FLIPX)] : [hp + 'h_l', _bt(0, gl[0], gl[1] - (parts.grip === 'angle' ? .03 : 0))]); else if (H === 'pistol') it.push([hp + 'h_l2', _bt(0, gl[0], gl[1])]); }
   }
-  const mao = hi === 1 && it.length > 1 && /^h_l/.test(it[it.length - 1][0]) ? it.pop() : null;
-  const key = kind + '|' + col + '|' + hi + '|' + JSON.stringify(parts); let geo = GEOC.get(key);
+  const mao = hi === 1 && it.length > 1 && /^M?h_l/.test(it[it.length - 1][0]) ? it.pop() : null;
+  const key = kind + '|' + col + '|' + hi + pre + '|' + JSON.stringify(parts); let geo = GEOC.get(key);
   if (!geo) { geo = mdlBuild(it, true); if (GEOC.size < 160) GEOC.set(key, geo); }
   g.add(new THREE.Mesh(geo, VMMAT));
   if (mao) {
@@ -1545,7 +1565,7 @@ function updThrown(dt) {
 const FIRES = [];
 for (let i = 0; i < 4; i++) {
   const g = new THREE.Group();      // labaredas: gfx-fx.js
-  const light = new THREE.PointLight(0xff8a2a, 0, 9); light.position.y = 1; light.visible = !LOWGFX; g.add(light);
+  const light = new THREE.PointLight(0xff8a2a, 0, 9); light.visible = !LOWGFX; scene.add(light);      // fora do grupo: se a contagem de luzes mudasse, todos os materiais recompilariam na primeira labareda
   g.visible = false; scene.add(g); FIRES.push({ g, light, pos: new THREE.Vector3(), t: 0, owner: null, R: 3.2 });
 }
 function startFire(pos, owner) {
@@ -1556,7 +1576,7 @@ function updFires(dt, t) {
   for (const F of FIRES) {
     if (F.t <= 0) continue;
     F.t -= dt; const k = Math.min(1, F.t / 1.2);
-    F.light.intensity = 1.6 * k + Math.sin(t * 20) * .3;
+    F.light.position.set(F.pos.x, F.pos.y + 1, F.pos.z); F.light.intensity = 1.6 * k + Math.sin(t * 20) * .3;
     if (F.t <= 0) { F.g.visible = false; F.light.intensity = 0; continue; }
     for (const a of AG) {
       if (!a.active || !a.alive) continue;
@@ -1973,7 +1993,11 @@ function resetMatch() {
   LOCAL.yaw = H[ME].yaw; LOCAL.pitch = 0;
   sendRoster(); if (ROLE === 'tv') { tvLayout.key = ''; tvRender(); }
 }
-function matchStart() { if (ROLE !== 'host' && ROLE !== 'tv') return; resetMatch(); startCountdown(); }
+function matchStart() {
+  if (ROLE !== 'host' && ROLE !== 'tv') return;
+  if (!MDL.ok && MDL.vem && !matchStart.t) { showWarn('Carregando os modelos…'); let foi = false; const vai = () => { if (foi) return; foi = true; matchStart.t = 1; if (/^Carregando os/.test($('warn').textContent)) showWarn(''); if (state !== 'play' && state !== 'countdown') matchStart(); }; MDL.wait.push(vai); setTimeout(vai, 8000); return; }
+  mapaRefaz(); resetMatch(); startCountdown();
+}
 function startCountdown() { state = 'countdown'; countT = 3.99; onStateChange('', state); }
 function toLobby() { if (ROLE !== 'host' && ROLE !== 'tv') return; if (ROLE === 'tv') testMode = false; const prev = state; state = 'lobby'; H.forEach(p => p.ready = false); AG.forEach(a => { if (a.bot) { a.active = false; a.body.visible = false; } }); onStateChange(prev, state); sendRoster(); }
 function standings() { return AG.filter(a => a.active).sort((a, b) => (mode === 'coop' ? b.zk - a.zk : b.kills - a.kills) || a.deaths - b.deaths); }
@@ -2644,13 +2668,14 @@ function syncChar(p, dt, viewer) {
   }
   const dv = viewer ? viewer.pos.distanceTo(p.pos) : 0;
   p.char.update(dt, dv > 35);
-  if (viewer) p.char.setLod(dv < 14 ? 0 : dv < 32 ? 1 : 2);
+  if (viewer) { const k = (GFX.hi() ? 1 : .4) * PERF.lod; p.char.setLod(dv < 14 * k ? 0 : dv < 32 * k * (GFX.hi() ? 1 : 1.4) ? 1 : 2); }      // TV e celular: detalhe cheio só bem de perto
   if (p.gun3) { p.gun3.rotation.x = p.pitch * .8; p.gun3.visible = p.alive && !p.zip && p.healT <= 0; if (p.gun3.userData.flash && viewer !== undefined) { const W = p.st[p.cur]; GFX.FX.acende(p.gun3.userData.flash, p, 0, false, W); if (p.gun3.visible) GFX.FX.disparo(p, p.gun3, false, W, 0); } }
   syncGun3(p); CORPO.terceira(p, dv);
 }
 
 
 /* ================= online: anfitrião (simula) e convidados (desenham) ================= */
+let querEntrar = false;      // link de convite aberto: o mapa é montado uma vez só, quando a sala disser qual é
 let ROLE = 'menu', ME = 0, room = '', peer = null, hostConn = null, snapN = 0, lastSnap = null, lastSnapT = 0;
 const OPREFIX = 'arena-split-on4-';
 const EVQ = [];                                   // eventos para todos
@@ -2679,6 +2704,7 @@ function showWarn(t) { const w = $('warn'); if (!w) return; w.textContent = t; w
 let idTries = 0;
 let roomOpened = false, reopenT = 0;
 function hostStart() {
+  mapaRefaz();
   ROLE = 'host'; ME = 0;
   const me = H[0]; me.connected = true; me.remote = true; me.prof = AS.loadProfile(); me.name = me.prof.nome; me.kitI = me.prof.kit; setChar(me, me.prof.char);
   room = room || randCode();
@@ -2858,7 +2884,7 @@ function clientData(d) {
   if (d.t === 'p') { send(hostConn, { t: 'P', ts: d.ts }); return; }
   if (d.t === 'hi') { ME = d.slot; room = d.room; H[ME].connected = true; H[ME].remote = false; H[ME].prof = AS.loadProfile(); showRoom(); return; }
   if (d.t === 'cheia') { $('joinMsg').textContent = 'A sala está cheia (6 jogadores).'; return; }
-  if (d.t === 'ro') { ROSTER = d.list; mode = d.mode; Object.assign(SET, d.set); if (SET.map !== MAPID) loadMap(SET.map); applyRoster(); onRoster(d.list); return; }
+  if (d.t === 'ro') { ROSTER = d.list; mode = d.mode; Object.assign(SET, d.set); mapaRefaz(SET.map); applyRoster(); onRoster(d.list); return; }
   if (d.t === 'w') { if (lastSnap && d.n <= lastSnap.n && lastSnap.n - d.n < 5000) { (d.ev || []).forEach(e => runEvent(e, false)); (d.pev || []).forEach(e => runEvent(e, true)); return; } applySnap(d); lastSnap = d; }
 }
 function applyRoster() {
@@ -3358,9 +3384,8 @@ addEventListener('resize', resize); resize();
 let FRAMES = 0;
 function frame(now) { FRAMES++;
   requestAnimationFrame(frame);
-  const dt = Math.min(.05, (now - last) / 1000); last = now; const t = now / 1000;
-  fpsAcc += dt; fpsN++; fpsT += dt;
-  if (fpsT > 3) { const fps = fpsN / fpsAcc; if (fps < (TOUCH ? 45 : 38) && pixelRatio > .6 && state === 'play') { if (++lowN >= 2) { lowN = 0; pixelRatio = Math.max(.6, pixelRatio - .1); resize(); } } else lowN = 0; fpsAcc = fpsN = fpsT = 0; }
+  const bruto = now - last, dt = Math.min(.05, bruto / 1000); last = now; const t = now / 1000;
+  qualidade(bruto, now);
   localInput(dt);
   const me = H[ME];
   if (ROLE === 'host' || ROLE === 'tv') {
@@ -3544,6 +3569,7 @@ function onRoster(list) {
 }
 function onStateChange(prev, st) {
   if (st === 'countdown' && prev !== 'play' && prev !== 'paused') setTimeout(warmShaders, 0);
+  if (st === 'end' || st === 'lobby') setTimeout(nivelSobe, 1500);
   if (st === 'countdown' && $('ganho')) $('ganho').textContent = '';
   if (ROLE === 'tv') { $('lobby').classList.toggle('hide', st !== 'lobby'); $('endS').classList.toggle('hide', st !== 'end'); if (st === 'end') endScreen(); if (st === 'lobby') { tvLayout.key = ''; for (let i = 0; i < MAXH; i++) $('vp' + i).classList.add('hide'); } tvRender(); return; }
   if (st === 'lobby') { scr('room'); myReady = false; $('rready').classList.remove('on'); $('rready').textContent = 'ESTOU PRONTO'; if (document.pointerLockElement) document.exitPointerLock(); }
@@ -3858,6 +3884,7 @@ function tvLayout() {
   const sc = $('score'); sc.style.top = n <= 1 ? '10px' : (n <= 2 ? '50%' : (100 / rows) + '%'); sc.style.transform = n <= 1 ? 'translateX(-50%)' : 'translate(-50%,-50%)';
   const k = n >= 5 ? .7 : n >= 3 ? .85 : 1; renderer.setPixelRatio(Math.max(.5, pixelRatio * k)); renderer.setSize(innerWidth, innerHeight);
   scene.fog.far = ENV.far * (n >= 5 ? .77 : n >= 3 ? .9 : 1);
+  const u = SHADOWS && n > 1; if (u !== SHQ.unica) { SHQ.unica = u; SHQ.feita = 0; if (SHADOWS) GFX.shadowCfg(sun, true, u ? 0 : SHQ.k); }
 }
 function tvRenderViews(t, dt) {
   tvLayout();
@@ -4215,10 +4242,13 @@ setInterval(() => {
 // Baixo: leve para TV fraca · Médio: céu + sombra simples · Alto: sombras de verdade · Ultra: sombras nítidas e mais resolução
 const GFXQ = ['auto', 'baixo', 'medio', 'alto', 'ultra'], GFXN = { auto: 'AUTOMÁTICO', baixo: 'BAIXO', medio: 'MÉDIO', alto: 'ALTO', ultra: 'ULTRA' };
 let gfxPick = GFXQ.includes(store('as-gfx')) ? store('as-gfx') : 'auto';
-const gfxLevel = () => gfxPick !== 'auto' ? gfxPick : (isTV ? 'baixo' : LOWGFX ? 'medio' : 'alto');
+const AUTO0 = isTV ? 'baixo' : LOWGFX ? 'medio' : 'alto';      // ponto de partida e teto do automático (ultra só por escolha)
+let autoN = null; try { autoN = JSON.parse(store('as-gfxauto')); } catch (_) { } if (!autoN || autoN.de !== AUTO0 || !GFXQ.includes(autoN.q)) autoN = { de: AUTO0, q: AUTO0, quedas: 0 };
+const gfxLevel = () => gfxPick !== 'auto' ? gfxPick : autoN.q;
 const skyMat = GFX.skyMat;                          // céu, ambiente e exposição de cada mapa: tabela ENVS em gfx-core.js
 const sky = new THREE.Mesh(new THREE.SphereGeometry(120, 24, 12), skyMat);
-sky.frustumCulled = false; sky.renderOrder = -10; sky.castShadow = sky.receiveShadow = false;
+sky.frustumCulled = false; sky.renderOrder = 900;      // por último entre os opacos: só paga onde nada tapou
+ sky.castShadow = sky.receiveShadow = false;
 sky.onBeforeRender = (r, s, cam) => { sky.position.copy(cam.position); sky.updateMatrixWorld(); };
 scene.add(sky);
 scene.add(sun.target);
@@ -4228,7 +4258,7 @@ const BLOBG = new THREE.CircleGeometry(.5, 16), BLOBM = new THREE.MeshBasicMater
 function gfxEnv(map) { // ao carregar mapa (map = true refaz a grade de oclusão) e ao trocar a qualidade
   const q = gfxLevel(), E = (MAPS[MAPID] || {}).env; if (!E) return;
   GFX.env(MAPID, E, map ? OBS : null, RAMPS, CFG.half); SUNDIR.copy(skyMat.uniforms.sunDir.value); ENV.far = GFX.fogFar;
-  LAMPS.forEach(L => { L.intensity = (L.userData.k || 1.2) * GFX.lampK(); });
+  LAMPS.forEach(L => { L.intensity = (L.userData.k === undefined ? 1.2 : L.userData.k) * GFX.lampK(); });
   sky.visible = q !== 'baixo'; DN.base = { far: ENV.far }; DN.k = -1;
 }
 function applyGfx(force) {
@@ -4237,18 +4267,38 @@ function applyGfx(force) {
   if (sh !== SHADOWS || force) {
     SHADOWS = sh; renderer.shadowMap.enabled = sh; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   }
-  GFX.shadowCfg(sun, sh);
+  GFX.shadowCfg(sun, sh, SHQ.k); SHQ.feita = 0;
   shadowFlags(); bumpApply();
   AG.forEach(a => { if (a.blob) a.blob.visible = !sh && q !== 'baixo' && a.body.visible; });
   prMax = Math.min(devicePixelRatio || 1, q === 'ultra' ? 2 : q === 'alto' ? 1.5 : q === 'medio' ? (TOUCH ? 1 : 1.25) : .9);
-  pixelRatio = Math.min(pixelRatio, prMax); if (q === 'ultra' || q === 'alto') pixelRatio = prMax; resize();
-  const wasPost = POST.on, wasAO = POST.ao;
-  POST.on = sh && !isTV && ROLE !== 'tv' && renderer.capabilities.isWebGL2 && !window.__noPost; POST.ao = POST.on && (q === 'ultra' || !TOUCH); POST.msaa = POST.on && !TOUCH;
-  if (!POST.on) postFree(); else if (wasAO !== POST.ao) postFree();
+  const wasPost = POST.on;
+  POST.on = sh && !isTV && ROLE !== 'tv' && renderer.capabilities.isWebGL2 && !window.__noPost;
+  if (wasPost && !POST.on) postFree();
   GFX.setPost(POST.on);                                 // com pós, a curva entra só no passe final
   const v = $('vig'); if (v) v.style.display = q === 'baixo' || POST.on ? 'none' : '';
-  gfxEnv();
+  gfxEnv(); degraus(); mdlNivel();
 }
+/* ---------- controlador de qualidade ----------
+   PERF.Controle decide (gfx-perf.js); aqui se aplica o degrau. Automático: resolução, SSAO, MSAA, sombra, distância e, no fim da
+   escada, o nível. Escolha manual: só a resolução. O nível só volta a subir fora da partida (refazer os materiais custa um engasgo). */
+let CTL = null, ESCADA = [], DEGRAU = null, nivelT = 0;
+function degraus() { ESCADA = gfxPick === 'auto' ? PERF.ESCADAS[gfxApplied] : PERF.manual(gfxApplied); CTL = new PERF.Controle({ n: ESCADA.length, lim: LOWGFX ? 22.5 : 20.5 }); degrau(0); }
+function degrau(g) {
+  const e = DEGRAU = ESCADA[g], ao = POST.on && (gfxApplied === 'ultra' || !TOUCH) && !!e.ao, ms = POST.on && !TOUCH && !!e.msaa;
+  if (POST.on && (ao !== POST.ao || ms !== POST.msaa)) postFree(); POST.ao = ao; POST.msaa = ms; PERF.raio = e.det; PERF.lod = e.lod;
+  if (SHQ.k !== e.sombra) { SHQ.k = e.sombra; SHQ.feita = 0; if (SHADOWS && !SHQ.unica) GFX.shadowCfg(sun, true, SHQ.k); }
+  pixelRatio = Math.max(Math.min(.5, prMax), prMax * e.res); resize(); if (ROLE === 'tv') tvLayout.key = '';
+}
+function qualidade(ms, now) {
+  if (!GFX.fila.livre && FRAMES % 30 === 0 && (MDL.ok || !MDL.vem) && now > 3000 && !AG.some(a => a.active && a.charId && !a.char) && (state !== 'menu' || now > 9000)) GFX.libera();      // já dá para jogar: começam as texturas grandes
+  if (window.__bancada || !CTL || state !== 'play' || document.hidden) { if (CTL && CTL.L.length) CTL.zera(3); return; }
+  const a = CTL.quadro(ms); if (!a) return;
+  if (a.motivo !== 'fundo') { degrau(a.g); return; }
+  const k = GFXQ.indexOf(autoN.q); if (gfxPick !== 'auto' || k <= 1 || a.ms < 27 || now - nivelT < 25000) return;
+  nivelT = now; autoN.q = GFXQ[k - 1]; autoN.quedas++; store('as-gfxauto', JSON.stringify(autoN)); applyGfx(true); gfxUI();
+}
+// fim de partida: se sobrou desempenho no nível reduzido, tenta de novo o de cima (no máximo 2 vezes por aparelho)
+function nivelSobe() { if (gfxPick !== 'auto' || autoN.q === AUTO0 || autoN.quedas > 2 || !CTL || CTL.g || CTL.t < 60 || CTL.ms > CTL.bom) return; autoN.q = GFXQ[GFXQ.indexOf(autoN.q) + 1]; store('as-gfxauto', JSON.stringify(autoN)); applyGfx(true); gfxUI(); }
 // relevo nas superfícies (alto/ultra): a própria textura serve de mapa de relevo, sem textura extra
 function bumpApply() {
   // v16: o relevo passou para o próprio material (GMat em gfx-core.js usa o desenho como relevo só enquanto não há mapa normal)
@@ -4257,18 +4307,20 @@ const SHSMALL = [], _shv = new THREE.Vector3(), _shc = new THREE.Vector3(); let 
 function shadowNear(cam) { if (shTick++ % 15) return; _shc.setFromMatrixPosition(cam.matrixWorld); for (const o of SHSMALL) o.castShadow = _shv.setFromMatrixPosition(o.matrixWorld).distanceToSquared(_shc) < 196; }
 function shadowFlags() {
   const on = SHADOWS;
-  MAPG.traverse(o => { if (o.isMesh) { o.castShadow = on && !o.userData.semSombra && !o.material.transparent && !o.material.isMeshBasicMaterial && o.geometry.type !== 'PlaneGeometry' && o.geometry.type !== 'RingGeometry'; o.receiveShadow = on; } });
-  if (ground) ground.receiveShadow = on;
+  MAPG.traverse(o => { if (o.isMesh) { o.castShadow = on && !o.userData.semSombra && !o.userData.emLote && !o.material.transparent && !o.material.isMeshBasicMaterial && o.geometry.type !== 'PlaneGeometry' && o.geometry.type !== 'RingGeometry'; o.receiveShadow = on; } });
+  if (ground) ground.receiveShadow = on; PERF.sombra(MAPG, on);
   // itens pequenos (munição, armas no chão, cones) só projetam sombra perto da câmera: longe ela não se vê e custa uma chamada cada
   SHSMALL.length = 0; if (on) MAPG.traverse(o => { if (!o.isMesh || !o.castShadow || o.isInstancedMesh) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); o.getWorldScale(_shv); if (g.boundingSphere.radius * Math.max(_shv.x, _shv.y, _shv.z) < 1.1) SHSMALL.push(o); });
   AG.forEach(a => { if (a.char) a.char.g.traverse(o => { if (o.isMesh || o.isSkinnedMesh) o.castShadow = on; }); });
 }
 // sombra acompanha a câmera de cada tela (alinhada à grade para não tremer)
+const SHQ = { k: 0, unica: false, feita: 0 };      // k > 0: sombra a cada 2 quadros (controlador)
 const _rr = renderer.render.bind(renderer);
 renderer.render = (sc, cam) => {
-  if (cam && cam.isCamera && sc === scene) ARQ.perto(cam);
+  PERF.novaVista(); if (cam && cam.isCamera && sc === scene) PERF.encheLotes(sc, cam);
   if (SHADOWS && cam && cam.isCamera && sc === scene) {
-    GFX.shadowFollow(sun, cam); shadowNear(cam);
+    if (SHQ.unica) { if (SHQ.feita !== FRAMES) { SHQ.feita = FRAMES; GFX.shadowTudo(sun, CFG.half); shadowNear(cam); renderer.shadowMap.needsUpdate = true; } }      // tela dividida: um passe de sombra para todas as telas
+    else if (!SHQ.k || !SHQ.feita || FRAMES - SHQ.feita > 1) { SHQ.feita = FRAMES; GFX.shadowFollow(sun, cam); shadowNear(cam); renderer.shadowMap.needsUpdate = true; }
   }
   _rr(sc, cam);
 };
@@ -5640,7 +5692,7 @@ function clearMap() {
   RAYCHUNK.forEach(m => m.geometry.dispose()); RAYCHUNK.length = 0;
   const geos = new Set(); MAPG.traverse(o => { if (o.geometry && o.geometry !== BOXG && !Object.values(PGEO).includes(o.geometry)) geos.add(o.geometry); });
   geos.forEach(g => g.dispose());
-  MAPG.clear();
+  MAPG.clear(); PERF.soltaLotes(); GFX.soltaParadas(); PERF.soltaSombra();
   AG.forEach(a => { a.mount = null; a.vault = null; });
   [HORSES, OBS, STATIC, STATICRAY, LADDERS, RAMPS, PADS, ZIPS, CRATES, BARRELS, PICK, DROPS, CLDROPS, LAMPS, ROADS, WATERS, SPAWNS, COOP_SPAWN, TELE, STATIONS].forEach(a => { a.length = 0; });
 }
@@ -5661,6 +5713,8 @@ function loadMap(id) {
   D.picks(); BASEPICK = PICK.length;
   buildHorses(D.horses, D.motos);
   drawMiniBase(D); objBuild(); mxBuild(); if (OPS_READY) opsMapInit();
+  PERF.lotes(MAPG);
+  while (LAMPS.length < lightCap()) { const L = new THREE.PointLight(0xffffff, 0, 1, 2); L.position.set(0, -50, 0); L.userData.k = 0; MAPG.add(L); LAMPS.push(L); }      // sempre o mesmo número de luzes: trocar de mapa não recompila os materiais
   gfxEnv(true); shadowFlags(); bumpApply(); GFX.trim(scene);
   if (ROLE !== 'client' && state === 'lobby') AG.forEach(a => { if (a.active && a.alive) spawn(a, true); });
   if (typeof tvLayout === 'function' && ROLE === 'tv') { tvLayout.key = ''; }
@@ -5681,7 +5735,7 @@ MDL.wait.push(() => {      // granada na mão, arremessados, minas e drones que 
   AG.forEach(a => { if (a.hg) { const v = a.hg.visible, L = a.hg.children[0] ? a.hg.children[0].layers.mask : 1, n = grenModel(); a.cam.remove(a.hg); n.traverse(o => { o.layers.mask = L; }); n.position.set(-.25, -.3, -.45); n.visible = v; a.cam.add(n); a.hg = n; } });
   THR.forEach(T => { T.kind = ''; T.m.clear(); });
 });
-MDL.wait.push(() => { GEOC.clear(); AG.forEach(a => { a.gun3k = null; Object.values(a.vm || {}).forEach(v => { v.userData.key = null; }); if (a.char) syncGun3(a); }); if (state === 'lobby') loadMap(MAPID); else MDL.remap = true; });
+MDL.wait.push(() => { MDL.k = lowProps() ? 'M' : ''; armasRefaz(); MDL.remap = true; if (state === 'lobby' || ROLE === 'client' || (ROLE === 'menu' && !querEntrar)) mapaRefaz(); });      // quem está entrando numa sala espera o mapa dela: monta uma vez só
 mdlLoad();
 window.__AS = { NAV, navPath, navNear, DOGS, spawnDog, get matchT() { return matchT; }, set matchT(v) { matchT = v; }, MX, get modeWin() { return modeWin; }, damage, hurtDrone, OB, get teamS() { return teamS; }, scene, NPC, hurtNpc, onIncoming, get VIEWS() { return VIEWS; }, giveWeapon, setWeapon, streakReward, supplyDrop, endMatch, mount, fire, THR, PICK, applyGfx, HORSES, planVault, renderer, RAYOBJ, MAPG, MAPS, loadMap, get map() { return MAPID; }, OBS, PICK, balanceSim, AG, H, ZOMB, get state() { return state; }, get countT() { return countT; }, get frames() { return FRAMES; }, get ROLE() { return ROLE; }, get ME() { return ME; }, SET, setMode: m => setMode(m), matchStart: () => matchStart(), hostStart, LOCAL };
 renderer.setScissorTest(true);
@@ -5967,7 +6021,7 @@ if (AS.conta) AS.conta.aoConvite = c => { if (room && c.sala === room) return fa
     if (alvo) { const tenta = (n) => { if (room && AS.conta && AS.conta.user) convidarAmigo(alvo); else if (n < 20) setTimeout(() => tenta(n + 1), 500); }; setTimeout(() => tenta(0), 600); }
     return;
   }
-  if (sala && Q.get('entrar')) { $('code').value = sala; setTimeout(() => $('entrar').click(), 50); }
+  if (sala && Q.get('entrar')) { querEntrar = true; $('code').value = sala; setTimeout(() => $('entrar').click(), 50); }
 })();
 if (TVM) tvStart();
 requestAnimationFrame(frame);

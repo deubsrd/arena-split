@@ -18,14 +18,14 @@ const clamp = (x, a, b) => x < a ? a : x > b ? b : x, sstep = (a, b, x) => { x =
 
 /* ================= material com textura própria (mesmo GMat do jogo) ================= */
 const LD = new T.TextureLoader(), SETS = {}, REL = { corpo1pc: 'corpo1p' };
-const load = (f, srgb) => new Promise((ok, no) => LD.load(BASE + 'tex/' + f + '.webp', t => { t.flipY = false; if (srgb) t.encoding = T.sRGBEncoding; t.anisotropy = 4; ok(t); }, undefined, no));
+const load = (f, srgb) => new Promise((ok, no) => LD.load(BASE + 'tex/' + f + '.webp', t => { t.flipY = false; if (srgb) t.encoding = T.sRGBEncoding; t.anisotropy = 4; ok(GFX.pronta(t)); }, undefined, no));
 // conjunto de texturas no formato que o GMat entende; relevo e rugosidade só são baixados em alto/ultra
 function conj(id, map) {
   if (SETS[id]) return SETS[id]; const g = SETS[id] = { t: id, gen: 0, m: 1, lin: [1, 1, 1], hi: {}, lo: {}, st: { hi: 1, lo: 1 }, semMacro: true, pronto: null };
-  const put = a => { g.lo = { a }; g.hi = { a, n: null, r: null }; g.gen++; return g; };
-  g.pronto = map ? Promise.resolve(put(map)) : load(id + '_a', true).then(put); return g;
+  const put = a => { g.lo = { a, n: null, r: null }; g.hi = { a, n: null, r: null }; g.gen++; return g; };
+  g.pronto = map ? Promise.resolve(put(map)) : load(id + '_a_m', true).catch(() => load(id + '_a', true)).then(put); if (map) g.unica = true; return g;      // 512 px para entrar em cena; no PC a de 1024 vem depois, com o relevo
 }
-function relevo(g, id) { if (g.rel || !GFX.hi() || !g.hi.a) return; g.rel = 1; Promise.all([load((REL[id] || id) + '_n').catch(() => null), load((REL[id] || id) + '_r').catch(() => null)]).then(([n, r]) => { g.hi = { a: g.hi.a, n, r }; g.gen++; }); }
+function relevo(g, id) { if (g.rel || GFX.leve || !GFX.hi() || !g.hi.a) return; g.rel = 1; GFX.depois(() => Promise.all([g.unica ? g.hi.a : load(id + '_a', true).catch(() => g.hi.a), load((REL[id] || id) + '_n').catch(() => null), load((REL[id] || id) + '_r').catch(() => null)]).then(([a, n, r]) => GFX.umPorQuadro(() => { const v = g.lo.a; g.lo = { a, n: null, r: null }; g.hi = { a, n, r }; g.gen++; if (v && v !== a) v.dispose(); }))); }
 function material(id, o = {}, map) { const { tinta, ...r } = o, m = new GFX.GMat(Object.assign({ roughness: .85, metalness: 0 }, r)); m.tg = conj(id, map); m._ver -= m.tg.gen; m._white = !tinta; m.userData.tile = [1, 1]; m.userData.noBump = true; relevo(m.tg, id); return m; }
 const carrega = id => conj(id).pronto;
 

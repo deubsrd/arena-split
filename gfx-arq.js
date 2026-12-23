@@ -33,7 +33,7 @@ function mat(t) {
   if (t === 'luz') return MT[t] = new T.MeshBasicMaterial({ vertexColors: true });
   if (t === 'feixe') return MT[t] = new T.MeshBasicMaterial({ vertexColors: true, map: E.pool(), blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity: .3 });
   if (t === 'decal') {
-    const tx = new T.TextureLoader().load((G.AS_BASE || '') + 'assets/tex/decais_a' + (low ? '_m' : '') + '.webp'); tx.encoding = T.sRGBEncoding; tx.anisotropy = low ? 1 : 4;
+    const tx = GFX.decais();
     return MT[t] = GFX.lam({ map: tx, transparent: true, depthWrite: false, vertexColors: true, roughness: .85, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   }
   return MT[t] = GFX.mat(t, { vertexColors: true });
@@ -465,6 +465,7 @@ const ARQ = G.ARQ = {
     const malha = (t, b, cel) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(b.p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(b.n, 3)); g.setAttribute('color', new T.Float32BufferAttribute(b.c, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(b.u, 2)); g.setIndex(b.k > 65535 ? new T.Uint32BufferAttribute(b.i, 1) : new T.Uint16BufferAttribute(b.i, 1)); ARQ.tris[t] = (ARQ.tris[t] || 0) + b.i.length / 3; const m = new T.Mesh(g, mat(t.split('|')[0])); m.userData = { noRay: true, arq: 1 }; if (cel) m.userData.cel = cel; E.MAPG.add(m); S.push(m); };
     for (const t in BUF) {
       const b = BUF[t]; if (!b.k) continue; if (!t.endsWith('|d')) { malha(t, b); continue; }
+      malha(t, b, 'd'); continue;      // v16: o gfx-perf.js separa por quadra dentro da própria malha do material
       const Q = {}, S2 = 30; for (let i = 0; i < b.i.length; i += 3) { const a = b.i[i] * 3, k = Math.floor(b.p[a] / S2) + ':' + Math.floor(b.p[a + 2] / S2), q = Q[k] || (Q[k] = { p: [], n: [], c: [], u: [], i: [], k: 0, M: new Map() }); for (let j = 0; j < 3; j++) { const v = b.i[i + j]; let w = q.M.get(v); if (w === undefined) { w = q.k++; q.M.set(v, w); const o = v * 3; q.p.push(b.p[o], b.p[o + 1], b.p[o + 2]); q.n.push(b.n[o], b.n[o + 1], b.n[o + 2]); q.c.push(b.c[o], b.c[o + 1], b.c[o + 2]); q.u.push(0, 0); } q.i.push(w); } }
       for (const k in Q) malha(t, Q[k], k);
     } BUF = {};

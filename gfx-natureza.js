@@ -10,13 +10,13 @@ const HIW = !(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in G || 
 const mats = {}, geos = {};
 const branco = new T.DataTexture(new Uint8Array([150, 148, 140, 255]), 1, 1); branco.needsUpdate = true;
 
-function tx(f, srgb) { return new Promise(ok => new T.TextureLoader().load(DIR + f + V, t => { t.flipY = false; if (srgb && G.GFX) t.encoding = T.sRGBEncoding; t.anisotropy = HIW ? 4 : 1; ok(t); }, undefined, () => ok(null))); }
+function tx(f, srgb) { return new Promise(ok => new T.TextureLoader().load(DIR + f + V, t => { t.flipY = false; if (srgb && G.GFX) t.encoding = T.sRGBEncoding; t.anisotropy = HIW ? 4 : 1; ok(G.GFX.pronta(t)); }, undefined, () => ok(null))); }
 /* material de um atlas; tinta = cor (hex) para as peças "Tinta", null para o resto. Em cache: um só por atlas e cor.
    Usa o material único do gfx-core (GMat): o atlas entra no lugar das texturas de um "tipo", com versão alta e leve. */
 const TGC = {};
 function tgCen(at) {
-  if (TGC[at]) return TGC[at]; const X = CEN.tex[at] || {}, a = X.a || branco, hi = { a, n: X.n || null, r: X.r || null };
-  return (TGC[at] = { t: 'cen_' + at, gen: 0, m: 1, lin: [.56, .56, .56], hi, lo: { a }, st: { hi: 1, lo: 1 } });
+  if (TGC[at]) return TGC[at];
+  return (TGC[at] = { t: 'cen_' + at, gen: 0, m: 1, lin: [.56, .56, .56], hi: {}, lo: { a: branco, n: null, r: null }, st: { hi: 1, lo: 1 } });      // as imagens entram depois, sem recompilar
 }
 CEN.mat = (at, tinta = null) => {
   const k = at + '|' + (tinta == null ? '' : tinta); if (mats[k]) return mats[k];
@@ -31,7 +31,9 @@ function geoDe(m) {           // geometria em coordenadas do nó, com cor branca
 CEN.load = pronto => {
   if (!T.GLTFLoader || G.__noCen) return pronto();
   const L = [new Promise(ok => new T.GLTFLoader().load(DIR + (HIW ? 'cenario.glb' : 'cenario_leve.glb') + V, ok, undefined, e => { console.warn('cenário', e); ok(null); }))];
-  for (const k of 'ABC') { const X = CEN.tex[k] = {}; if (HIW) { L.push(tx(`cen_${k}_a.webp`, true).then(t => X.a = t)); if (G.GFX) L.push(tx(`cen_${k}_n.webp`).then(t => X.n = t), tx(`cen_${k}_r.webp`).then(t => X.r = t)); } else L.push(tx(`cen_${k}_a_m.webp`, true).then(t => X.a = t)); }
+  // imagens fora da espera: a peça aparece na cor média, recebe a pequena e, no PC, a grande quando a partida já corre
+  for (const k of 'ABC') { const g = tgCen(k); tx(`cen_${k}_a_m.webp`, true).then(a => { if (a) G.GFX.umPorQuadro(() => { g.lo = { a, n: null, r: null }; g.gen++; if (g.hi.a) a.dispose(); }); });
+    if (HIW) G.GFX.depois(() => Promise.all([tx(`cen_${k}_a.webp`, true), tx(`cen_${k}_n.webp`), tx(`cen_${k}_r.webp`)]).then(([a, n, r]) => a && G.GFX.umPorQuadro(() => { g.hi = { a, n, r }; g.gen++; if (G.GFX.hi() && g.lo.a) g.lo.a.dispose(); }))); }
   if (G.NAT) L.push(G.NAT.pronto);
   Promise.all(L).then(([g]) => {
     if (g) { g.scene.updateMatrixWorld(true); g.scene.children.forEach(n => { const o = CEN.o[n.name] = []; n.traverse(m => { if (m.isMesh) { const [tipo, at] = m.material.name.split('_'); o.push({ g: geoDe(m), at, tinta: tipo === 'Tinta' }); } }); }); CEN.ok = true; }
@@ -46,7 +48,7 @@ CEN.pecas = (itens, tinta = null, leve = false) => {
     const Q = {}; itens.forEach(([n, m]) => { const r = CEN.tem(n, leve); if (r) CEN.o[r].forEach(p => { const k = p.at + (p.tinta ? 'T' : ''); (Q[k] || (Q[k] = { at: p.at, tinta: p.tinta, l: [] })).l.push([p.g, m]); }); });
     R = geos[key] = Object.values(Q).map(q => ({ at: q.at, tinta: q.tinta, g: q.l.length === 1 && !q.l[0][1] ? q.l[0][0] : junta(q.l) }));
   }
-  return R.map(r => { const m = new T.Mesh(r.g, CEN.mat(r.at, r.tinta ? (tinta == null ? 0xffffff : tinta) : null)); m.userData.noRay = m.userData.mdl = m.userData.cen = true; return m; });
+  return R.map(r => { const m = new T.Mesh(r.g, CEN.mat(r.at, r.tinta ? (tinta == null ? 0xffffff : tinta) : null)); m.userData.noRay = m.userData.mdl = m.userData.cen = true; m.name = itens[0][0]; return m; });
 };
 function junta(L) {
   let vc = 0, ic = 0; L.forEach(([g]) => { vc += g.attributes.position.count; ic += g.index.count; });
@@ -127,7 +129,7 @@ const cor = h => new T.Color(h);
 let FOL = null;
 NAT.folhaMat = () => {
   if (FOL) return FOL;
-  const tx = new T.TextureLoader().load('assets/modelos/cen_folhas' + (HIW ? '' : '_m') + '.webp?v=1'); tx.encoding = T.sRGBEncoding; tx.anisotropy = HIW ? 4 : 1;
+  const tx = G.GFX.duas('assets/modelos/cen_folhas', { v: '?v=1' });
   const m = FOL = G.GFX.lam({ map: tx, alphaTest: .4, side: T.DoubleSide, roughness: .72 }); m.name = 'folhagem'; m.userData.noBump = true; const base = m.onBeforeCompile, key = m.customProgramCacheKey;
   m.onBeforeCompile = function (sh, r) {
     base.call(this, sh, r); sh.uniforms.gVento = uT; sh.vertexShader = 'uniform float gVento;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -205,7 +207,7 @@ NAT.anima = t => { uT.value = t % 6283; AG.forEach(([a, v]) => a.offset.set(t * 
 
 /* ---------- decalques: tudo de um mapa numa malha só ---------- */
 let DEC = null, DECJ = null, SUJ = null, POC = null;
-function decMat() { if (!DEC) { const t = new T.TextureLoader().load('assets/tex/decais_a' + (HIW ? '' : '_m') + '.webp'); t.encoding = T.sRGBEncoding; t.anisotropy = HIW ? 4 : 1; DEC = G.GFX.lam({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); DEC.userData.noBump = true; } return DEC; }
+function decMat() { if (!DEC) { const t = G.GFX.decais(); DEC = G.GFX.lam({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }); DEC.userData.noBump = true; } return DEC; }
 const DN = { rachadura_1: 0, rachadura_2: 1, oleo_1: 2, oleo_2: 3, pneu: 0, queimado: 0, escorrido: 0 };
 function quads(L, m) {       // L: [centro V3, eixo u V3 (meia largura), eixo v V3 (meia altura), [u0, v0, u1, v1], normal]
   if (!L.length) return null; const P = [], N = [], U = [], I = []; L.forEach(([c, u, v, r, n], i) => { [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => { P.push(c.x + u.x * a + v.x * b, c.y + u.y * a + v.y * b, c.z + u.z * a + v.z * b); N.push(n.x, n.y, n.z); U.push(a < 0 ? r[0] : r[2], b < 0 ? r[1] : r[3]); }); const o = i * 4; new V3().crossVectors(u, v).dot(n) > 0 ? I.push(o, o + 1, o + 2, o, o + 2, o + 3) : I.push(o, o + 2, o + 1, o, o + 3, o + 2); });

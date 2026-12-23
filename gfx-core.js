@@ -26,6 +26,16 @@ vec3 gfxCurve(vec3 c){
   c = mat3(1.077891, -0.02092945, -0.02095532, -0.03878255, 1.060096, -0.03878608, -0.0391766, -0.03914865, 1.059765) * c;
   return pow(clamp(c, 0., 1.), vec3(2.2));       // devolve linear: quem chama codifica em sRGB
 }`;
+/* a mesma curva já somada à codificação sRGB, com um logaritmo no lugar de 15 potências por ponto da tela: polinômios ajustados
+   à curva acima (erro máximo 1,2 em 255, médio 0,5 em 200 mil cores). Usada onde a curva entra direto no material (níveis leves). */
+const RAPIDA = `
+vec3 gfxRapida(vec3 c){
+  c = mat3(0.9291156, 0.01904771, 0.01906904, 0.03529512, 0.9453109, 0.03529512, 0.03565069, 0.03562476, 0.9456143) * max(c, vec3(0.));
+  c = clamp((log2(max(c, vec3(1e-6))) + 12.47393) / 16.5, 0., 1.);
+  c = max((((((22.879087 * c - 65.614977) * c + 63.569897) * c - 23.486197) * c + 3.8484986) * c - .2020246) * c + .00194897, vec3(0.));
+  c = clamp(mat3(1.129809, -0.034941, -0.034969, -0.084019, 1.080789, -0.084026, -0.045859, -0.04583, 1.119019) * c, 0., 1.);
+  return clamp(c * ((-.12745873 * c + 1.17762778) * c - .0260722) / (c + .025), 0., 1.);
+}`;
 // a mesma curva em JS (cor de fundo do nível baixo, que não desenha o céu)
 function curveJS(r, g, b) {
   const m = (M, v) => [0, 1, 2].map(i => M[i] * v[0] + M[i + 3] * v[1] + M[i + 6] * v[2]);
@@ -39,13 +49,17 @@ function curveJS(r, g, b) {
 const C = T.ShaderChunk;
 C.tonemapping_pars_fragment = C.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', CURVE + '\nvec3 CustomToneMapping( vec3 color ) { return gfxCurve( color * toneMappingExposure ); }');
 // neblina em luz linear, antes da curva (na tela o three entrega fogColor já em sRGB: desfaz)
+// nos materiais iluminados a cor da neblina chega linear por uniforme próprio e a saída já vem codificada (GFX_RAPIDA)
+C.encodings_fragment = '#ifndef GFX_RAPIDA\n' + C.encodings_fragment + '\n#endif';
 C.tonemapping_fragment = C.fog_fragment.replace('fogColor, fogFactor', 'gfxFog, fogFactor').replace('gl_FragColor.rgb = mix', `
-	#if defined( TONE_MAPPING )
+	#if defined( GFX_RAPIDA )
+		vec3 gfxFog = gFogL;
+	#elif defined( TONE_MAPPING )
 		vec3 gfxFog = mix( fogColor / 12.92, pow( ( fogColor + .055 ) / 1.055, vec3( 2.4 ) ), step( .04045, fogColor ) );
 	#else
 		vec3 gfxFog = fogColor;
 	#endif
-	gl_FragColor.rgb = mix`) + '\n' + C.tonemapping_fragment;
+	gl_FragColor.rgb = mix`) + '\n#ifdef GFX_RAPIDA\n\tgl_FragColor.rgb = gfxRapida( gl_FragColor.rgb * toneMappingExposure );\n#else\n' + C.tonemapping_fragment + '\n#endif';
 C.fog_fragment = '';
 // céu por imagem substitui a luz hemisférica só em quem recebe o ambiente; os outros continuam com ela
 C.lights_fragment_begin = `
@@ -62,12 +76,18 @@ C.lights_fragment_begin = `
   .replace(/(getDirectionalLightInfo\([^;]*;)/, `$1
 		#ifdef GFX_OCC
 			directLight.color *= smoothstep( 0., .1, dot( geometryNormal, directLight.direction ) );   // face de costas para o sol não acende pelo relevo
+			directLight.visible = dot( geometryNormal, directLight.direction ) > 0.;                                    // e nem consulta o mapa de sombra
 			#if defined( USE_SHADOWMAP ) && ( UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS )
 				directLight.color *= receiveShadow ? mix( 1., gOcc.y, smoothstep( .8, 1., 2. * max( abs( vDirectionalShadowCoord[ i ].x - .5 ), abs( vDirectionalShadowCoord[ i ].y - .5 ) ) ) ) : gOcc.y;
 			#else
 				directLight.color *= gOcc.y;
 			#endif
-		#endif`);
+		#endif`)
+  .replace(/(getPointLightInfo\([^]*?)(RE_Direct\( directLight, geometry, material, reflectedLight \);)/, '$1if ( directLight.visible ) $2')      // lâmpada apagada ou fora do alcance não paga a conta do brilho
+  .replace(/(getSpotLightInfo\([^]*?)(RE_Direct\( directLight, geometry, material, reflectedLight \);)/, '$1if ( directLight.visible ) $2')
+  .replace(/(getDirectionalLightInfo\([^]*?)directLight\.color \*= all\( bvec2\( directLight\.visible, receiveShadow \) \) \? (getShadow\([^;]*\)) : 1\.0;([^]*?)RE_Direct\( /, '$1if ( directLight.visible && receiveShadow ) directLight.color *= $2;$3if ( directLight.visible ) RE_Direct( ')
+  .replace('getPointLightInfo( pointLight, geometry, directLight );', 'directLight.visible = false; if ( pointLight.color.r + pointLight.color.g + pointLight.color.b > 0. ) getPointLightInfo( pointLight, geometry, directLight );')
+  .replace('getSpotLightInfo( spotLight, geometry, directLight );', 'directLight.visible = false; if ( spotLight.color.r + spotLight.color.g + spotLight.color.b > 0. ) getSpotLightInfo( spotLight, geometry, directLight );');
 C.aomap_fragment += `
 #ifdef GFX_OCC
 	float gA = gOcc.x;
@@ -89,7 +109,9 @@ C.worldpos_vertex += `
 	vGW = ( modelMatrix * gwp ).xyz;
 	#if GFX_OCC == 1
 		vGO = vec2( 1. );
-		#if __VERSION__ == 300
+		#ifdef GFX_OCCB
+			vGO = goccb;                              // malha parada: já veio lida da grade (GFX.assa), sem textura 3D por vértice
+		#elif __VERSION__ == 300
 			vGO = texture( gOccT, ( vGW + inverseTransformDirection( transformedNormal, viewMatrix ) * .7 - gOccO ) * gOccS ).rg;
 		#endif
 		#ifdef GFX_OCCA
@@ -106,9 +128,13 @@ C.map_fragment += `
 #endif`;
 
 /* ================= uniformes comuns a todos os materiais iluminados ================= */
+const px1 = (a, srgb) => { const t = new T.DataTexture(new Uint8Array(a), 1, 1); t.wrapS = t.wrapT = T.RepeatWrapping; if (srgb) t.encoding = T.sRGBEncoding; t.needsUpdate = true; return t; };
+/* texturas de 1 ponto: enquanto a definitiva não chega o material já compila com todos os encaixes. Trocar o ponto pela imagem
+   não recompila nada: o quadro não engasga no meio da partida e o aquecimento vale desde o começo. */
+const WHITE1 = px1([255, 255, 255, 255], true), FLATN = px1([128, 128, 255, 255]), ORM1 = {}, orm1 = me => ORM1[me] || (ORM1[me] = px1([255, 255, Math.round(me * 255), 255]));
 const empty3 = new T.Data3DTexture(new Uint8Array([255, 255]), 1, 1, 1); empty3.format = T.RGFormat; empty3.unpackAlignment = 1; empty3.needsUpdate = true;
 const grey = new T.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); grey.needsUpdate = true;
-const U = { gMacT: { value: grey }, gOccT: { value: empty3 }, gOccO: { value: new T.Vector3() }, gOccS: { value: new T.Vector3(1, 1, 1) }, gOccK: { value: 1 }, gFloor: { value: new T.Vector3(.25, .23, .2) }, gEnvK: { value: 1 } };
+const U = { gMacT: { value: grey }, gOccT: { value: empty3 }, gOccO: { value: new T.Vector3() }, gOccS: { value: new T.Vector3(1, 1, 1) }, gOccK: { value: 1 }, gFloor: { value: new T.Vector3(.25, .23, .2) }, gEnvK: { value: 1 }, gFogL: { value: new T.Color() } };
 let LEVEL = 'baixo', HI = false, GEN = 0, GL2 = true;
 const occMode = () => HI && GL2 ? 2 : 1;
 const HEADV = () => `#define GFX_OCC ${occMode()}
@@ -120,12 +146,19 @@ uniform vec3 gOccO, gOccS; uniform vec2 gUvK;
 #ifdef GFX_OCCA
 attribute float gocc;
 #endif
+#ifdef GFX_OCCB
+attribute vec2 goccb;
+#endif
 `, HEADF = () => `#define GFX_OCC ${occMode()}
 varying vec3 vGW; varying vec2 vGO;
 #if GFX_OCC == 2
 uniform highp sampler3D gOccT;
 #endif
-uniform vec3 gOccO, gOccS, gFloor; uniform float gOccK, gEnvK; uniform sampler2D gMacT;
+uniform vec3 gOccO, gOccS, gFloor; uniform float gOccK, gEnvK; uniform sampler2D gMacT; uniform vec3 gFogL;
+#ifdef TONE_MAPPING
+#define GFX_RAPIDA
+${RAPIDA}
+#endif
 `;
 // o mesmo material troca de Lambert para Standard: os uniformes ficam num conjunto único por renderer
 function patch(sh, r) {
@@ -155,20 +188,30 @@ function tgOf(t) { return TG[t] || (TG[t] = { t, gen: 0, m: TIPOS[t].m, lin: new
 let IDX = null, IDXP = null, ANISO = 4;
 function loadIdx() { return IDXP || (IDXP = fetch(BASE + 'tex.json').then(r => r.ok ? r.json() : null).catch(() => null).then(j => { IDX = (j && (j.tipos || j)) || {}; for (const t in IDX) if (TIPOS[t]) { const g = tgOf(t), d = IDX[t] || {}; g.m = +(d.metros || d.m || d) || g.m; if (Array.isArray(d.linear)) g.lin = d.linear; } })); }
 const LD = new T.TextureLoader();
-function loadTex(file, srgb) { return new Promise((ok, no) => LD.load(BASE + file, t => { t.wrapS = t.wrapT = T.RepeatWrapping; if (srgb) t.encoding = T.sRGBEncoding; t.anisotropy = HI ? ANISO : 1; ok(t); }, undefined, no)); }
+/* ---------- fila de download ----------
+   etapa 0 = precisa para jogar (sai na hora) · etapa 1 = conjunto grande do PC: só depois de GFX.libera(), poucos por vez, um
+   conjunto aplicado por quadro. LEVE (celular e TV) nunca entra na etapa 1: usa a cor pequena em qualquer nível. */
+const LEVE = !!(G.AS_TV || (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in G || (typeof navigator !== 'undefined' && /SMART-TV|SmartTV|Tizen|Web0S|webOS|NetCast|BRAVIA|HbbTV|AFT|CrKey|Android TV/i.test(navigator.userAgent)));
+const FILA = []; let LIVRE = false, ABERTOS = 0;
+function anda() { while (LIVRE && ABERTOS < 2 && FILA.length) { const f = FILA.shift(); ABERTOS++; const fim = () => { ABERTOS--; anda(); }; Promise.resolve().then(f).then(fim, fim); } }
+const depois = f => new Promise((ok, no) => { FILA.push(() => Promise.resolve(f()).then(ok, no)); anda(); });
+let vez = Promise.resolve(); const umPorQuadro = f => (vez = vez.then(() => new Promise(ok => { const q = G.requestAnimationFrame && !G.document.hidden ? requestAnimationFrame : k => setTimeout(k, 16); q(() => { f(); ok(); }); })));
+// decodifica fora do quadro: senão a imagem é aberta no meio do desenho
+const pronta = t => t && t.image && t.image.decode ? t.image.decode().then(() => t, () => t) : t;
+function loadTex(file, srgb) { return new Promise((ok, no) => LD.load(BASE + file, t => { t.wrapS = t.wrapT = T.RepeatWrapping; if (srgb) t.encoding = T.sRGBEncoding; t.anisotropy = HI ? ANISO : 1; ok(pronta(t)); }, undefined, no)); }
 // pede as texturas do tipo só quando um material dele vai mesmo ser desenhado; falhou = fica a cor média ou o desenho provisório
 function want(g) {
-  const k = HI ? 'hi' : 'lo'; if (g.st[k]) return; g.st[k] = 1;
-  loadIdx().then(() => { if (!IDX[g.t]) return;
-    if (HI && U.gMacT.value === grey && !want.mac) { want.mac = 1; loadTex('macro.webp').then(t => { U.gMacT.value = t; }).catch(() => { }); }
-    const L = k === 'hi' ? [loadTex(g.t + '_a.webp', true), loadTex(g.t + '_n.webp').catch(() => null), loadTex(g.t + '_r.webp').catch(() => null)] : [loadTex(g.t + '_a_m.webp', true).catch(() => loadTex(g.t + '_a.webp', true))];
-    return Promise.all(L).then(([a, n, r]) => { g[k] = { a, n: n || null, r: r || null }; g.gen++; GFX.dirty = true; });
-  }).catch(() => { });
+  if (!g.st.lo) { g.st.lo = 1; loadIdx().then(() => { if (IDX[g.t]) return loadTex(g.t + '_a_m.webp', true).then(a => { g.lo = { a, n: null, r: null }; g.gen++; GFX.dirty = true; if (HI && g.hi.a) a.dispose(); }); }).catch(() => { }); }
+  if (!HI || LEVE || g.st.hi) return; g.st.hi = 1;
+  depois(() => loadIdx().then(() => { if (!HI) { g.st.hi = 0; return; } if (!IDX[g.t]) return;
+    if (U.gMacT.value === grey && !want.mac) { want.mac = 1; loadTex('macro.webp').then(t => { U.gMacT.value = t; }).catch(() => { }); }
+    return Promise.all([loadTex(g.t + '_a.webp', true), loadTex(g.t + '_n.webp').catch(() => null), loadTex(g.t + '_r.webp').catch(() => null)]).then(([a, n, r]) => umPorQuadro(() => { g.hi = { a, n: n || null, r: r || null }; g.gen++; GFX.dirty = true; if (HI && g.lo.a) g.lo.a.dispose(); }));
+  })).catch(() => { });
 }
-const real = m => { const g = m.tg; if (!g) return null; const s = HI ? g.hi : g.lo; return s.a ? s : null; };
+const real = m => { const g = m.tg; if (!g) return null; const s = HI ? g.hi : g.lo; return s.a ? s : HI && g.lo.a ? g.lo : null; };        // em alto, a cor pequena serve até a grande chegar
 
 /* ================= material único: Lambert em baixo/médio, Standard em alto/ultra ================= */
-const DEF = {}; const defs = k => DEF[k] || (DEF[k] = Object.assign(k[0] === '1' ? { STANDARD: '' } : {}, k[1] === '1' ? { GFX_ORM: '' } : {}, k[2] === '1' ? { GFX_MACRO: '' } : {}, k[3] === '1' ? { GFX_UV: '' } : {}, k[4] === '1' ? { GFX_OCCA: '' } : {}));
+const DEF = {}; const defs = k => DEF[k] || (DEF[k] = Object.assign(k[0] === '1' ? { STANDARD: '' } : {}, k[1] === '1' ? { GFX_ORM: '' } : {}, k[2] === '1' ? { GFX_MACRO: '' } : {}, k[3] === '1' ? { GFX_UV: '' } : {}, k[4] === '1' ? { GFX_OCCA: '' } : {}, k[5] === '1' ? { GFX_OCCB: '' } : {}));
 class GMat extends T.MeshStandardMaterial {
   constructor(o) { super(); this.isGfx = true; this._rough = .85; this._metal = 0; this.bumpScale = .03; if (o) this.setValues(o); }
   copy(s) {
@@ -181,9 +224,9 @@ const acc = (k, get, set) => Object.defineProperty(GMat.prototype, k, { configur
 const NOPE = null, WHITE = new T.Color(1, 1, 1);
 acc('type', () => HI ? 'MeshStandardMaterial' : 'MeshLambertMaterial');
 acc('isMeshStandardMaterial', () => HI); acc('isMeshLambertMaterial', () => !HI);
-acc('map', function () { const s = real(this); return s ? s.a : this._map || NOPE; }, function (v) { this._map = v; });
-acc('normalMap', function () { const s = HI && real(this); return s ? s.n : NOPE; });
-acc('roughnessMap', function () { const s = HI && real(this); return s ? s.r : NOPE; });
+acc('map', function () { const s = real(this); return s ? s.a : this._map || (this.tg ? WHITE1 : NOPE); }, function (v) { this._map = v; });
+acc('normalMap', function () { if (!HI || !this.tg) return NOPE; const s = real(this); return s && s.n || FLATN; });
+acc('roughnessMap', function () { if (!HI || !this.tg) return NOPE; const s = real(this); return s && s.r || orm1(this._metal); });
 acc('metalnessMap', () => NOPE);
 acc('bumpMap', function () { return HI && this._map && !this.tg && !this.transparent && !this.userData.noBump ? this._map : NOPE; });
 acc('roughness', function () { const s = HI && real(this); return s && s.r ? 1 : this._rough; }, function (v) { this._rough = v; });
@@ -196,7 +239,7 @@ acc('color', function () {
 acc('defines', function () {
   const s = real(this), k = this._uvk || (this._uvk = { value: new T.Vector2(1, 1) });
   if (s) { const t = this.userData.tile || [this.tg.m, this.tg.m]; k.value.set(t[0] / this.tg.m, t[1] / this.tg.m); } else k.value.set(1, 1);
-  return defs((HI ? '1' : '0') + (HI && s && s.r ? '1' : '0') + (HI && s && !this.tg.semMacro ? '1' : '0') + (this.tg ? '1' : '0') + (this.occA ? '1' : '0'));
+  return defs((HI ? '1' : '0') + (HI && this.tg ? '1' : '0') + (HI && this.tg && !this.tg.semMacro ? '1' : '0') + (this.tg ? '1' : '0') + (this.occA ? '1' : '0') + (this.occA && !HI && ASSADO ? '1' : '0'));
 });
 
 /* ================= oclusão do céu e sol por grade =================
@@ -204,7 +247,17 @@ acc('defines', function () {
    camada (cada célula herda da vizinha na direção do raio), o que custa uma passada por direção em vez de lançar raios.
    Canal R = quanto do céu a célula enxerga; canal G = quanto do sol (serve de sombra macia onde não há mapa de sombra). */
 const DIRS = (() => { const L = [[0, 1, 0, 1.2]]; for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + .4; L.push([Math.cos(a) * .5, .866, Math.sin(a) * .5, 1]); } for (let i = 0; i < 7; i++) { const a = i * Math.PI * 2 / 7 + .2; L.push([Math.cos(a) * .82, .57, Math.sin(a) * .82, .8]); } for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; L.push([Math.cos(a) * .96, .28, Math.sin(a) * .96, .4]); } return L; })();
-let occTex = null;
+let occTex = null, OCD = null, ASSADO = false; const PARADAS = new Set();
+// lê a grade para cada vértice de uma malha parada (mesma conta trilinear da placa) e guarda no atributo goccb
+function assa(g) {
+  const P = g.attributes.position.array, N = g.attributes.normal.array, n = P.length / 3, { d, W, H, x0, y0, z0 } = OCD, sy = W * 2, sz = W * H * 2, out = new Uint8Array(n * 2), cl = (v, m) => v < 0 ? 0 : v > m ? m : v;
+  for (let i = 0, k = 0; i < n; i++, k += 3) {
+    const x = cl(P[k] + N[k] * .7 - x0 - .5, W - 1.001), y = cl(P[k + 1] + N[k + 1] * .7 - y0 - .5, H - 1.001), z = cl(P[k + 2] + N[k + 2] * .7 - z0 - .5, W - 1.001), a = x | 0, b = y | 0, c = z | 0, u = x - a, v = y - b, w = z - c, o = a * 2 + b * sy + c * sz;
+    for (let e = 0; e < 2; e++) { const q = o + e, p = (d[q] * (1 - u) + d[q + 2] * u) * (1 - v) + (d[q + sy] * (1 - u) + d[q + sy + 2] * u) * v, r = (d[q + sz] * (1 - u) + d[q + sz + 2] * u) * (1 - v) + (d[q + sz + sy] * (1 - u) + d[q + sz + sy + 2] * u) * v; out[i * 2 + e] = p * (1 - w) + r * w + .5; }
+  }
+  const t = g.attributes.goccb; if (t && t.array.length === out.length) { t.array.set(out); t.needsUpdate = true; } else g.setAttribute('goccb', new T.BufferAttribute(out, 2, true));
+}
+function assaTudo() { if (!OCD || ASSADO) return; PARADAS.forEach(assa); ASSADO = true; }
 function buildOcc(OBS, RAMPS, half, sun) {
   const t0 = performance.now(), W = Math.ceil(half) * 2 + 8, H = 18, x0 = -W / 2, y0 = -1, z0 = -W / 2, sy = W, sz = W * H, N = W * W * H;
   const S = new Float32Array(N), V = new Float32Array(N), A = new Float32Array(N);
@@ -237,6 +290,7 @@ function buildOcc(OBS, RAMPS, half, sun) {
     if ((S[i] > .5 || b === 0) && a && c && a < W - 1 && c < W - 1 && b < H - 1) { // dentro de sólido: média das vizinhas livres, para a interpolação não puxar para o escuro
       let n = 0, sr = 0, sg = 0; for (const o of [1, -1, sy, b ? -sy : sy, sz, -sz]) if (S[i + o] <= .5 && (b || o === sy)) { n++; sr += A[i + o]; sg += V[i + o]; } if (n) { r = sr / n; g = sg / n; } }
     out[i * 2] = r * 255; out[i * 2 + 1] = g * 255; }
+  OCD = { d: out, W, H, x0, y0, z0 }; ASSADO = false; if (!HI) assaTudo();
   if (occTex) occTex.dispose();
   occTex = new T.Data3DTexture(out, W, H, W); occTex.format = T.RGFormat; occTex.type = T.UnsignedByteType; occTex.minFilter = occTex.magFilter = T.LinearFilter; occTex.unpackAlignment = 1; occTex.needsUpdate = true;
   U.gOccT.value = occTex; U.gOccO.value.set(x0, y0, z0); U.gOccS.value.set(1 / W, 1 / H, 1 / W);
@@ -319,7 +373,7 @@ function setTime(k, force) {
   skyIrr(); const s = SKYU.sunCol.value, sy = Math.max(.1, SKYU.sunDir.value.y);
   SKYU.gnd.value.set(E.gnd); const g = SKYU.gnd.value; g.r *= (s.r * sy * .55 + eUp.r * .8); g.g *= (s.g * sy * .55 + eUp.g * .8); g.b *= (s.b * sy * .55 + eUp.b * .8); eDn.copy(g);
   sun.color.copy(s); sun.intensity = 1; hemi.color.copy(eUp); hemi.groundColor.copy(eDn); hemi.intensity = 1;
-  const near = E.near, far = E.far * (1 - .4 * k); scene.fog.near = near; scene.fog.far = GFX.fogFar = far; SKYU.gain.value = E.night ? 1 : 1.55 - .55 * k; scene.fog.color.copy(SKYU.hor.value).multiplyScalar(SKYU.gain.value);
+  const near = E.near, far = E.far * (1 - .4 * k); scene.fog.near = near; scene.fog.far = GFX.fogFar = far; SKYU.gain.value = E.night ? 1 : 1.55 - .55 * k; scene.fog.color.copy(SKYU.hor.value).multiplyScalar(SKYU.gain.value); U.gFogL.value = scene.fog.color;
   const x = GFX.exposure = E.expo * Math.pow(NIGHT.expo / E.expo, E.night ? 0 : k * .85); R.toneMappingExposure = x;
   const c = curveJS(scene.fog.color.r * x, scene.fog.color.g * x, scene.fog.color.b * x); (scene.background || (scene.background = new T.Color())).setRGB(c[0], c[1], c[2]);
   // rebote interno: neutro/quente mesmo com céu azul (senão o piso coberto fica azul-marinho)
@@ -330,8 +384,9 @@ function setTime(k, force) {
 
 /* ================= sombra do sol: acompanha a câmera, presa à grade do próprio mapa de sombra ================= */
 const vf = new T.Vector3(), vr = new T.Vector3(), vu = new T.Vector3(), vc = new T.Vector3(), UP = new T.Vector3(0, 1, 0);
-function shadowCfg(sun, on) {
-  sun.castShadow = on; if (!on) return; const q = LEVEL === 'ultra', S = q ? 4096 : 2048, rr = q ? 40 : 28, s = sun.shadow, c = s.camera;
+// k: 0 cheia, 1 metade da resolução, 2 um quarto e mais curta (controlador de qualidade)
+function shadowCfg(sun, on, k = 0) {
+  sun.castShadow = on; if (!on) return; R.shadowMap.autoUpdate = false; R.shadowMap.needsUpdate = true; const q = LEVEL === 'ultra', S = (q ? 4096 : 2048) >> k, rr = (q ? 40 : 28) * (k > 1 ? .7 : 1), s = sun.shadow, c = s.camera;
   c.left = c.bottom = -rr; c.right = c.top = rr; c.near = 1; c.far = 150; c.updateProjectionMatrix(); s.bias = -.00012; s.normalBias = .02; s.radius = 1;
   if (s.mapSize.x !== S || !s.map) { s.mapSize.set(S, S); if (s.map) { s.map.dispose(); s.map = null; } }
 }
@@ -340,6 +395,12 @@ function shadowFollow(sun, cam) {
   cam.getWorldDirection(vf); vf.y = 0; if (vf.lengthSq() > 1e-4) vf.normalize(); vc.setFromMatrixPosition(cam.matrixWorld).addScaledVector(vf, c.right * .55); vc.y = 0;   // cobre mais à frente do que atrás
   vr.crossVectors(UP, d).normalize(); vu.crossVectors(d, vr); const a = Math.round(vc.dot(vr) / tx) * tx, b = Math.round(vc.dot(vu) / tx) * tx, e = vc.dot(d);
   vc.set(0, 0, 0).addScaledVector(vr, a).addScaledVector(vu, b).addScaledVector(d, e); sun.target.position.copy(vc); sun.position.copy(vc).addScaledVector(d, 75); sun.target.updateMatrixWorld(); sun.updateMatrixWorld();
+}
+
+// tela dividida: o sol cobre o mapa inteiro num passe só, igual para todas as telas
+function shadowTudo(sun, half) {
+  const c = sun.shadow.camera, rr = half * 1.18; if (c.right !== rr) { c.left = c.bottom = -rr; c.right = c.top = rr; c.updateProjectionMatrix(); }
+  sun.target.position.set(0, 0, 0); sun.position.copy(SKYU.sunDir.value).multiplyScalar(75); sun.target.updateMatrixWorld(); sun.updateMatrixWorld();
 }
 
 /* ================= contrato público ================= */
@@ -365,7 +426,7 @@ const GFX = G.GFX = {
     m.userData.tile = tile ? (Array.isArray(tile) ? tile : [tile, tile]) : [D.m, D.m]; MATS.set(key, m); return m;
   },
   setLevel(q) {
-    if (q === LEVEL && GEN) return; const was = HI; LEVEL = q; HI = q === 'alto' || q === 'ultra'; GEN++;
+    if (q === LEVEL && GEN) return; const was = HI; LEVEL = q; HI = q === 'alto' || q === 'ultra'; GEN++; if (!HI) assaTudo(); else for (const t in TG) if (TG[t].st.lo && !TG[t].st.hi) want(TG[t]);
     if (was !== HI) for (const t in TG) { const s = was ? TG[t].hi : TG[t].lo; for (const k in s) if (s[k]) s[k].dispose(); }      // tira da placa o conjunto que saiu de uso
     if (cur) setTime(curK, true);
   },
@@ -376,7 +437,19 @@ const GFX = G.GFX = {
     cur = Object.assign({ near: E.near * fz[0], far: E.far * fz[1] * (LEVEL === 'baixo' ? .9 : LEVEL === 'ultra' ? 1.2 : 1.05) }, P); SKYU.sunDir.value.set(E.sun[2], E.sun[3], E.sun[4]).normalize();
     if (OBS && GL2) buildOcc(OBS, RAMPS, half, SKYU.sunDir.value); setTime(0, true); return cur;
   },
-  setTime, shadowCfg, shadowFollow, buildOcc,
+  setTime, shadowCfg, shadowFollow, shadowTudo, buildOcc,
+  // malha parada do mapa: entra na oclusão assada dos níveis leves (chamar antes de GFX.env; GFX.solta tira)
+  parada: g => { PARADAS.add(g); }, soltaParadas: () => PARADAS.clear(),
+  /* imagem solta em duas etapas: a pequena (_m) já, a grande na fila do PC. A textura devolvida é sempre a mesma */
+  duas(base, { srgb = true, flipY = true, aniso = 4, v = '' } = {}) {
+    const t = new T.Texture(); t.flipY = flipY; if (srgb) t.encoding = T.sRGBEncoding; let q = 0;
+    const poe = (f, n) => new Promise((ok, no) => LD.load(base + f + '.webp' + v, x => Promise.resolve(pronta(x)).then(() => umPorQuadro(() => { if (n > q) { if (q) t.dispose(); q = n; t.image = x.image; t.anisotropy = n > 1 ? aniso : 1; t.needsUpdate = true; } ok(t); })), undefined, no));
+    t.userData = { pequena: poe('_m', 1).catch(() => { }) }; if (!LEVE) depois(() => poe('', 2)).catch(() => { }); return t;
+  },
+  decais: () => GFX._dec || (GFX._dec = GFX.duas(BASE + 'decais_a')),      // atlas de decalques: um só para arquitetura e chão
+  leve: LEVE, depois, pronta, umPorQuadro, get fila() { return { livre: LIVRE, esperando: FILA.length, abertos: ABERTOS }; },
+  // a partida já dá para jogar: começa a baixar o conjunto grande (PC)
+  libera() { if (!LIVRE) { LIVRE = true; anda(); } },
   lampK: () => (cur && cur.lamp) || 1,
   // desenha outra cena (vitrine) sem a oclusão do mapa atual
   noOcc(f) { const k = U.gOccK.value, e = U.gEnvK.value; U.gOccK.value = 0; U.gEnvK.value = 1; try { f(); } finally { U.gOccK.value = k; U.gEnvK.value = e; } },
