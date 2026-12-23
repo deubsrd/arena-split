@@ -22,4 +22,4 @@ Quem acrescentar material externo: só CC0 conferida, com nome, endereço de ori
 | Arquivos | Origem | Licença |
 |---|---|---|
 | `rainha`, `nordica`, `morena`, `tanque`, `vareta`, `bigode` (malha, texturas e retratos), `corpo1p`, `npc` | gerados por código em `tools/personagens/` | do projeto |
-| `albuquerque.glb` (rosto escaneado do dono) | `tools/blender/albuquerque.py`; aqui só ganhou `tex/albuquerque_n` e `_r`, gerados por código | do projeto |
+| `albuquerque.glb` | corpo gerado em `tools/personagens/`; cabeça: escaneamento do próprio dono (`tools/personagens/fonte/`), só com escala | do projeto |

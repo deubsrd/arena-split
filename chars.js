@@ -74,7 +74,9 @@ AS.makeChar = (gltf, opts = {}) => {
   // contorno colorido (leitura de inimigo): casca invertida que acompanha o esqueleto; criada só quando pedir
   let outl = null, outlOn = false;
   const outlineMat = () => { const m = new THREE.MeshBasicMaterial({ color: 0xff3b4e, side: THREE.BackSide });
-    m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(objectNormal) * 0.017;'); }; return m; };
+    m.onBeforeCompile = sh => { sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed += normalize(objectNormal) * 0.017;')
+      // empurra a casca 20 cm para trás só na profundidade: sobra a silhueta, somem os riscos por cima do rosto, do cabelo e do colete
+      .replace('#include <project_vertex>', '#include <project_vertex>\n { vec4 oz = projectionMatrix * vec4( mvPosition.xyz * ( 1. + .2 / max( .2, length( mvPosition.xyz ) ) ), 1. ); gl_Position.z = oz.z / oz.w * gl_Position.w; }'); }; return m; };
   const C = {
     esq: CORPO.esqueleto(root, gltf.asset && gltf.asset.extras && gltf.asset.extras.garra),      // antes da 1ª animação: guarda a pose de repouso
     g, root, mixer, acts, sockets, lods, cur: null, curName: '', lod: 0,
