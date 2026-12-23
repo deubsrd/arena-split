@@ -4308,7 +4308,7 @@ function applyGfx(force) {
    PERF.Controle decide (gfx-perf.js); aqui se aplica o degrau. Automático: resolução, SSAO, MSAA, sombra, distância e, no fim da
    escada, o nível. Escolha manual: só a resolução. O nível só volta a subir fora da partida (refazer os materiais custa um engasgo). */
 let CTL = null, ESCADA = [], DEGRAU = null, nivelT = 0;
-function degraus() { ESCADA = gfxPick === 'auto' ? PERF.ESCADAS[gfxApplied] : PERF.manual(gfxApplied); CTL = new PERF.Controle({ n: ESCADA.length, lim: LOWGFX ? 22.5 : 20.5 }); degrau(0); }
+function degraus() { ESCADA = gfxPick === 'auto' ? PERF.ESCADAS[gfxApplied] : PERF.manual(gfxApplied); CTL = new PERF.Controle({ n: ESCADA.length, lim: LOWGFX ? 21 : 19.5 }); degrau(0); }
 function degrau(g) {
   const e = DEGRAU = ESCADA[g], ao = POST.on && (gfxApplied === 'ultra' || !TOUCH) && !!e.ao, ms = POST.on && !TOUCH && !!e.msaa;
   if (POST.on && (ao !== POST.ao || ms !== POST.msaa)) postFree(); POST.ao = ao; POST.msaa = ms; PERF.raio = e.det; PERF.lod = e.lod; SHQ.passo = e.passo;

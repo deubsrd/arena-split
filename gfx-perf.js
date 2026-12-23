@@ -156,9 +156,10 @@ PERF.encheFolhas = cam => {
    desce: mediana aparada acima do limite em 2 janelas seguidas (ou 1, se passar do dobro).
    sobe: no ritmo da tela por `espera` segundos. Se depois de subir voltar a cair em 15 s, aquela subida espera o triplo (até 4 min):
    é o que impede o vai e vem, já que a sincronia da tela esconde quanta folga existe.
-   teto: se três descidas seguidas não mudarem nada e o ritmo for constante (tela de 30 Hz, economia de bateria), devolve a qualidade. */
+   teto: se três descidas seguidas não mudarem nada e o ritmo for constante, vai direto ao último degrau tirar a prova; se nem ali mudar
+   (tela de 30 Hz, economia de bateria), devolve a qualidade. */
 class Controle {
-  constructor(o = {}) { this.n = o.n || 1; this.lim = o.lim || 21; this.bom = o.bom || 17.6; this.g = 0; this.zera(o.graca === undefined ? 4 : o.graca); this.esp = []; this.subiu = -1e9; this.seguidas = []; this.t = 0; this.teto = 0; this.bomT = 0; }
+  constructor(o = {}) { this.n = o.n || 1; this.lim = o.lim || 19.5; this.bom = o.bom || 17.6; this.g = 0; this.zera(o.graca === undefined ? 4 : o.graca); this.esp = []; this.subiu = -1e9; this.seguidas = []; this.t = 0; this.teto = 0; this.bomT = 0; }
   zera(graca = .7) { this.L = []; this.T = 0; this.ruins = 0; this.calma = graca; this.bomT = 0; }
   degraus(n) { this.n = n; this.g = Math.min(this.g, n - 1); }
   // ms = tempo do quadro. Devolve null ou { g: novo degrau, motivo, ms }; motivo 'fundo' = já está no último e continua lento
@@ -170,7 +171,10 @@ class Controle {
     if (m > lim) {
       this.bomT = 0; if (++this.ruins < 2 && m < lim * 2) return null; this.ruins = 0;
       const S = this.seguidas; if (S.length && this.t - S[S.length - 1].t > 20) S.length = 0;
-      if (S.length >= 3 && reg && !this.teto && S.every(q => q.reg && Math.abs(q.m - m) < m * .05)) { const g = S[0].g; this.teto = m; S.length = 0; this.g = g; this.calma = 1; return { g, motivo: 'teto', ms: m }; }
+      const igual = S.length >= 3 && reg && !this.teto && S.every(q => q.reg && Math.abs(q.m - m) < m * .05);
+      // três degraus sem efeito: a sincronia pode estar escondendo a melhora (31 ms e 18 ms aparecem ambos como 33). Tira a prova no último degrau
+      if (igual && this.g < this.n - 1) { this.g = this.n - 1; this.calma = .7; return { g: this.g, motivo: 'prova', ms: m }; }
+      if (igual) { const g = S[0].g; this.teto = m; S.length = 0; this.g = g; this.calma = 1; return { g, motivo: 'teto', ms: m }; }
       if (this.t - this.subiu < 15) { this.esp[this.g] = Math.min(240, (this.esp[this.g] || 8) * 3); this.subiu = -1e9; }
       if (this.g >= this.n - 1) return { g: this.g, motivo: 'fundo', ms: m };
       S.push({ m, g: this.g, reg, t: this.t }); this.g = Math.min(this.n - 1, this.g + (m > lim * 2 ? 2 : 1)); this.calma = .7; return { g: this.g, motivo: 'desce', ms: m };

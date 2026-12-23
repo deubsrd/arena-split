@@ -23,3 +23,5 @@ Quem acrescentar material externo: só CC0 conferida, com nome, endereço de ori
 |---|---|---|
 | `rainha`, `nordica`, `morena`, `tanque`, `vareta`, `bigode` (malha, texturas e retratos), `corpo1p`, `npc` | gerados por código em `tools/personagens/` | do projeto |
 | `albuquerque.glb` | corpo gerado em `tools/personagens/`; cabeça: escaneamento do próprio dono (`tools/personagens/fonte/`), só com escala | do projeto |
+
+- `lib/meshopt_decoder.js`: meshoptimizer 1.2, de Arseny Kapoulkine, licença MIT (só o descompressor de malhas; nenhum modelo ou arte veio dele).

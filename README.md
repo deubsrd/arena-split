@@ -131,3 +131,9 @@ de cada peça (aço, polímero, madeira, luva...) e o desgaste da aresta vão no
 - `gfx-corpo.js` (`window.CORPO`): material dos personagens, mãos na arma, na escada e na roldana (cinemática inversa) e corpo em 1ª pessoa. As funções estão descritas no topo do arquivo.
 - `tools/personagens/olhar.py`: prévia rápida de um `.glb` sem navegador.
 - `tools/testes/chars.html`: vitrine para fotografar personagens e animações fora do jogo.
+
+## Desempenho (v16)
+- `gfx-perf.js`: recorte do mapa por quadra (WEBGL_multi_draw), sombra única, lotes instanciados, folhagem recortada e o controlador automático de qualidade. Prova do controlador: `node tools/desempenho/controle.mjs`.
+- Modelos: depois de gerar qualquer `.glb`, rode `GT=/pasta/node_modules node tools/desempenho/comprime.mjs assets` (comprime e gera `modelos_leve.glb`). Cada `assets/chars/tex/ID_a.webp` precisa da cópia de 512 px `ID_a_m.webp`.
+- Celular e TV baixam só o conjunto leve (`GFX.leve`); no PC as texturas grandes entram na fila depois que a partida já pode ser jogada (`GFX.libera`).
+- O relógio do jogo (`passos` em game.js) anda em passos de até 50 ms e acompanha o tempo real em aparelho lento, no anfitrião e no convidado.

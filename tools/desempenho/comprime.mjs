@@ -25,7 +25,8 @@ const LEVE = [[/^h_/, .26, .004], [/^i_/, .3, .002], [/^g_(rifle|burst|dmr|ak|sn
 function simplifica(p, frac, erro) {
   const P = p.getAttribute('POSITION'), C = p.getAttribute('COLOR_0'), I = p.getIndices().getArray(), n = P.getCount(), K = new Map(), re = new Uint32Array(n), pos = [], col = [], v = [], c = [];
   for (let i = 0; i < n; i++) { P.getElement(i, v); C.getElement(i, c); const k = v.map(x => Math.round(x * 2e4)).join() + '|' + (Math.round(c[3] * 255) >> 4) + '|' + c.slice(0, 3).map(x => Math.round(x * 12)); let j = K.get(k);      // desgaste da aresta e variação miúda de cor não seguram o vértice
-    if (j === undefined) { K.set(k, j = pos.length / 3); pos.push(...v.slice(0, 3)); col.push(...c.map(x => Math.round(x * 255))); } re[i] = j; }
+    if (j === undefined) { K.set(k, j = pos.length / 3); pos.push(...v.slice(0, 3)); const q = c.map(x => Math.round(x * 255)); q[3] = (q[3] & 240) | Math.min(q[3] & 15, 4); col.push(...q); }      // aresta gasta sai: na malha simples ela clareava a face inteira
+     re[i] = j; }
   const nc = c.length; let ix = []; for (let i = 0; i < I.length; i += 3) { const a = re[I[i]], b = re[I[i + 1]], d = re[I[i + 2]]; if (a !== b && b !== d && a !== d) ix.push(a, b, d); }
   const F = Float32Array.from(pos), esc = MeshoptSimplifier.getScale(F, 3), alvo = Math.max(12, Math.round(I.length / 3 * frac)) * 3; let [ox] = MeshoptSimplifier.simplify(Uint32Array.from(ix), F, 3, alvo, erro / esc);
   // normais: média ponderada pela área das faces vizinhas que formam menos de 50° com a face
