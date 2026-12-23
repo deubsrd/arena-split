@@ -4340,7 +4340,7 @@ function shadowFlags() {
 const SHQ = { k: 0, unica: false, feita: 0 };      // k > 0: sombra a cada 2 quadros (controlador)
 const _rr = renderer.render.bind(renderer);
 renderer.render = (sc, cam) => {
-  PERF.novaVista(); if (cam && cam.isCamera && sc === scene) PERF.encheLotes(sc, cam);
+  PERF.novaVista(); if (cam && cam.isCamera && sc === scene) { PERF.encheLotes(sc, cam); if (!cam.parent) cam.updateMatrixWorld(); PERF.encheFolhas(cam); }
   if (SHADOWS && cam && cam.isCamera && sc === scene) {
     if (SHQ.unica) { if (SHQ.feita !== FRAMES) { SHQ.feita = FRAMES; GFX.shadowTudo(sun, CFG.half); shadowNear(cam); renderer.shadowMap.needsUpdate = true; } }      // tela dividida: um passe de sombra para todas as telas
     else if (!SHQ.k || !SHQ.feita || FRAMES - SHQ.feita > 1) { SHQ.feita = FRAMES; GFX.shadowFollow(sun, cam); shadowNear(cam); renderer.shadowMap.needsUpdate = true; }
@@ -5715,7 +5715,7 @@ function clearMap() {
   RAYCHUNK.forEach(m => m.geometry.dispose()); RAYCHUNK.length = 0;
   const geos = new Set(); MAPG.traverse(o => { if (o.geometry && o.geometry !== BOXG && !Object.values(PGEO).includes(o.geometry)) geos.add(o.geometry); });
   geos.forEach(g => g.dispose());
-  MAPG.clear(); PERF.soltaLotes(); GFX.soltaParadas(); PERF.soltaSombra();
+  MAPG.clear(); PERF.soltaLotes(); PERF.soltaFolhas(); GFX.soltaParadas(); PERF.soltaSombra();
   AG.forEach(a => { a.mount = null; a.vault = null; });
   [HORSES, OBS, STATIC, STATICRAY, LADDERS, RAMPS, PADS, ZIPS, CRATES, BARRELS, PICK, DROPS, CLDROPS, LAMPS, ROADS, WATERS, SPAWNS, COOP_SPAWN, TELE, STATIONS].forEach(a => { a.length = 0; });
 }
@@ -5736,7 +5736,7 @@ function loadMap(id) {
   D.picks(); BASEPICK = PICK.length;
   buildHorses(D.horses, D.motos);
   drawMiniBase(D); objBuild(); mxBuild(); if (OPS_READY) opsMapInit();
-  PERF.lotes(MAPG);
+  PERF.lotes(MAPG); MAPG.traverse(o => { if (o.isInstancedMesh && o.material.name === 'folhagem') PERF.folhagem(o); });
   while (LAMPS.length < lightCap()) { const L = new THREE.PointLight(0xffffff, 0, 1, 2); L.position.set(0, -50, 0); L.userData.k = 0; MAPG.add(L); LAMPS.push(L); }      // sempre o mesmo número de luzes: trocar de mapa não recompila os materiais
   gfxEnv(true); shadowFlags(); bumpApply(); GFX.trim(scene);
   if (ROLE !== 'client' && state === 'lobby') AG.forEach(a => { if (a.active && a.alive) spawn(a, true); });

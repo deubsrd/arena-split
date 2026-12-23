@@ -8,7 +8,7 @@ import { createRequire } from 'module'; import fs from 'fs'; import path from 'p
 const GT = process.env.GT || '/home/claude/gt/node_modules', A = process.argv[2], imp = p => import(pathToFileURL(path.join(GT, p)).href);
 const pk = n => { const j = JSON.parse(fs.readFileSync(path.join(GT, n, 'package.json'))), e = j.exports && (j.exports['.'] || j.exports); const f = e && (e.import || e.default || e.node) || j.module || j.main; return n + '/' + (typeof f === 'string' ? f : f.default); };
 const { NodeIO, Logger, PropertyType, VertexLayout } = await imp(pk('@gltf-transform/core')), { ALL_EXTENSIONS, EXTMeshoptCompression } = await imp(pk('@gltf-transform/extensions'));
-const { dedup, prune, reorder, quantize } = await imp(pk('@gltf-transform/functions'));
+const { dedup, prune, reorder, quantize, weld, simplifyPrimitive } = await imp(pk('@gltf-transform/functions'));
 const { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } = await imp(pk('meshoptimizer')); await MeshoptEncoder.ready; await MeshoptDecoder.ready; await MeshoptSimplifier.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder }).setVertexLayout(process.env.SEP ? VertexLayout.SEPARATE : VertexLayout.INTERLEAVED), log = new Logger(Logger.Verbosity.ERROR);
 const kb = f => (fs.statSync(f).size / 1024 | 0) + ' KB', tris = n => { let t = 0; n.traverse(o => { const m = o.getMesh(); if (m) m.listPrimitives().forEach(p => t += p.getIndices().getCount() / 3); }); return t; };
@@ -44,6 +44,14 @@ async function leve(f) {
   }
   await doc.transform(prune({ keepAttributes: true, keepLeaves: false, keepExtras: true })); const s = path.join(path.dirname(f), 'modelos_leve.glb'); await grava(doc, s, true); console.log('modelos_leve.glb', kb(s), JSON.stringify(rel));
 }
+/* cenario_leve.glb: as peças grandes (moto, cavalo, carros, kit) ainda tinham de 1 a 5 mil triângulos no celular. A costura de textura
+   é preservada pelo simplificador; erro máximo de 1,2% do tamanho da peça. */
+async function cenLeve(f) {
+  const doc = await io.read(f), rel = {}; doc.setLogger(log); await doc.transform(weld());
+  for (const n of doc.getRoot().getDefaultScene().listChildren()) { const a = tris(n); if (a < 600) continue; const k = Math.max(.42, 500 / a); n.traverse(o => { const m = o.getMesh(); if (m) m.listPrimitives().forEach(p => simplifyPrimitive(p, { simplifier: MeshoptSimplifier, ratio: k, error: .012 })); }); rel[n.getName()] = [a, tris(n)]; }
+  await grava(doc, f); console.log('cenario_leve.glb', kb(f), JSON.stringify(rel));
+}
 const M = path.join(A, 'modelos'), Q = path.join(A, 'chars'), L = [path.join(M, 'modelos.glb'), path.join(M, 'cenario.glb'), path.join(M, 'cenario_leve.glb'), ...fs.readdirSync(Q).filter(f => f.endsWith('.glb')).map(f => path.join(Q, f))];
 if (!comprimido(await io.read(L[0]))) await leve(L[0]);
+if (!comprimido(await io.read(L[2]))) await cenLeve(L[2]);
 for (const f of L) { const doc = await io.read(f); if (comprimido(doc)) { console.log(path.basename(f), 'já comprimido'); continue; } const a = kb(f); await grava(doc, f); console.log(path.basename(f), a, '->', kb(f)); }

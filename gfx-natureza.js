@@ -136,6 +136,7 @@ NAT.folhaMat = () => {
 	#ifdef USE_INSTANCING
 		float gvp = instanceMatrix[3].x * .7 + instanceMatrix[3].z * .5; transformed.xz += vec2(sin(gVento * 1.3 + gvp + position.y * 2.), cos(gVento * 1.1 + gvp + position.x * 2.)) * .025 * max(0., position.y + .2);
 	#endif`);
+    sh.fragmentShader = '#undef SHADOWMAP_TYPE_PCF_SOFT\n' + sh.fragmentShader;      // folha é miúda e tremida: uma leitura do mapa de sombra basta, a borda macia não se vê
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', T.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));
   };
   m.customProgramCacheKey = function () { return key.call(this) + 'folha'; }; return m;

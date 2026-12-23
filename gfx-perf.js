@@ -4,12 +4,13 @@
    2. Blocos recortáveis: a malha única de cada material continua sendo UMA chamada, mas o índice é ordenado por quadra de 12 m e só
       as quadras dentro da câmera (ou da câmera do sol) são desenhadas, com WEBGL_multi_draw. Sem a extensão, um drawElements por
       trecho, sem trocar estado. O detalhe miúdo da arquitetura entra na mesma malha, com raio próprio e fora da sombra.
-   3. Sombra única: as malhas paradas do mapa projetam sombra juntas, numa malha só de posições.
+   3. Sombra única: as malhas paradas do mapa projetam sombra juntas, numa malha só de posições. A mesma malha abre o quadro escrevendo
+      só a profundidade: o material caro roda uma vez por ponto da tela, e não em cada parede escondida.
    4. Controlador automático de qualidade por tempo de quadro, com histerese (PERF.Controle é puro: tools/desempenho/controle.mjs o prova). */
 (function (G) {
 'use strict';
 const T = G.THREE, GFX = G.GFX;
-const PERF = G.PERF = { ligado: true, corte: true, raio: 1, lod: 1 };
+const PERF = G.PERF = { corte: true, ordena: true, prepasse: true, folhas: true, raio: 1, lod: 1 };
 
 /* ================= 1. modelos comprimidos ================= */
 if (T && T.GLTFLoader && G.MeshoptDecoder) {
@@ -33,19 +34,20 @@ PERF.blocos = (geo, det = null, S = 12) => {
   geo.setIndex(new T.BufferAttribute(N, 1)); geo.userData.blocos = B;
 };
 let R = null, gl = null, MD = null, VEZ = 0, ATIVO = false, nF = 0;
-const DE = new Int32Array(4096), QT = new Int32Array(4096), OFF = new Int32Array(4096), pm = T ? new T.Matrix4() : null, CAMS = new WeakMap();
+const DE = new Int32Array(4096), QT = new Int32Array(4096), OFF = new Int32Array(4096), DS = new Float32Array(4096), pm = T ? new T.Matrix4() : null, CAMS = new WeakMap();
 function planos(cam) {
   let C = CAMS.get(cam); if (!C) CAMS.set(cam, C = { v: -1, p: new Float32Array(24), f: new T.Frustum() }); if (C.v === VEZ) return C; C.v = VEZ;
   C.f.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); C.f.planes.forEach((q, i) => { C.p[i * 4] = q.normal.x; C.p[i * 4 + 1] = q.normal.y; C.p[i * 4 + 2] = q.normal.z; C.p[i * 4 + 3] = q.constant; }); return C;
 }
 // trechos do índice que esta câmera vê; devolve quantos índices serão desenhados
 function faixas(B, cam, sombra) {
-  const p = planos(cam).p, e = cam.matrixWorld.elements, r = (RAIO[GFX.level()] || 26) * PERF.raio, r2 = r * r, c = B.c; let tot = 0; nF = 0;
+  const p = planos(cam).p, e = cam.matrixWorld.elements, r = (RAIO[GFX.level()] || 26) * PERF.raio, r2 = r * r, c = B.c, perto = MD && PERF.ordena && !sombra; let tot = 0; nF = 0;
   for (let i = 0, k = 0; i < B.n; i++, k += 6) {
     const x = c[k], y = c[k + 1], z = c[k + 2], a = c[k + 3], b = c[k + 4], d = c[k + 5];
     if (B.d[i]) { if (sombra) continue; const u = Math.max(0, Math.abs(e[12] - x) - a), w = Math.max(0, Math.abs(e[14] - z) - d); if (u * u + w * w > r2) continue; }
     let fora = false; for (let q = 0; q < 24; q += 4) if (p[q] * x + p[q + 1] * y + p[q + 2] * z + p[q + 3] + Math.abs(p[q]) * a + Math.abs(p[q + 1]) * b + Math.abs(p[q + 2]) * d < 0) { fora = true; break; }
     if (fora) continue; tot += B.qt[i];
+    if (perto) { const u = Math.max(0, Math.abs(e[12] - x) - a), v = Math.max(0, Math.abs(e[13] - y) - b), w = Math.max(0, Math.abs(e[14] - z) - d), q = u * u + v * v + w * w; let j = nF++; while (j > 0 && DS[j - 1] > q) { DS[j] = DS[j - 1]; DE[j] = DE[j - 1]; QT[j] = QT[j - 1]; j--; } DS[j] = q; DE[j] = B.de[i]; QT[j] = B.qt[i]; continue; }      // de perto para longe: o que tapa é pintado antes e o tapado nem chega a ser iluminado
     if (nF && DE[nF - 1] + QT[nF - 1] === B.de[i]) QT[nF - 1] += B.qt[i]; else { DE[nF] = B.de[i]; QT[nF++] = B.qt[i]; }
   }
   return tot;
@@ -59,7 +61,8 @@ PERF.init = c => {
   };
   const o = R.renderBufferDirect;
   R.renderBufferDirect = function (cam, cena, geo, mat, obj, grupo) {
-    const U = obj.userData; if (U.emLote || (U.soSombra && cena !== null)) return;      // desenhado pelo lote · malha que só existe para a sombra
+    const U = obj.userData; if (U.emLote || (U.soSombra && cena !== null && !PERF.prepasse)) return;      // desenhado pelo lote · malha da sombra, que na cena só serve de passe de profundidade
+    if (U.folha) { const c = obj.count; obj.count = cena === null ? U.sombra : U.vistos; try { if (obj.count) o.call(this, cam, cena, geo, mat, obj, grupo); } finally { obj.count = c; } return; }
     if (U.lote) { const c = obj.count; if (cena === null) obj.count = U.perto; try { if (obj.count) o.call(this, cam, cena, geo, mat, obj, grupo); } finally { obj.count = c; } return; }
     const B = PERF.corte && !grupo && geo.userData.blocos; if (!B) return o.call(this, cam, cena, geo, mat, obj, grupo);
     const n = faixas(B, cam, cena === null); if (!n) return; const full = geo.index.count; ATIVO = n !== full;
@@ -80,7 +83,7 @@ PERF.sombra = (raiz, on) => {
     const P = new Float32Array(vc * 3), I = vc > 65535 ? new Uint32Array(ic) : new Uint16Array(ic); let v = 0, k = 0;
     Q.forEach(m => { const g = m.geometry, X = g.index.array; P.set(g.attributes.position.array, v * 3); util(m).forEach(([a, n]) => { for (let i = a; i < a + n; i++) I[k++] = X[i] + v; }); v += g.attributes.position.count; });
     const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setIndex(new T.BufferAttribute(I, 1)); PERF.blocos(g, null, 8); g.computeBoundingSphere(); g.computeBoundingBox();
-    const m = new T.Mesh(g, new T.MeshBasicMaterial({ side: lado })); m.userData.soSombra = m.userData.noRay = true; m.raycast = () => { }; m.frustumCulled = false; m.receiveShadow = false; raiz.add(m); SOMB.push(m);
+    const m = new T.Mesh(g, new T.MeshBasicMaterial({ side: lado, colorWrite: false, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 })); m.renderOrder = -100; m.userData.soSombra = m.userData.noRay = true; m.raycast = () => { }; m.frustumCulled = false; m.receiveShadow = false; raiz.add(m); SOMB.push(m);
   }
   L.forEach(m => { if (!m.material.alphaTest) m.castShadow = false; }); SOMB.forEach(m => { m.castShadow = true; });
 };
@@ -110,6 +113,31 @@ PERF.encheLotes = (cena, cam) => {
       if (perto && p < n) { A.copyWithin(n * 16, p * 16, p * 16 + 16); A.set(o.matrixWorld.elements, p * 16); p++; } else { A.set(o.matrixWorld.elements, n * 16); if (perto) p++; } n++;
     }
     I.count = n; I.userData.perto = p; if (n) { I.instanceMatrix.updateRange.offset = 0; I.instanceMatrix.updateRange.count = n * 16; I.instanceMatrix.needsUpdate = true; }
+  }
+};
+
+/* ================= folhagem =================
+   Malhas instanciadas paradas (copas, moitas, capim): a cada vista, só as que a câmera vê, de perto para longe; depois delas, as que só
+   importam para a sombra. Refeito quando a câmera anda 40 cm ou gira ~3 graus, com folga na borda. */
+const FOLHAS = []; let FK = new Float32Array(4096), FI = new Int32Array(4096);
+PERF.soltaFolhas = () => { FOLHAS.length = 0; };
+PERF.folhagem = I => {
+  if (!PERF.folhas || I.count < 3) return; const g = I.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const n = I.count, C = new Float32Array(n * 4); if (n > FK.length) { FK = new Float32Array(n); FI = new Int32Array(n); }
+  for (let i = 0; i < n; i++) { pm.fromArray(I.instanceMatrix.array, i * 16); sph.copy(g.boundingSphere).applyMatrix4(pm); C[i * 4] = sph.center.x; C[i * 4 + 1] = sph.center.y; C[i * 4 + 2] = sph.center.z; C[i * 4 + 3] = sph.radius; }
+  I.userData.folha = { n, C, M: I.instanceMatrix.array.slice(), K: I.instanceColor ? I.instanceColor.array.slice() : null }; I.userData.vistos = I.userData.sombra = n; I.instanceMatrix.setUsage(T.DynamicDrawUsage); if (I.instanceColor) I.instanceColor.setUsage(T.DynamicDrawUsage); FOLHAS.push(I);
+};
+const fcam = { p: T ? new T.Vector3() : null, q: T ? new T.Quaternion() : null, fov: 0, asp: 0, n: -1, hi: null }, fp = T ? new T.Vector3() : null, fq = T ? new T.Quaternion() : null, fs = T ? new T.Vector3() : null;
+PERF.encheFolhas = cam => {
+  if (!FOLHAS.length) return; const e = cam.matrixWorld.elements; cam.matrixWorld.decompose(fp, fq, fs); const hi = GFX.hi();
+  if (fcam.n === FOLHAS.length && fcam.hi === hi && fcam.fov === cam.fov && fcam.asp === cam.aspect && fcam.p.distanceToSquared(fp) < .16 && Math.abs(fcam.q.dot(fq)) > .9996) return;
+  fcam.p.copy(fp); fcam.q.copy(fq); fcam.fov = cam.fov; fcam.asp = cam.aspect; fcam.n = FOLHAS.length; fcam.hi = hi; const P = planos(cam).p;
+  for (const I of FOLHAS) {
+    const F = I.userData.folha, C = F.C, A = I.instanceMatrix.array, K = I.instanceColor && I.instanceColor.array; let n = 0, m = F.n;
+    for (let i = 0, k = 0; i < F.n; i++, k += 4) { const x = C[k], y = C[k + 1], z = C[k + 2], d = Math.hypot(x - e[12], y - e[13], z - e[14]), r = C[k + 3] + .45 + d * .06; let v = true; for (let q = 0; q < 24; q += 4) if (P[q] * x + P[q + 1] * y + P[q + 2] * z + P[q + 3] < -r) { v = false; break; }
+      if (v) { let j = n++; while (j > 0 && FK[j - 1] > d) { FK[j] = FK[j - 1]; FI[j] = FI[j - 1]; j--; } FK[j] = d; FI[j] = i; } else if (hi && I.castShadow && d < 55) FI[--m] = i; }
+    let t = n; for (let j = m; j < F.n; j++) FI[t++] = FI[j];
+    for (let j = 0; j < t; j++) { const i = FI[j]; for (let q = 0; q < 16; q++) A[j * 16 + q] = F.M[i * 16 + q]; if (K) { K[j * 3] = F.K[i * 3]; K[j * 3 + 1] = F.K[i * 3 + 1]; K[j * 3 + 2] = F.K[i * 3 + 2]; } }
+    I.userData.vistos = n; I.userData.sombra = t; if (!t) continue; I.instanceMatrix.updateRange.count = t * 16; I.instanceMatrix.needsUpdate = true; if (K) { I.instanceColor.updateRange.count = t * 3; I.instanceColor.needsUpdate = true; }
   }
 };
 
