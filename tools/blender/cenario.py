@@ -456,7 +456,7 @@ def carro(nome, pic=False):
         W, b, z0 = interp(LARG, y), interp(BELT, y), interp(BASE, y); h = b - z0; cr = .035 if y > .9 or y < -1.1 else .01
         S = [(.80, 0), (.955, .05), (.99, .16), (1.0, .38), (1.0, .60), (.985, .76), (.955, .885), (.90, .965), (.80, 1.0)]; P = [(W * a, z0 + h * t) for a, t in S] + [(W * .5, b + cr * .8), (0, b + cr)]
         An.append([Vector((x, y, z)) for x, z in P] + [Vector((-x, y, z)) for x, z in P[-2::-1]])
-    m.loft(An, 'pintura'); casca = len(m.parts) - 1
+    m.loft(An, 'pintura_carro'); casca = len(m.parts) - 1
     def corte(c):
         for y in (-Wy, Wy): c.cyl(.405, 2.4, (0, y, .33), 'aco', axis='x', seg=28)
         if pic: c.box((1.46, 1.36, .5), (0, -1.28, 1.13), 'aco')
@@ -471,13 +471,13 @@ def carro(nome, pic=False):
     G = ([(1.02, .765, -.53, .98), (1.15, .725, -.50, .80), (1.3, .675, -.465, .60), (1.42, .635, -.44, .44), (1.50, .59, -.40, .32), (1.535, .50, -.32, .22), (1.55, .30, -.16, .08)] if pic else [(.965, .765, -1.28, 1.02), (1.08, .735, -1.13, .83), (1.2, .695, -.98, .65), (1.31, .655, -.84, .48), (1.39, .61, -.73, .34), (1.43, .52, -.60, .22), (1.447, .30, -.38, .02)])
     def anel(z, hw, y0, y1, e=0, n=4): r = min(.13, hw * .4); return [Vector((x, y + (y0 + y1) / 2, z + e - .012 * 0)) for x, y in aro(hw * 2 + e * 2, y1 - y0 + e * 2, r, n=n)]
     m.loft([anel(*g) for g in G], 'vidro_carro'); T0 = 3 if not pic else 3
-    m.loft([anel(*g, e=.012) for g in G[T0:]], 'pintura')
+    m.loft([anel(*g, e=.012) for g in G[T0:]], 'pintura_carro')
     def q(z, k):       # canto da cabine na altura z: (x, y de trás ou da frente)
         for a, b in zip(G, G[1:]):
             if z <= b[0]: t = (z - a[0]) / (b[0] - a[0]); return a[1] + (b[1] - a[1]) * t, a[k] + (b[k] - a[k]) * t
     zs = [G[0][0], (G[0][0] + G[3][0]) / 2, G[3][0] + .02]
     for sx in (-1, 1):
-        for k, w, c in ((3, .075, 'pintura'), (2, .13 if pic else .20, 'pintura')):     # coluna da frente e de trás
+        for k, w, c in ((3, .075, 'pintura_carro'), (2, .13 if pic else .20, 'pintura_carro')):     # coluna da frente e de trás
             s_ = -1 if k == 3 else 1; m.band([(sx * (q(z, k)[0] - .012), q(z, k)[1] + s_ * (w / 2 + .012), z) for z in zs], w, .03, c, side=(0, 1, 0)); m.band([(sx * (q(z, k)[0] - .045), q(z, k)[1] - s_ * .006, z) for z in zs], .11, .03, c, side=(1, 0, 0))
         if not pic: m.band([(sx * (q(z, 3)[0] + .001), -.12, z) for z in zs], .085, .012, 'paralamas_p', side=(0, 1, 0))
         y0, y1 = (-.36, .72) if pic else (-1.02, .74); zc = interp(BELT, 0); m.band([(sx * .79, y0, zc + .008), (sx * .79, y1, zc + .008)], .02, .02, 'paralamas_p', side=(0, 0, 1))         # borracha da janela
@@ -494,22 +494,22 @@ def carro(nome, pic=False):
                 h = t.ray_cast(Vector((sx * 1.5, v.co.y, v.co.z)), Vector((-sx, 0, 0)))
                 if h[0] is not None: v.co.x = h[0].x + sx * (abs(v.co.x) - .87) * .4
         for y in ((-.25,) if pic else (.02, -.78)): m.box((.022, .15, .026), (sx * .872, y, .84), 'paralamas_p', bevel=.008)
-        m.box((.05, 1.75, .09), (sx * .855, 0, .30), 'paralamas_p', bevel=.02); m.soft((.10, .13, .13), (sx * .94, .72, 1.05), 'pintura', r=.04, n=(3, 3, 3), bulge=.004); m.box((.09, .05, .03), (sx * .87, .73, 1.0), 'paralamas_p', bevel=.008)
+        m.box((.05, 1.75, .09), (sx * .855, 0, .30), 'paralamas_p', bevel=.02); m.soft((.10, .13, .13), (sx * .94, .72, 1.05), 'pintura_carro', r=.04, n=(3, 3, 3), bulge=.004); m.box((.09, .05, .03), (sx * .87, .73, 1.0), 'paralamas_p', bevel=.008)
         with m.m('hi'): m.box((.08, .006, .095), (sx * .94, .652, 1.05), 'cromado', bevel=.01)
         # arcos das rodas
-        for y in (-Wy, Wy): m.tube([(sx * .866, y + .412 * math.cos(a), .33 + .412 * math.sin(a)) for a in [math.radians(-4 + i * 188 / 12) for i in range(13)]], .02, 'paralamas_p' if pic else 'pintura', seg=6)
+        for y in (-Wy, Wy): m.tube([(sx * .866, y + .412 * math.cos(a), .33 + .412 * math.sin(a)) for a in [math.radians(-4 + i * 188 / 12) for i in range(13)]], .02, 'paralamas_p' if pic else 'pintura_carro', seg=6)
         # farol e lanterna
-        k = len(m.parts); m.soft((.36, .10, .15), (sx * .54, 2.04, .665), 'lente', r=.035, n=(4, 2, 3), bulge=.006); m.warp(k, lambda x, y, z: (x, y - 1.0 * max(0, abs(x) - .42) ** 1.7, z + .02 * (abs(x) - .54)))
-        with m.m('hi'): m.cyl(.045, .02, (sx * .48, 2.09, .665), 'cromado', axis='y', seg=20); m.box((.05, .02, .10), (sx * .66, 2.05, .665), 'lente_amb', bevel=.01)
-        k = len(m.parts); m.soft((.15 if pic else .34, .09, .26 if pic else .15), (sx * (.70 if pic else .57), -2.045, .82 if pic else .76), 'lente_verm', r=.03, n=(4, 2, 3), bulge=.005); m.warp(k, lambda x, y, z: (x, y + 1.0 * max(0, abs(x) - .45) ** 1.7 * .8, z))
-        with m.m('hi'): m.box((.10, .012, .045), (sx * (.70 if pic else .52), -2.094, .74), 'remendo', bevel=.004)
-        m.cyl(.045, .02, (sx * .6, 2.115, .42), 'lente', axis='y', seg=12)
+        k = len(m.parts); m.soft((.36, .10, .15), (sx * .54, 2.092, .665), 'lente', r=.035, n=(4, 2, 3), bulge=.006); m.warp(k, lambda x, y, z: (x, y - 1.0 * max(0, abs(x) - .42) ** 1.7, z + .02 * (abs(x) - .54)))
+        with m.m('hi'): m.cyl(.045, .02, (sx * .48, 2.138, .665), 'cromado', axis='y', seg=20); m.box((.05, .02, .10), (sx * .66, 2.10, .665), 'lente_amb', bevel=.01)
+        k = len(m.parts); m.soft((.15 if pic else .34, .09, .26 if pic else .15), (sx * (.70 if pic else .57), -2.10, .82 if pic else .76), 'lente_verm', r=.03, n=(4, 2, 3), bulge=.005); m.warp(k, lambda x, y, z: (x, y + 1.0 * max(0, abs(x) - .45) ** 1.7 * .8, z))
+        with m.m('hi'): m.box((.10, .012, .045), (sx * (.70 if pic else .52), -2.152, .74), 'remendo', bevel=.004)
+        m.cyl(.045, .02, (sx * .6, 2.185, .42), 'lente', axis='y', seg=12)
     # para-choques, grade, placas, escapamento, limpador
-    for sy in (1, -1): k = len(m.parts); m.soft((1.66, .15, .24), (0, sy * 2.075, .455), 'paralamas_p' if pic else 'pintura', r=.055, n=(10, 2, 3), bulge=.004); m.warp(k, lambda x, y, z, sy=sy: (x, y - sy * .20 * (abs(x) / .83) ** 3, z)); m.box((1.2, .03, .06), (0, sy * 2.148, .42), 'paralamas_p', bevel=.01)
-    m.box((.66, .05, .13), (0, 2.07, .665), 'interior', bevel=.02)
-    with m.m('hi'): [m.box((.64, .012, .011), (0, 2.098, .615 + k * .025), 'cromado' if k in (0, 4) else 'paralamas_p') for k in range(5)]; m.cyl(.04, .012, (0, 2.102, .665), 'cromado', axis='y', seg=24)
-    for sy, t in ((1, 'ARN 2C26'), (-1, 'ARN 2C26')): m.box((.40, .012, .13), (0, sy * (2.158 if sy > 0 else 2.162), .50 if sy > 0 else .56), 'remendo'); m.texto(t, .085, (0, sy * 2.169, .492 if sy > 0 else .552), (90, 0, 180 if sy > 0 else 0), 'estencil_p', .0008)
-    m.tube([(-.5, -1.9, .3), (-.5, -2.17, .29)], .026, 'escap', seg=8); m.box((1.3, 3.6, .1), (0, 0, .27), 'interior')
+    for sy in (1, -1): k = len(m.parts); m.soft((1.66, .15, .24), (0, sy * 2.125, .455), 'paralamas_p' if pic else 'pintura_carro', r=.055, n=(10, 2, 3), bulge=.004); m.warp(k, lambda x, y, z, sy=sy: (x, y - sy * .20 * (abs(x) / .83) ** 3, z)); m.box((1.2, .03, .06), (0, sy * 2.196, .42), 'paralamas_p', bevel=.01)
+    m.box((.66, .05, .13), (0, 2.10, .665), 'interior', bevel=.02)
+    with m.m('hi'): [m.box((.64, .012, .011), (0, 2.128, .615 + k * .025), 'cromado' if k in (0, 4) else 'paralamas_p') for k in range(5)]; m.cyl(.04, .012, (0, 2.134, .665), 'cromado', axis='y', seg=24)
+    for sy, t in ((1, 'ARN 2C26'), (-1, 'ARN 2C26')): m.box((.40, .012, .13), (0, sy * (2.21), .50), 'remendo'); m.texto(t, .085, (0, sy * 2.2175, .492), (90, 0, 180 if sy > 0 else 0), 'estencil_p', .0008)
+    m.tube([(-.5, -1.9, .3), (-.5, -2.2, .29)], .026, 'escap', seg=8); m.box((1.3, 3.6, .1), (0, 0, .27), 'interior')
     for sx in (0, 1): m.tube([(-.45 + sx * .55, .99 - .04 * 0, G[0][0] + .035), (-.05 + sx * .55, .90, G[0][0] + .075)], .008, 'plast_preto', seg=4)
     if pic: m.tube([(-.62, -.62, 1.05), (-.60, -.6, 1.5), (.60, -.6, 1.5), (.62, -.62, 1.05)], .028, 'quadro', seg=8)       # santantônio
     # rodas: pneu, aro de cinco raios, disco

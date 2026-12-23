@@ -38,8 +38,8 @@ MATS = {
     'carbono': ('polimero', 0x1c1e20, .35, 0, 'fibra', .1, 0x4a4c4e, .1), 'casco': ('polimero', 0x33373a, .5, 0, 'grao', .3, 0x6c6e70, .15), 'garrafa': (None, 0x3d5a2a, .12, 0, None, 0, 0, .1), 'pano': ('tecido', 0xc8bb98, .95, 0, 'juta', 0, 0, .35),
     'panob': ('tecido', 0xd6d6d6, .9, 0, 'trama', 0, 0, .1), 'espuma': (None, 0x2a2b2c, .98, 0, 'grao', 0, 0, .2),
 }
-MATS.update({'interior': (None, 0x101112, .9, 0, None, 0, 0, 0), 'paralamas_p': ('polimero', 0x202122, .6, 0, 'grao', .15, 0x4a4a48, .35), 'vidro_carro': (None, 0x14191c, .06, 0, None, 0, 0, .06), 'pelo': (None, 0xcfccc6, .62, 0, 'pelo', 0, 0, .12), 'crina': (None, 0x1b1613, .6, 0, 'pelo', 0, 0, .15), 'casco_c': (None, 0x2a2420, .55, 0, None, 0, 0, .5), 'couro_m': ('borracha', 0x6b432a, .5, 0, 'couro', .3, 0xa07850, .25), 'olho': (None, 0x0a0705, .08, 0, None, 0, 0, 0)})
-TINTAS = ('pintura', 'panob', 'pelo')           # o jogo multiplica pela cor pedida
+MATS.update({'pintura_carro': (None, 0xcfcfcf, .28, 0, None, .12, 0x8d8d8a, .3), 'interior': (None, 0x101112, .9, 0, None, 0, 0, 0), 'paralamas_p': ('polimero', 0x202122, .6, 0, 'grao', .15, 0x4a4a48, .35), 'vidro_carro': (None, 0x14191c, .06, 0, None, 0, 0, .06), 'pelo': (None, 0xcfccc6, .62, 0, 'pelo', 0, 0, .12), 'crina': (None, 0x1b1613, .6, 0, 'pelo', 0, 0, .15), 'casco_c': (None, 0x2a2420, .55, 0, None, 0, 0, .5), 'couro_m': ('borracha', 0x6b432a, .5, 0, 'couro', .3, 0xa07850, .25), 'olho': (None, 0x0a0705, .08, 0, None, 0, 0, 0)})
+TINTAS = ('pintura', 'panob', 'pelo', 'pintura_carro')           # o jogo multiplica pela cor pedida
 
 class Item(Model):
     def __init__(s, nome, atlas='A', dens=600, dist=.004, chao=True, seco=False):
