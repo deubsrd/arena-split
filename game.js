@@ -185,9 +185,9 @@ function mdl(name, x, y, z, ry = 0, tint = null, sx = 1, sy = sx, sz = sx, stat 
   return m;
 }
 // peça do cenário novo (cenario.glb, textura assada): só visual, entra na mesma malha estática do mapa. s = escala [x, y, z] ou número
-function cmdl(name, x, y, z, ry = 0, s = 1, tint = null) {
-  if (!window.CEN || !CEN.tem(name, lowProps())) return false;
-  CEN.pecas([[name, null]], tint, lowProps()).forEach(m => { m.position.set(x, y, z); m.rotation.y = ry; if (Array.isArray(s)) m.scale.set(s[0], s[1], s[2]); else m.scale.setScalar(s); MAPG.add(m); STATIC.push(m); });
+function cmdl(name, x, y, z, ry = 0, s = 1, tint = null, lv = lowProps()) {
+  if (!window.CEN || !CEN.tem(name, lv)) return false;
+  CEN.pecas([[name, null]], tint, lv).forEach(m => { m.position.set(x, y, z); m.rotation.y = ry; if (Array.isArray(s)) m.scale.set(s[0], s[1], s[2]); else m.scale.setScalar(s); MAPG.add(m); STATIC.push(m); });
   return true;
 }
 const CENOK = n => !!(window.CEN && CEN.tem(n, false));
@@ -205,7 +205,7 @@ function sandStack(x, z, w, d, h, y0) {      // fiadas travadas como tijolo: o s
     for (let i = 0; i < k; i++) for (let a = 0; a < across; a++) {
       const half = odd && (i === 0 || i === k - 1), len = half ? sl / 2 : sl, u = -L / 2 + (odd ? (i === 0 ? sl / 4 : i === k - 1 ? L - sl / 4 : i * sl) : (i + .5) * sl), v = -T / 2 + (a + .5) * tw;
       const j = hash2(x + u + r * 3.1, z + v + a * 1.7), px = alongX ? x + u : x + v, pz = alongX ? z + v : z + u;
-      if (saco) { cmdl(j < .5 ? 'c_saco' : 'c_saco2', px, y0 + r * rh - (r ? rh * .10 : 0), pz, (alongX ? 0 : Math.PI / 2) + (j - .5) * .10 + (hash2(pz + r, px) < .5 ? Math.PI : 0), [len / .57 * 1.05, rh / .17 * (1.20 + j * .06), tw / .34 * (1.07 + j * .08)]); continue; }
+      if (saco) { cmdl(j < .5 ? 'c_saco' : 'c_saco2', px, y0 + r * rh - (r ? rh * .10 : 0), pz, (alongX ? 0 : Math.PI / 2) + (j - .5) * .10 + (hash2(pz + r, px) < .5 ? Math.PI : 0), [len / .57 * 1.05, rh / .17 * (1.20 + j * .06), tw / .34 * (1.07 + j * .08)], null, true); continue; }      // centenas de sacos: malha de 135 triângulos em todos os níveis, o relevo vem da textura
       mdl('Lp_sandbag', px, y0 + r * rh - (r ? rh * .12 : 0), pz, (alongX ? 0 : Math.PI / 2) + (j - .5) * .09, null, len / .62 * 1.16, rh / .2 * (1.24 + j * .06), tw / .32 * (1.1 + j * .08));
     }
   }
