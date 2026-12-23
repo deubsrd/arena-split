@@ -3081,7 +3081,8 @@ addEventListener('mousemove', e => {
 });
 document.addEventListener('visibilitychange', () => { for (const k in KEYS) KEYS[k] = false; LOCAL.f = false; LOCAL.ah = false; });
 addEventListener('wheel', e => { if (inGame() && document.pointerLockElement === cv) LOCAL.ctr.s++; }, { passive: true });
-document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== cv) { LOCAL.f = false; for (const k in KEYS) if (/^Arrow/.test(k)) KEYS[k] = false; if (inGame() && !TOUCH) openPause(); } });
+document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement !== cv) { LOCAL.f = false; for (const k in KEYS) if (/^Arrow/.test(k)) KEYS[k] = false; const me = H[ME]; if (me && me.active && !me.alive) return;      // morreu: o mouse foi solto para escolher o kit, não é pausa
+  if (inGame() && !TOUCH) openPause(); } });
 
 /* --- toque (celular) --- */
 const TBTN = [ // id, rótulo, x, y (fração), tamanho px, papel
@@ -3611,14 +3612,16 @@ $('pbtn').onclick = openPause;
 $('pok').onclick = () => { LOCAL.aa = +$('aa').value; if ($('af')) LOCAL.af = $('af').checked; if ($('corporal')) LOCAL.corporal = $('corporal').checked; LOCAL.sens = +$('sens').value; LOCAL.msens = +$('msens').value; LOCAL.adsS = +$('adsS').value; LOCAL.inv = $('inv').checked; LOCAL.vibOn = $('vibOn').checked; LOCAL.adsHold = $('adsHold').checked; saveCtl(); closePause(); if (!TOUCH) { try { const r = renderer.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (_) { } } };
 /* escolha de kit ao morrer */
 let deadShown = false;
+function prende() { const cv = renderer.domElement; if (TOUCH || ROLE === 'tv' || document.pointerLockElement === cv || $('pause').classList.contains('on')) return; try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (_) { } }
 function deadUI() {
   const me = H[ME], show = (state === 'play') && me && me.active && !me.alive;
   if (show !== deadShown) {
     deadShown = show; $('dkits').classList.toggle('on', show);
     if (show) { if (document.pointerLockElement) document.exitPointerLock(); $('dkits').innerHTML = '<b>KIT PARA RENASCER</b>' + PROF.kits.map((k, i) => `<button data-k="${i}" class="${i === me.kitI ? 'sel' : ''}">${esc(k.nome)}<small>${WEAP[k.pri.id].name} · ${WEAP[k.sec.id].name}</small></button>`).join(''); }
+    else if (state === 'play' && me && me.alive) prende();      // renasceu: a mira volta sozinha; se o navegador recusar, um clique na tela resolve
   }
 }
-$('dkits').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.k; sendKit(i); $('dkits').querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b)); });
+$('dkits').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; const i = +b.dataset.k; sendKit(i); $('dkits').querySelectorAll('button').forEach(x => x.classList.toggle('sel', x === b)); prende(); });
 setInterval(deadUI, 200);
 buildMenu(); scr('menu');
 
