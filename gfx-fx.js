@@ -36,8 +36,8 @@ function atlas(S) {
     else if (q === 6) { d = Math.exp(-r * r * 5) * edge; h = Math.exp(-r * r * 26); }
     else if (q === 7) { d = Math.exp(-x * x * 26) * (1 - sst(.55, 1, Math.abs(y))); h = Math.exp(-x * x * 90); }
     else if (q < 12) {      // clarão: línguas irregulares de gás em volta do cano, nunca pontas iguais
-      const c = Math.cos(an) * 1.5 + 7, s = Math.sin(an) * 1.5 + 7, a = fbm(c * 1.7, s * 1.7, q * 41, 3), rad = .2 + .85 * Math.pow(sst(.32, .78, a), 1.4), n = fbm(x * 3.2 + 6, y * 3.2 + 6, q * 13, 4);
-      d = Math.exp(-Math.pow(r / rad, 1.7) * 2.1) * (.35 + 1.15 * n) * edge; h = Math.exp(-r * r * 16) + d * d * .25; }
+      const wx = x + (fbm(x * 2.2 + 4, y * 2.2 + 4, q * 53, 3) - .5) * 1.1, wy = y + (fbm(x * 2.2 + 8, y * 2.2 + 8, q * 59, 3) - .5) * 1.1, wr = Math.hypot(wx, wy), wa = Math.atan2(wy, wx), a = fbm(Math.cos(wa) + 7, Math.sin(wa) + 7, q * 41, 2), rad = .3 + .62 * sst(.36, .7, a), n = fbm(x * 4 + 6, y * 4 + 6, q * 13, 4);
+      d = Math.exp(-Math.pow(wr / rad, 2) * 2.2) * sst(.12, .62, n + .5 * Math.exp(-r * r * 9)) * edge; d = Math.max(d, Math.exp(-r * r * 22) * .9); h = Math.exp(-r * r * 16) + d * d * .25; }
     else if (q < 14) {      // jato para a frente: base estreita, corpo rasgado
       const t = (y + 1) / 2, w = .1 + .5 * Math.sqrt(t) * (1.05 - t * .55), n = fbm(x * 3 + 4, t * 5 + 2, q * 19), la = Math.abs(x) / w + (n - .5) * 1.5;
       d = sst(1.05, .1, la) * sst(0, .05, t) * Math.pow(1 - t, 1.15) * (.5 + n); h = Math.exp(-t * 5) * sst(1, .1, Math.abs(x) / w); }
@@ -52,7 +52,7 @@ function marcas(S) {
   const W = S * 4, H = S * 2, D = new Uint8Array(W * H * 4);
   for (let q = 0; q < 6; q++) for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
     const x = (i + .5) / S * 2 - 1, y = (j + .5) / S * 2 - 1, r = Math.hypot(x, y), an = Math.atan2(y, x), ca = Math.cos(an) * 2 + 9, sa = Math.sin(an) * 2 + 9, nr = fbm(ca, sa, q * 29, 3), n = fbm(x * 6 + 5, y * 6 + 5, q * 37); let c = [0, 0, 0], a = 0;
-    if (q === 0) { const cr = .3 + .55 * nr, bur = sst(.2, .12, r), lasca = sst(cr, cr * .72, r), rach = sst(.035, .0, Math.abs(((an * 1.5 + nr * 3) % 1.57) - .78) * r) * sst(.95, .4, r) * .5, g = .3 + .3 * n + .12 * (y - x); c = [g, g * .97, g * .92]; a = lasca * .85; if (rach > a) { c = [.05, .05, .05]; a = rach; } c = c.map(v => v * (1 - bur) + .008 * bur); a = Math.max(a, bur, sst(1, .2, r) * .22); }
+    if (q === 0) { const cr = .3 + .55 * nr, bur = sst(.26, .15, r), lasca = sst(cr, cr * .72, r), rach = sst(.035, .0, Math.abs(((an * 1.5 + nr * 3) % 1.57) - .78) * r) * sst(.95, .4, r) * .5, g = .42 + .34 * n + .16 * (y - x); c = [g, g * .97, g * .92]; a = lasca * .85; if (rach > a) { c = [.05, .05, .05]; a = rach; } c = c.map(v => v * (1 - bur) + .008 * bur); a = Math.max(a, bur, sst(1, .2, r) * .22); }
     else if (q === 1) { const bur = sst(.27, .2, r), aro = sst(.42, .34, r) * (1 - bur), g = .16 + .4 * sst(-.3, .35, y - x * .4) + .2 * (n - .5); c = [g, g, g * 1.02]; a = aro * .95; const su = sst(1, .3, r) * .55 * (.5 + n); if (a < su) { c = [.02, .02, .02]; a = su; } c = c.map(v => v * (1 - bur) + .004 * bur); a = Math.max(a, bur); }
     else if (q === 2) { const rx = Math.hypot(x * 1.7, y * .75), k = .25 + .5 * fbm(x * 9 + 3, y * 1.2 + 3, 71, 3), bur = sst(.2, .12, rx), las = sst(k + .12, k * .6, rx); c = [.52, .36, .2].map(v => v * (.55 + .7 * n)); a = las * .85; c = c.map(v => v * (1 - bur) + .008 * bur); a = Math.max(a, bur, sst(.9, .2, r) * .2); }
     else if (q === 3) { const k = .45 + .45 * nr; c = [.05, .038, .026].map(v => v * (.6 + n)); a = sst(k, k * .2, r) * .75; }
@@ -105,7 +105,8 @@ const LZ = [1, 1, 1], ESC = [1, 1, 1];
 FX.coberto = (x, y, z) => { const O = C.OBS; for (let i = 0; i < O.length; i++) { const o = O[i]; if (!o.off && x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1 && o.b > y + 1.5) return true; } return false; };
 function luz(x, y, z) {
   const h = C.hemi, s = C.sun, dentro = FX.coberto(x, y, z), F = GFX.uniforms.gFloor.value, k = dentro ? .12 : 1, m = dentro ? .55 : 0;
-  LZ[0] = (h.color.r * .85 + s.color.r * .3) * k + F.x * m; LZ[1] = (h.color.g * .85 + s.color.g * .3) * k + F.y * m; LZ[2] = (h.color.b * .85 + s.color.b * .3) * k + F.z * m; return LZ;
+  LZ[0] = (h.color.r * .85 + s.color.r * .55) * k + F.x * m; LZ[1] = (h.color.g * .85 + s.color.g * .55) * k + F.y * m; LZ[2] = (h.color.b * .85 + s.color.b * .55) * k + F.z * m;
+  const c = LZ[0] * .3 + LZ[1] * .59 + LZ[2] * .11; for (let i = 0; i < 3; i++) LZ[i] = LZ[i] * .3 + c * .7; return LZ;      // poeira espalha luz de todo lado: quase sem a cor do céu
 }
 // brilho próprio: divide pela exposição do mapa, para o fogo ter a mesma força de dia e de noite
 const br = k => k / Math.max(.3, GFX.exposure);
@@ -177,11 +178,11 @@ FX.impacto = (pt, col) => {
   const S = superficie(pt);
   if (!S.achou) { faiscas(pt, _n, q(6), 3.4); brilho(pt, .14, .04, 2); return; }       // barril, drone, objeto móvel: metal, sem marca (ela ficaria no ar)
   const n = _n.copy(S.n), t = S.k, c = COR[t] || COR[0];
-  if (t === 1) { faiscas(pt, n, q(8), 4.2); brilho(pt, .16, .045, 2.2); poeira(pt, n, c, LZ2, 1, .28, .22, .5, .45); FX.marca(pt, n, 1, .075 + R() * .02, LZ2); }
-  else if (t === 2) { poeira(pt, n, c, LZ2, q(2), .42, .34, 1, .55); graos(pt, n, [.45, .3, .16], LZ2, q(5), .028, 2.4); FX.marca(pt, n, 2, .13 + R() * .05, LZ2); }
-  else if (t === 3 || t === 5) { poeira(pt, n, c, LZ2, q(3), .6, t === 5 ? .6 : .5, 1.5, .7); graos(pt, n, c, LZ2, q(6), .032, 3); if (n.y > .7) { const w = nova(); w.x = pt.x; w.y = pt.y + .16; w.z = pt.z; w.s0 = .22; w.s1 = .62; w.vy = .5; w.vida = .3; w.a = .75; w.q = 14; cor(c, LZ2); emite(); } FX.marca(pt, n, 3, .13 + R() * .06, LZ2); }
+  if (t === 1) { faiscas(pt, n, q(8), 4.2); brilho(pt, .16, .045, 2.2); poeira(pt, n, c, LZ2, 1, .28, .22, .5, .45); FX.marca(pt, n, 1, .11 + R() * .03, LZ2); }
+  else if (t === 2) { poeira(pt, n, c, LZ2, q(2), .42, .34, 1, .55); graos(pt, n, [.45, .3, .16], LZ2, q(5), .028, 2.4); FX.marca(pt, n, 2, .18 + R() * .07, LZ2); }
+  else if (t === 3 || t === 5) { poeira(pt, n, c, LZ2, q(3), .6, t === 5 ? .6 : .5, 1.5, .7); graos(pt, n, c, LZ2, q(6), .032, 3); if (n.y > .7) { const w = nova(); w.x = pt.x; w.y = pt.y + .16; w.z = pt.z; w.s0 = .22; w.s1 = .62; w.vy = .5; w.vida = .3; w.a = .75; w.q = 14; cor(c, LZ2); emite(); } FX.marca(pt, n, 3, .18 + R() * .08, LZ2); }
   else if (t === 4) { graos(pt, n, [.8, .9, .95], LZ2, q(7), .024, 2.8); FX.marca(pt, n, 4, .3 + R() * .1, LZ2); }
-  else { poeira(pt, n, c, LZ2, q(3), .55, .42, 1.3, .65); graos(pt, n, [.42, .4, .37], LZ2, q(5), .024, 2.8); if (R() < .25) faiscas(pt, n, 2, 2.6, .14); FX.marca(pt, n, 0, .12 + R() * .06, LZ2); }
+  else { poeira(pt, n, c, LZ2, q(3), .55, .42, 1.3, .65); graos(pt, n, [.42, .4, .37], LZ2, q(5), .024, 2.8); if (R() < .25) faiscas(pt, n, 2, 2.6, .14); FX.marca(pt, n, 0, .19 + R() * .09, LZ2); }
 };
 const LZ2 = [1, 1, 1];
 
@@ -219,8 +220,8 @@ FX.estilhacos = (pos, n, hex, vel, tam) => {
   if (!C) return; for (let i = 0; i < n; i++) { const d = EST[ei++ % EST.length]; d.p.set(pos.x + rs(.3), pos.y + R() * .5, pos.z + rs(.3)); d.v.set(rs(.5) * vel, R() * vel * .8 + 2, rs(.5) * vel); d.w.set(rs(6), rs(6), rs(6)); d.r.set(R() * 6, R() * 6, R() * 6); d.c.setHex(hex).multiplyScalar(.7 + R() * .5); d.s.set(tam[0] * (.5 + R()), tam[1] * (.5 + R()), tam[2] * (.5 + R())); d.t = 3 + R() * 1.5; d.para = false; }
 };
 const LAT = new T.Color(0xc99a4a), VERM = new T.Color(0x9c2a1c);
-// geo: 0 pistola · 1 fuzil · 2 cartucho. Medidas reais aumentadas em 1/4 para se ver na tela do celular
-const CART = [[.012, .024], [.012, .055], [.024, .076]];
+// geo: 0 pistola · 1 fuzil · 2 cartucho. Medidas reais aproximadas (diâmetro, comprimento)
+const CART = [[.0098, .019], [.0098, .045], [.02, .062]];
 function capsula(x, y, z, vx, vy, vz, tipo) {
   const d = CAP[ci++ % CAP.length]; d.p.set(x, y, z); d.v.set(vx, vy, vz); d.w.set(rs(22), rs(10), rs(22)); d.r.set(1.57, 0, 0); d.s.set(CART[tipo][0], CART[tipo][1], CART[tipo][0]); d.c.copy(tipo === 2 ? VERM : LAT); d.t = 4; d.para = false; d.som = true; d.ch = C.groundAt(x + vx * .45, y, z + vz * .45) + CART[tipo][0] * .5;
 }
@@ -267,7 +268,7 @@ const FORCA = { pistol: .8, revolver: 1.15, smg: .75, vetor: .7, mpistol: .75, d
 FX.acende = (f, p, a, meu, W) => {
   const d = f.userData, n = p.tiroN || 0, id = W && W.id || p.cur, k = FORCA[id] === undefined ? 1 : FORCA[id], lig = p.flashT > 0 && k > 0; f.visible = lig; if (!lig) { d.n = n; return; }
   if (d.n !== n || d.n < 0) { d.n = n; d.giro = R() * 6.28; d.q0 = R() * 4 | 0; d.q1 = R() * 2 | 0; d.sorte = .8 + R() * .45; }
-  const sil = W && W.silent ? .22 : 1; d.tam = d.s * d.sorte * k * (.5 + .5 * sil) * (1 - a * .5); d.jato = meu ? 1.5 - .6 * a : 1.7; d.forca = clamp(p.flashT / .03, .35, 1) * (1 - a * .4) * sil * br(1.15); d.furo = meu ? .035 + a * .03 : 0;
+  const sil = W && W.silent ? .22 : 1; d.tam = d.s * d.sorte * k * (.5 + .5 * sil) * (meu ? 1.7 - .55 * a : 1.25); d.jato = meu ? 1.3 - .5 * a : 1.7; d.forca = clamp(p.flashT / .03, .35, 1) * (1 - a * .35) * sil * br(1.5); d.furo = meu ? .04 + a * .015 : 0;
 };
 const _w = new V3(), _d = new V3(), _l = new V3();
 // uma vez por tiro: fumaça da boca, luz do clarão e cápsula
@@ -278,7 +279,7 @@ FX.disparo = (p, arma, meu, W, a) => {
   for (let i = 0; i < (Q > .9 ? 2 : 1); i++) { const w = nova(), v = 1.4 + R() * 1.6; w.x = _w.x + _d.x * .1; w.y = _w.y + _d.y * .1; w.z = _w.z + _d.z * .1; w.vx = _d.x * v + rs(.2); w.vy = _d.y * v + .3 + R() * .2; w.vz = _d.z * v + rs(.2); w.s0 = .06; w.s1 = (.3 + R() * .2) * (.7 + k * .4); w.rot = R() * 6.28; w.vr = rs(1); w.vida = .35 + R() * .35; w.a = al * (.6 + k * .5); w.q = R() * 4 | 0; w.arr = 4; w.fura = meu ? 1 : 0; w.ent = .03; cor([.72, .72, .74], l); emite(); }
   if (k > 0 && !(W && W.silent) && C.luzTiro) C.luzTiro(_w, k * (meu ? 1 : .7));
   if (SEMCAP[id]) return; const M = C.meta ? C.meta(id) : null, z = M && M.gr ? -(M.gr[0] + .1) : -.08, dx = M && M.dx ? M.dx * (n % 2 ? 1 : -1) : 0; _l.set(dx + .022, M ? (M.bz || 0) + .012 : .02, z).applyMatrix4(arma.matrixWorld);
-  _d.set(1, 0, 0).transformDirection(arma.matrixWorld); const v = 1.7 + R() * .9, t = CARTT[id] === undefined ? 1 : CARTT[id]; capsula(_l.x, _l.y, _l.z, _d.x * v + p.vel.x + rs(.25), 1.2 + R() * .7, _d.z * v + p.vel.y + rs(.25), t);
+  _d.set(1, 0, 0).transformDirection(arma.matrixWorld); const v = 1.9 + R() * .9 + a, t = CARTT[id] === undefined ? 1 : CARTT[id]; capsula(_l.x, _l.y, _l.z, _d.x * v + p.vel.x + rs(.25), (1.2 + R() * .7) * (1 - .8 * a), _d.z * v + p.vel.y + rs(.25), t);
 };
 
 /* ================= sensação da arma: molas =================

@@ -1179,7 +1179,7 @@ function muzzleFor(i, a) {
   }
   return q.gun3 && q.gun3.userData.muzzle ? q.gun3.userData.muzzle.getWorldPosition(_mz) : a;
 }
-function tracer(a, b, who) { EV(['tr', r2(a.x), r2(a.y), r2(a.z), r2(b.x), r2(b.y), r2(b.z), who == null ? -1 : who]); a = muzzleFor(who == null || who < 0 ? null : who, a); const T = tracers[tri++ % tracers.length]; T.who = who; { const q = who == null || who < 0 ? null : AG.find(o => o.i === who); T.arma = q ? q.cur : ''; } const p = T.l.geometry.attributes.position.array; p[0] = a.x; p[1] = a.y; p[2] = a.z; p[3] = b.x; p[4] = b.y; p[5] = b.z; T.l.geometry.attributes.position.needsUpdate = true; T.l.visible = true; T.t = .06; }
+function tracer(a, b, who) { EV(['tr', r2(a.x), r2(a.y), r2(a.z), r2(b.x), r2(b.y), r2(b.z), who == null ? -1 : who]); a = muzzleFor(who == null || who < 0 ? null : who, a); const T = tracers[tri++ % tracers.length]; T.who = who; { const q = who == null || who < 0 ? null : AG.find(o => o.i === who); T.arma = q ? q.cur : ''; } const p = T.l.geometry.attributes.position.array; p[0] = a.x; p[1] = a.y; p[2] = a.z; p[3] = b.x; p[4] = b.y; p[5] = b.z; T.l.geometry.attributes.position.needsUpdate = true; T.l.material.color.setRGB(1, .72, .34).multiplyScalar(3 / Math.max(.3, GFX.exposure)); T.l.visible = true; T.t = .06; }
 // a arma recua no mesmo quadro em que atira: depois de posicionar câmera e arma, o risco é preso de novo à boca que está na tela
 function tracerFix(v) {
   for (const T of tracers) {
