@@ -15,3 +15,9 @@ Quem acrescentar material externo: só CC0 conferida, com nome, endereço de ori
 | Trecho | Origem | Licença |
 |---|---|---|
 | Curva de filme em `gfx-core.js` (`gfxCurve`): polinômio e matriz da AgX, modificados aqui | aproximação mínima da AgX publicada por Benjamin Wrensch, a partir da AgX de Troy Sobotka | MIT |
+
+## Personagens (assets/chars/)
+| Arquivos | Origem | Licença |
+|---|---|---|
+| `rainha`, `nordica`, `morena`, `tanque`, `vareta`, `bigode` (malha, texturas e retratos), `corpo1p`, `npc` | gerados por código em `tools/personagens/` | do projeto |
+| `albuquerque.glb` (rosto escaneado do dono) | `tools/blender/albuquerque.py`; aqui só ganhou `tex/albuquerque_n` e `_r`, gerados por código | do projeto |

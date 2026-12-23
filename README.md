@@ -125,3 +125,8 @@ saco de areia, pneu, cavalo...) são modelados por código no Blender e ficam nu
 de cada peça (aço, polímero, madeira, luva...) e o desgaste da aresta vão no alfa da cor do vértice, gravados por
 `tools/blender/modelos_lib.py`; a tabela de rugosidade e metal fica em `gfx-armas.js`, na mesma ordem. As miras de ferro são peças
 à parte (`i_<arma>`), que somem quando há óptica; a altura da linha de visada é o extra `za` da arma.
+
+## Personagens (v16)
+- `tools/personagens/`: gerador em Python, sem Blender (`sdf.py` motor, `corpos.py` formas, `cores.py` cores, `assar.py` atlas e pesos). `gerar.py [id]` refaz os seis comuns, `corpo1p.py` as pernas e braços da 1ª pessoa, `npcs.py` zumbis, moradores, bonde, refém e cão. Esqueleto, encaixes e animações são copiados do `.glb` existente.
+- `gfx-corpo.js` (`window.CORPO`): material dos personagens, mãos na arma, na escada e na roldana (cinemática inversa) e corpo em 1ª pessoa. As funções estão descritas no topo do arquivo.
+- `tools/testes/chars.html`: vitrine para fotografar personagens e animações fora do jogo.

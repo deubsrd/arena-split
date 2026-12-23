@@ -97,7 +97,9 @@ scene.background = new THREE.Color(SKY);
 scene.fog = new THREE.Fog(SKY, 38, 110);
 const hemi = new THREE.HemisphereLight(0xe8efe4, 0x4b4334, 0.85); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1d6, 0.75); sun.position.set(18, 30, 10); scene.add(sun);
-GFX.init({ renderer, scene, hemi, sun });          // cor linear, céu, ambiente e materiais: ver gfx-core.js
+GFX.init({ renderer, scene, hemi, sun });
+// mãos, pernas em 1ª pessoa e encaixe da arma: ver gfx-corpo.js
+CORPO.init({ scene, camada: i => vmLayer(i), get escadas() { return LADDERS; }, get tirolesas() { return ZIPS; }, metaArma: k => MDL.ok && MDL.o['g_' + k] ? MDL.o['g_' + k].meta : null, alturaDe: p => AS.charById(p.charId).h / 1.8, som: p => { if (ROLE === 'tv' || p.i === ME) sfx('step', .5); } });          // cor linear, céu, ambiente e materiais: ver gfx-core.js
 const boomLight = new THREE.PointLight(0xffa040, 0, 24); boomLight.position.set(0, -10, 0); scene.add(boomLight); boomLight.visible = !LOWGFX;
 
 const TXS = matchMedia('(pointer: coarse)').matches ? 1 : 2;      // no computador as texturas têm o dobro da resolução
@@ -258,7 +260,7 @@ function ladder(x, z, dir, top, y0 = 0) {
   }
   const vx0 = dir[0] === 'x' ? Math.min(x, x + .75 * sgn) : x - .45, vx1 = dir[0] === 'x' ? Math.max(x, x + .75 * sgn) : x + .45;
   const vz0 = dir[0] === 'z' ? Math.min(z, z + .75 * sgn) : z - .45, vz1 = dir[0] === 'z' ? Math.max(z, z + .75 * sgn) : z + .45;
-  LADDERS.push({ x0: vx0, x1: vx1, z0: vz0, z1: vz1, top, y0 });
+  LADDERS.push(Object.defineProperty({ x0: vx0, x1: vx1, z0: vz0, z1: vz1, top, y0 }, 'vis', { value: { x: px, z: pz, nx: dir[0] === 'x' ? sgn : 0, nz: dir[0] === 'z' ? sgn : 0 } }));   // vis: só para desenhar mãos e pés
 }
 const BARG = new THREE.CylinderGeometry(.42, .42, 1.15, 12);
 function barrel(x, z) {
@@ -1694,6 +1696,7 @@ for (let i = 0; i < MAXZ; i++) {
   const hh = new THREE.Mesh(new THREE.SphereGeometry(.26, 8, 6), inv); hh.position.y = 1.66; hh.userData = { z, head: true };
   g.add(hb, hh); RAYOBJ.push(hb, hh);
   g.position.copy(z.pos); g.visible = false; scene.add(g);
+  CORPO.vesteNpc(g, z, 'zumbi' + i % 2, { camisa: [0x5a4636, 0x3c4a5c, 0x6b2f2f, 0x5a5a52, 0x44502e][i % 5], calca: [0x2d2a24, 0x33394a, 0x3a352c][i % 3], pele: [0x8a8f74, 0x7d8a78, 0x948a74][i % 3] });
   ZOMB.push(z);
 }
 let wave = 0, toSpawn = 0, spawnT = 0, interT = 0;
@@ -2641,7 +2644,7 @@ function syncChar(p, dt, viewer) {
   p.char.update(dt, dv > 35);
   if (viewer) p.char.setLod(dv < 14 ? 0 : dv < 32 ? 1 : 2);
   if (p.gun3) { p.gun3.rotation.x = p.pitch * .8; p.gun3.visible = p.alive && !p.zip && p.healT <= 0; if (p.gun3.userData.flash) p.gun3.userData.flash.visible = p.flashT > 0; }
-  syncGun3(p);
+  syncGun3(p); CORPO.terceira(p, dv);
 }
 
 
@@ -3156,16 +3159,16 @@ function syncLocalCam(p, t, dt) {
   const bob = p.alive && p.ground ? Math.sin(p.bob) * (p.sprint ? .06 : .035) : 0;
   p.shake = Math.max(0, Math.min(.6, p.shake) - dt * 1.6);
   const sh = p.shake * p.shake * .6;
-  const roll = p.slideT > 0 ? .06 : p.zip ? Math.sin(t * 9) * .03 : 0;
+  const bl = CORPO.balanco(p), roll = p.slideT > 0 ? .06 : p.zip ? Math.sin(t * 9) * .03 : bl.rolo;
   const DR = p.drone || (ROLE === 'client' && p.droneC);
   if (p.alive && DR) {
     cam.position.set(DR.pos.x - Math.sin(p.yaw) * .34, DR.pos.y - .1, DR.pos.z - Math.cos(p.yaw) * .34); cam.rotation.set(p.pitch, p.yaw, 0);
-    Object.values(p.vm).forEach(v => v.visible = false);
+    Object.values(p.vm).forEach(v => v.visible = false); CORPO.some(p);
     const f = 78; if (Math.abs(cam.fov - f) > .05) { cam.fov += (f - cam.fov) * Math.min(1, dt * 10); cam.updateProjectionMatrix(); }
     return;
   }
   if (p.alive) {
-    cam.position.set(p.pos.x, p.pos.y + p.eyeH + bob, p.pos.z);
+    cam.position.set(p.pos.x + Math.cos(p.yaw) * bl.x, p.pos.y + p.eyeH + bob + bl.y, p.pos.z - Math.sin(p.yaw) * bl.x);
     cam.rotation.set(Math.min(1.5, p.pitch + rec) + (Math.random() - .5) * sh * .2, p.yaw + (Math.random() - .5) * sh * .2, roll + (Math.random() - .5) * sh * .1);
   } else {
     // morto: câmera em 3ª pessoa olhando o corpo
@@ -3188,6 +3191,7 @@ function syncLocalCam(p, t, dt) {
   vm.position.set(vo[0] * (1 - a) + Math.cos(p.bob * .5) * .012 * (1 - a) + run * .05 - ml * .15, vo[1] + (ay - vo[1]) * a + Math.abs(Math.sin(p.bob * .5)) * .012 * (1 - a * .8) - sw - rl - run * .06 - hl - (p.throwT > 0 ? .3 : 0), vo[2] + p.kickBack + a * (.06 + (vm.userData.adsZ || 0)) - ml * .2);
   vm.rotation.set(-rl * 1.5 + p.kickBack * 2 - run * .5, run * .7 + ml * .8, rl * .6);
   vm.visible = p.alive && !(W.scope && a > .7) && !(W.zoom <= 20 && a > .7) && !p.onLadder && !p.zip;
+  CORPO.primeira(p, dt);
   p.hg.visible = p.throwT > .2; if (p.hg.visible) p.hg.position.set(-.17, (window.CEN && CEN.ok ? -.23 : -.25) + (p.throwT - .2), -.5 - (.5 - p.throwT));
   const vf = vm.userData.flash; vf.visible = p.flashT > 0 && vm.visible;
   if (vf.visible) { flashMat.rotation = Math.random() * 6.28; vf.scale.setScalar(vf.userData.s * (.8 + Math.random() * .4) * (1 - a * .6)); }      // mirando: clarão bem menor para não tapar o alvo
@@ -3601,7 +3605,7 @@ function msGun() {
   if (MS.gunKey === key) return; MS.gunKey = key;
   if (MS.gun) MS.C.g.remove(MS.gun);
   const g = gunModel(w.id, AS.partOp('skin', w.skin).c, w, 2); const k = AS.charById(PROF.char).h / 1.8;
-  g.position.set(.1, 1.24 * k, -.42); g.scale.setScalar(.95); MS.C.g.add(g); MS.gun = g;
+  g.position.set(.1, 1.24 * k, -.42); g.scale.setScalar(.95); MS.C.g.add(g); MS.gun = g; MS.gunId = w.id;
 }
 function msFrame(dt) {
   if (!MS.open || !MS.r) return;
@@ -3609,7 +3613,7 @@ function msFrame(dt) {
   if (cv.width !== Math.round(w * Math.min(devicePixelRatio, 2)) || cv.height !== Math.round(h * Math.min(devicePixelRatio, 2))) { MS.r.setPixelRatio(Math.min(devicePixelRatio, 2)); MS.r.setSize(w, h, false); MS.cam.aspect = w / h; MS.cam.updateProjectionMatrix(); }
   const k = AS.charById(PROF.char).h / 1.8;
   MS.cam.position.set(Math.sin(MS.yaw) * -MS.dist, 1.05 * k + (MS.dist < 2 ? .35 : 0), Math.cos(MS.yaw) * -MS.dist); MS.cam.lookAt(0, (MS.dist < 2 ? 1.4 : .95) * k, 0);
-  if (MS.C) { MS.C.update(dt); if (MS.gun) MS.gun.rotation.x = 0; }
+  if (MS.C) { MS.C.update(dt); if (MS.gun) { MS.gun.rotation.x = 0; MS.gun.visible = MS.anim !== 'comemorar'; if (MS.C.esq) CORPO.arma(MS.C, MS.C.esq, MS.gun, 0, MS.anim === 'mirar' ? 1 : 0, MS.gunId, k, MS.gun.visible); } }
   GFX.noOcc(() => MS.r.render(MS.scene, MS.cam));
 }
 function openSoldado() { msInit(); MS.open = true; $('soldado').classList.remove('hide'); msChar(); msRender(); }
@@ -4228,7 +4232,7 @@ function gfxEnv(map) { // ao carregar mapa (map = true refaz a grade de oclusão
   sky.visible = q !== 'baixo'; DN.base = { far: ENV.far }; DN.k = -1;
 }
 function applyGfx(force) {
-  const q = gfxLevel(); if (!force && gfxApplied === q) return; gfxApplied = q; GFX.setLevel(q);
+  const q = gfxLevel(); if (!force && gfxApplied === q) return; gfxApplied = q; GFX.setLevel(q); CORPO.nivel();
   const sh = q === 'alto' || q === 'ultra';
   if (sh !== SHADOWS || force) {
     SHADOWS = sh; renderer.shadowMap.enabled = sh; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -4909,7 +4913,7 @@ function mxBuild() {
   // refém (macacão laranja) e helicóptero de resgate
   const hs = new THREE.Group(), add = (w, h, d, x, y, z, c, p = hs) => { const m = new THREE.Mesh(BOXG, lam({ color: c })); m.scale.set(w, h, d); m.position.set(x, y, z); p.add(m); return m; };
   add(.5, .62, .28, 0, 1.15, 0, 0xff8a1e); add(.3, .3, .3, 0, 1.66, 0, 0xc68e64); add(.42, .85, .24, 0, .42, 0, 0xff8a1e); add(.6, .1, .3, 0, 1.4, .12, 0x222222);
-  hs.visible = false; MAPG.add(hs); MX.hsM = hs;
+  hs.visible = false; MAPG.add(hs); MX.hsM = hs; CORPO.vesteNpc(hs, {}, 'refem');
   const he = new THREE.Group(); add(3.6, 1.5, 1.6, 0, 1.3, 0, 0x3d4a30, he); add(3, .3, .3, -3, 1.6, 0, 0x3d4a30, he); add(.8, 1, 1.4, 1.9, 1.1, 0, 0x6aa0c8, he);
   add(4, .1, .12, -1.5, .1, .7, 0x222222, he); add(4, .1, .12, -1.5, .1, -.7, 0x222222, he);
   const rot = add(7, .04, .25, 0, 2.2, 0, 0x111111, he); he.userData.rot = rot; he.visible = false; MAPG.add(he); MX.heli = he;
@@ -5164,7 +5168,7 @@ function dogModel() {
   const legs = [[-.12, -.3], [.12, -.3], [-.12, .32], [.12, .32]].map(([x, z]) => { const L = new THREE.Group(); L.position.set(x, .5, z); add(.09, .5, .09, 0, -.25, 0, DOGMAT2, L); g.add(L); return L; });
   const vest = add(.38, .2, .5, 0, .72, -.05, lam({ color: 0x2b3a1e }));
   const hb = new THREE.Mesh(new THREE.BoxGeometry(.5, .6, 1.2), new THREE.MeshBasicMaterial({ visible: false })); hb.position.y = .6; g.add(hb); RAYOBJ.push(hb);
-  g.userData = { legs, tail, hb }; scene.add(g); return g;
+  g.userData = { legs, tail, hb }; scene.add(g); CORPO.vesteNpc(g, g.userData, 'cao'); return g;
 }
 function spawnDog(own) {
   let d = DOGS.find(x => !x.on); if (!d) { d = { g: dogModel(), pos: new THREE.Vector3(), vy: 0 }; d.g.userData.hb.userData = { dog: d }; DOGS.push(d); }
@@ -5316,6 +5320,7 @@ for (let i = 0; i < NCIV + NFAC; i++) {
   const hh = new THREE.Mesh(new THREE.SphereGeometry(.24, 8, 6), inv); hh.position.y = 1.66; hh.userData = { npc: n, head: true };
   g.add(hb, hh); RAYOBJ.push(hb, hh);
   g.visible = false; scene.add(g); NPC.push(n);
+  CORPO.vesteNpc(g, n, fac ? 'bonde' : i % 2 ? 'civil_f' : 'civil_m', { camisa: shirt, calca: pants, pele: skin }, B => { if (fac) { const arma = () => { if (!MDL.ok) return setTimeout(arma, 500); CORPO.armaNpc(B, gunModel('ak', 0x1e1f1c), MDL.o.g_ak && MDL.o.g_ak.meta); }; arma(); } });
 }
 const npcOn = () => MAPID === 'favela' && mode !== 'coop';
 const npcNodes = () => (MAPS[MAPID] && MAPS[MAPID].npcNodes) || [];
