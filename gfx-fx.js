@@ -206,8 +206,8 @@ function fogos(dt, L) {      // molotov: labaredas nascem sem parar enquanto o f
 /* cortina de fumaça: tão fechada quanto a regra do jogo (smokeBlocks), em qualquer nível, para ninguém ver através dela */
 function cortinas(L, t) {
   for (let s = 0; s < L.length; s++) { const S = L[s]; if (S.t <= 0) continue; const age = 13 - S.t, grow = Math.min(1, age / 1.6), g = 1 - (1 - grow) * (1 - grow), fade = Math.min(1, S.t / 2.5), l = luz(S.pos.x, S.pos.y, S.pos.z), n = (EXT - 4) / L.length | 0;
-    for (let i = 0; i < n; i++) { const u = (i + .5) / n, a = i * 2.39996 + s, w = nova(), r = Math.sqrt(u) * 3.7 * g, h = LT[i * 7 + s & 4095], giro = t * .05 * (h - .5);
-      w.x = S.pos.x + Math.cos(a + giro) * r; w.z = S.pos.z + Math.sin(a + giro) * r; w.y = S.pos.y + .75 + (LT[i * 13 + 5 & 4095] * 2.9 * (1 - u * .55)) * g + Math.sin(t * .6 + i) * .12; w.s0 = w.s1 = (2.3 + h * 1.3) * (.3 + .7 * g); w.rot = h * 6.28 + t * .07 * (i % 2 ? 1 : -1); w.vida = 1; w.a = .97 * fade; w.q = i % 4; w.piso = S.pos.y - 1.1; const c = .66 + .12 * h; cor([c, c, c * 1.01], l); extra(); } }
+    for (let i = 0; i < n; i++) { const u = (i + .5) / n, a = i * 2.39996 + s, w = nova(), r = Math.pow(u, .62) * 3.6 * g, alt = (i * .618034 + .15) % 1, h = LT[i * 7 + s & 4095], giro = t * .05 * (h - .5);
+      w.x = S.pos.x + Math.cos(a + giro) * r; w.z = S.pos.z + Math.sin(a + giro) * r; w.y = S.pos.y + .75 + alt * 2.9 * (1 - u * .5) * g + Math.sin(t * .6 + i) * .12; w.s0 = w.s1 = (n > 30 ? 2.7 : n > 20 ? 3.2 : 3.5) * (.85 + h * .35) * (.3 + .7 * g); w.rot = h * 6.28 + t * .07 * (i % 2 ? 1 : -1); w.vida = 1; w.a = .97 * fade; w.q = i % 4; w.piso = S.pos.y - 1.1; const c = .66 + .12 * h; cor([c, c, c * 1.01], l); extra(); } }
 }
 
 /* ================= estilhaços e cápsulas: malhas repetidas ================= */
