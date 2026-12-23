@@ -119,7 +119,7 @@ const hemi = new THREE.HemisphereLight(0xe8efe4, 0x4b4334, 0.85); scene.add(hemi
 const sun = new THREE.DirectionalLight(0xfff1d6, 0.75); sun.position.set(18, 30, 10); scene.add(sun);
 GFX.init({ renderer, scene, hemi, sun });
 // mãos, pernas em 1ª pessoa e encaixe da arma: ver gfx-corpo.js
-CORPO.init({ scene, camada: i => vmLayer(i), get escadas() { return LADDERS; }, get tirolesas() { return ZIPS; }, metaArma: k => MDL.ok && MDL.o['g_' + k] ? MDL.o['g_' + k].meta : null, alturaDe: p => AS.charById(p.charId).h / 1.8, som: p => { if (ROLE === 'tv' || p.i === ME) sfx('step', .5); } });          // cor linear, céu, ambiente e materiais: ver gfx-core.js
+CORPO.init({ scene, camada: i => vmLayer(i), get escadas() { return LADDERS; }, get tirolesas() { return ZIPS; }, metaArma: k => MDL.ok && MDL.o['g_' + k] ? MDL.o['g_' + k].meta : null, alturaDe: p => AS.charById(p.charId).h / 1.8, som: p => { if (ROLE === 'tv' || p.i === ME) sfx('degrau', .55 + Math.random() * .2, sfxAmb('degrau', p.pos.x, p.pos.y, p.pos.z)); } });          // cor linear, céu, ambiente e materiais: ver gfx-core.js
 const boomLight = new THREE.PointLight(0xffa040, 0, 24); boomLight.position.set(0, -10, 0); scene.add(boomLight); boomLight.visible = !LOWGFX;
 
 const TXS = matchMedia('(pointer: coarse)').matches ? 1 : 2;      // no computador as texturas têm o dobro da resolução
@@ -3161,7 +3161,11 @@ function syncLocalCam(p, t, dt) {
   const bob = p.alive && p.ground ? Math.sin(p.bob) * (p.sprint ? .06 : .035) : 0;
   p.shake = Math.max(0, Math.min(.6, p.shake) - dt * 1.6);
   const sh = p.shake * p.shake * .6;
-  const bl = CORPO.balanco(p), roll = p.slideT > 0 ? .06 : p.zip ? Math.sin(t * 9) * .03 : bl.rolo;
+  // escada: peso passa de um braço para o outro; tirolesa: pêndulo lento com a trepidação do cabo. Entra e sai sem tranco
+  const b0 = CORPO.balanco(p), bl = p._bal || (p._bal = { x: 0, y: 0, rolo: 0 }), kb = 1 - Math.exp(-dt * 12), zp = p.alive && p.zip ? 1 : 0;
+  bl.x += (b0.x + zp * Math.sin(t * 2.4) * .05 - bl.x) * kb; bl.y += (b0.y + zp * Math.sin(t * 27) * .006 - bl.y) * kb; bl.rolo += (b0.rolo + zp * (Math.sin(t * 2.4) * .045 + Math.sin(t * 23) * .003) - bl.rolo) * kb;
+  if (zp && ROLE !== 'tv') { p._zs = (p._zs || 0) - dt; if (p._zs <= 0) { p._zs = .16; sfx('zip', .16); } } else p._zs = 0;
+  const roll = p.slideT > 0 ? .06 : bl.rolo;
   const DR = p.drone || (ROLE === 'client' && p.droneC);
   if (p.alive && DR) {
     cam.position.set(DR.pos.x - Math.sin(p.yaw) * .34, DR.pos.y - .1, DR.pos.z - Math.cos(p.yaw) * .34); cam.rotation.set(p.pitch, p.yaw, 0);
