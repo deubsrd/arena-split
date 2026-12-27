@@ -1,4 +1,4 @@
-/* Arena Split v4 — tela principal (host). Three.js + PeerJS. Até 6 jogadores na TV, bots, kits e personagens 3D */
+/* Arena Split v4 — tela principal (host). Three.js + PeerJS. Até 6 jogadores online, bots, kits e personagens 3D */
 (() => {
 'use strict';
 const PREFIX = 'arena-split-v1-';
@@ -25,11 +25,9 @@ function loadTurn() {
   return turnReady;
 }
 loadTurn();
-const TVM = !!window.AS_TV, STUB = {};
+const STUB = {};
 const $ = id => document.getElementById(id) || (STUB[id] || (STUB[id] = document.createElement('div')));
 const UA = navigator.userAgent;
-const isTV = /SMART-TV|SmartTV|Tizen|Web0S|webOS|NetCast|BRAVIA|HbbTV|AFT|CrKey|Android TV/i.test(UA);
-const LIMIT = isTV ? 4 : 6;                       // telas simultâneas suportadas pelo aparelho
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const hex = c => typeof c === 'string' ? parseInt(c.slice(1), 16) : c;
@@ -71,7 +69,7 @@ function sfxBus(e) {
 }
 const AMBK = /^(shot|boom|flash|zip|knife|step|crate|glass|capsula|degrau|reload|empty|jet)/; let earIn = false, earT = 0;
 function sfxAmb(kind, x, y, z) {
-  if (!AC || AC.state !== 'running' || !AMBK.test(kind) || !MAPID) return 0; const src = GFX.FX.coberto(x, y, z); if (ROLE === 'tv') return src ? 2 : 0;
+  if (!AC || AC.state !== 'running' || !AMBK.test(kind) || !MAPID) return 0; const src = GFX.FX.coberto(x, y, z); 
   const n = performance.now(), me = H[ME]; if (n > earT && me) { earT = n + 250; earIn = GFX.FX.coberto(me.pos.x, me.pos.y, me.pos.z); }
   return src === earIn ? (src ? 2 : 0) : 1;
 }
@@ -105,9 +103,9 @@ function sfx(kind, vol = 1, amb = 0) {
 }
 // volume pelo ponto de vista mais próximo
 /* ================= renderer e cena ================= */
-const LOWGFX = isTV || matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window; // celular/TV: sem luzes dinâmicas
+const LOWGFX = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window; // celular: sem luzes dinâmicas
 // serrilhado: em alto/ultra quem suaviza é o alvo do pós (4 amostras); pedir também na tela pagava duas vezes. No baixo fica sem, que é o nível para máquina fraca
-const AA0 = (() => { const q = store('as-gfx'), a = (() => { try { return JSON.parse(store('as-gfxauto')).q; } catch (_) { return ''; } })(); return !isTV && !LOWGFX && (q === 'medio' || ((!q || q === 'auto') && a === 'medio')); })();
+const AA0 = (() => { const q = store('as-gfx'), a = (() => { try { return JSON.parse(store('as-gfxauto')).q; } catch (_) { return ''; } })(); return !LOWGFX && (q === 'medio' || ((!q || q === 'auto') && a === 'medio')); })();
 const renderer = new THREE.WebGLRenderer({ antialias: AA0, powerPreference: 'high-performance' });
 renderer.setSize(innerWidth, innerHeight);
 renderer.setScissorTest(true);
@@ -121,7 +119,7 @@ const hemi = new THREE.HemisphereLight(0xe8efe4, 0x4b4334, 0.85); scene.add(hemi
 const sun = new THREE.DirectionalLight(0xfff1d6, 0.75); sun.position.set(18, 30, 10); scene.add(sun);
 GFX.init({ renderer, scene, hemi, sun }); const PERF = window.PERF; PERF.init({ renderer });      // recorte, sombra única e controlador: gfx-perf.js
 // mãos, pernas em 1ª pessoa e encaixe da arma: ver gfx-corpo.js
-CORPO.init({ scene, camada: i => vmLayer(i), get escadas() { return LADDERS; }, get tirolesas() { return ZIPS; }, metaArma: k => MDL.ok && MDL.o['g_' + k] ? MDL.o['g_' + k].meta : null, alturaDe: p => AS.charById(p.charId).h / 1.8, som: p => { if (ROLE === 'tv' || p.i === ME) sfx('degrau', .55 + Math.random() * .2, sfxAmb('degrau', p.pos.x, p.pos.y, p.pos.z)); } });          // cor linear, céu, ambiente e materiais: ver gfx-core.js
+CORPO.init({ scene, camada: i => vmLayer(i), get escadas() { return LADDERS; }, get tirolesas() { return ZIPS; }, metaArma: k => MDL.ok && MDL.o['g_' + k] ? MDL.o['g_' + k].meta : null, alturaDe: p => AS.charById(p.charId).h / 1.8, som: p => { if (p.i === ME) sfx('degrau', .55 + Math.random() * .2, sfxAmb('degrau', p.pos.x, p.pos.y, p.pos.z)); } });          // cor linear, céu, ambiente e materiais: ver gfx-core.js
 const boomLight = new THREE.PointLight(0xffa040, 0, 24); boomLight.position.set(0, -10, 0); scene.add(boomLight); boomLight.visible = !LOWGFX;
 
 const TXS = matchMedia('(pointer: coarse)').matches ? 1 : 2;      // no computador as texturas têm o dobro da resolução
@@ -200,7 +198,7 @@ const BOXG = new THREE.BoxGeometry(1, 1, 1);
 const PROPMAT = lam({ vertexColors: true, map: TX.grunge }), PROPMAT2 = lam({ vertexColors: true }), HITMAT = new THREE.MeshBasicMaterial({ visible: false }), PROPGEO = {};
 PROPMAT.userData.tile = [2.2, 2.2]; PROPMAT.userData.noBump = true;
 const TRIM = { lite: surf('concreto', { color: 0xc2bdb0 }), dark: surf('concreto', { color: 0x4a4741 }), wood: surf('madeira', { color: 0x6a4c30 }), conc: surf('concreto', { mapCor: true, map: TX.conc, color: 0x9a978f, tile: 3 }), pipe: lam({ color: 0x8c8a84, roughness: .45, metalness: .3 }) };
-const lowProps = () => TOUCH || isTV || ROLE === 'tv' || gfxApplied === 'baixo';
+const lowProps = () => TOUCH || gfxApplied === 'baixo';
 function mdl(name, x, y, z, ry = 0, tint = null, sx = 1, sy = sx, sz = sx, stat = true) {
   if (!MDL.ok) return null;
   const n = lowProps() && MDL.o['L' + name] ? 'L' + name : name; if (!MDL.o[n]) return null;
@@ -502,7 +500,7 @@ const PM = { cone: lam({ color: 0xe2571c }), bucket: lam({ color: 0x8c9196 }), b
 const PGEO = { bucket: new THREE.CylinderGeometry(.17, .14, .34, 10), drum: new THREE.CylinderGeometry(.3, .3, .9, 12), cone: new THREE.ConeGeometry(.19, .6, 10), tire: new THREE.TorusGeometry(.34, .12, 6, 12) };
 const PROPMDL = { cone: ['p_cone', .6], bucket: ['p_bucket', .34], box: ['p_box', .4], jerry: ['p_jerry', .46], drum: ['p_drum', .9], pallet: ['p_pallet', .14], tire: ['p_tire', .3], sack: ['p_sandbag', .2] };
 function prop(kind, x, z, y0 = 0, ry = 0, opt) {
-  if (opt && (isTV || matchMedia('(pointer: coarse)').matches)) return;
+  if (opt && (matchMedia('(pointer: coarse)').matches)) return;
   const bx = (w, h, d, mat, yy = 0) => { const m = new THREE.Mesh(BOXG, mat); m.scale.set(w, h, d); m.position.set(x, y0 + yy + h / 2, z); m.rotation.y = ry; MAPG.add(m); STATIC.push(m); return m; };
   const cy = (geo, mat, h) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y0 + h / 2, z); MAPG.add(m); STATIC.push(m); return m; };
   let t = 0; const P = PROPMDL[kind];
@@ -608,7 +606,7 @@ function crane(x, z) { // pórtico do cais: pernas amarelas, viga alta, lança s
   box(x - 5, z - 7, 1.2, 26, 1.4, MM('yellow'), 17.2, false); box(x + 5, z - 7, 1.2, 26, 1.4, MM('yellow'), 17.2, false);
   box(x, z - 2, 3.2, 3, 2.4, MM('white'), 14.4, false); box(x, z - 2, 3, 2.8, .6, M.glass, 15.4, false);
   [[-5, -15], [5, -15]].forEach(([a, b]) => box(x + a, z + b, .3, .3, 8, MM('dark'), 10, false));
-  if (TOUCH || isTV) return;       // contraventos, guarda-corpo e roldanas (só visual)
+  if (TOUCH) return;       // contraventos, guarda-corpo e roldanas (só visual)
   const Y = MM('yellow'), K = MM('dark');
   [-5, 5].forEach(a => { [[0, 7], [7, 16]].forEach(([p, q]) => { haste([x + a, p + .3, z - 4], [x + a, q, z + 4], .26, Y); haste([x + a, p + .3, z + 4], [x + a, q, z - 4], .26, Y); });
     for (let k = 0; k < 13; k++) { const q = z - 20 + k * 2; haste([x + a, 18.6, q], [x + a, 20, q + 1], .12, Y); haste([x + a, 20, q + 1], [x + a, 18.6, q + 2], .12, Y); } haste([x + a, 20, z - 19], [x + a, 20, z + 5], .16, Y);
@@ -816,7 +814,7 @@ function buildSelva() {
   let k = 0;
   canopy.forEach(([x, h, z, w]) => { for (let c = 0; c < 3; c++) { const s = c ? .7 : 1; ps.set(x + (c ? (rr() - .5) * w : 0), h + (c ? -w * .2 : w * .15), z + (c ? (rr() - .5) * w : 0)); qn.setFromAxisAngle(up, rr() * 6); sc.set(w * s, w * .55 * s, w * s); m4.compose(ps, qn, sc); cm.setMatrixAt(k, m4); col.setHSL(.25 + rr() * .08, .3 + rr() * .2, .07 + rr() * .07); cm.setColorAt(k, col); k++; } });
   cm.count = k; cm.frustumCulled = false; MAPG.add(cm);
-  const bn = isTV ? 70 : 130, bm = new THREE.InstancedMesh(leafG, leafM, bn); k = 0;
+  const bn = 130, bm = new THREE.InstancedMesh(leafG, leafM, bn); k = 0;
   for (let tries = 0; k < bn && tries < 3000; tries++) {
     const x = (rr() * 2 - 1) * (H - 1), z = (rr() * 2 - 1) * (H - 1);
     if (clear.slice(0, 6).some(([a, b, c, d]) => x > a && x < c && z > b && z < d) || (x > -15 && x < -9) || SELVA_SP.some(([sx, sz]) => Math.hypot(x - sx, z - sz) < 2.5)) continue;
@@ -1022,7 +1020,7 @@ function mdlArq(leve) {
     ok();
   }, undefined, no)));
 }
-const mdlLeve = () => LOWGFX || ROLE === 'tv' || !!window.AS_TV || gfxLevel() === 'baixo';
+const mdlLeve = () => LOWGFX || gfxLevel() === 'baixo';
 function mdlLoad() {
   if (!THREE.GLTFLoader || window.__noMdl) return;
   const cen = new Promise(ok => window.CEN ? CEN.load(ok) : ok()); MDL.vem = true;
@@ -1269,16 +1267,16 @@ for (let i = 0; i < 28; i++) {
 }
 let tri = 0;
 // partículas, marcas de bala, estilhaços e cápsulas: gfx-fx.js
-GFX.FX.init({ scene, hemi, sun, OBS, groundAt, get RAYCHUNK() { return RAYCHUNK; }, piso: pisoTipo, tv: isTV, leve: LOWGFX,
+GFX.FX.init({ scene, hemi, sun, OBS, groundAt, get RAYCHUNK() { return RAYCHUNK; }, piso: pisoTipo, leve: LOWGFX,
   meta: k => MDL.ok && MDL.o['g_' + k] ? MDL.o['g_' + k].meta : null,
-  som: (k, p) => { const me = H[ME]; if (ROLE === 'tv' || !me) return; const d = me.pos.distanceTo(p); if (d < 7) sfx(k, .5 * (1 - d / 7), sfxAmb(k, p.x, p.y, p.z)); },
+  som: (k, p) => { const me = H[ME]; if (!me) return; const d = me.pos.distanceTo(p); if (d < 7) sfx(k, .5 * (1 - d / 7), sfxAmb(k, p.x, p.y, p.z)); },
   luzTiro: (p, k) => { if (LOWGFX || boomLight.intensity > 1.2) return; boomLight.position.copy(p); boomLight.intensity = Math.max(boomLight.intensity, .75 * k); } });
 // material do chão no ponto: rua é asfalto, o resto depende do mapa
 function pisoTipo(x, z) { for (const r of ROADS) if (Math.abs(x - r[0]) < r[2] / 2 && Math.abs(z - r[1]) < r[3] / 2) return 0; return (MAPS[MAPID] || {}).ground === 'mud' ? 3 : 0; }
 // o risco do tiro nasce na boca do cano que ESTE aparelho está desenhando: arma em 1ª pessoa para quem atira, arma do boneco para os outros
 const _mz = new THREE.Vector3();
 function muzzleFor(i, a) {
-  if (i == null || ROLE === 'tv') return a; const q = AG.find(o => o.i === i); if (!q || q.drone || q.droneC) return a;
+  if (i == null) return a; const q = AG.find(o => o.i === i); if (!q || q.drone || q.droneC) return a;
   if (i === ME && q.alive && q.cam) {
     q.cam.updateMatrixWorld(true); const v = q.vm && q.vm[q.cur];
     return v && v.visible && v.userData.muzzle ? v.userData.muzzle.getWorldPosition(_mz) : q.cam.localToWorld(_mz.set(.04, -.1, -.7));      // com luneta a arma some: sai logo abaixo do centro
@@ -1700,7 +1698,7 @@ function explode(pos, owner, R, dmg, what) {
 const ZOMB = [];
 const zSkin = lam({ color: 0x7a9a5e }), zDark = lam({ color: 0x2d2a24 }), zEye = new THREE.MeshBasicMaterial({ color: 0xff3a1a });
 const zShirts = [0x5a4636, 0x3c4a5c, 0x6b2f2f, 0x5a5a52, 0x44502e].map(c => lam({ color: c }));
-const MAXZ = isTV ? 11 : 16;
+const MAXZ = 16;
 for (let i = 0; i < MAXZ; i++) {
   const g = new THREE.Group(), shirt = zShirts[i % zShirts.length];
   const add = (w, h, d, x, y, z, mat, parent = g) => { const b = new THREE.Mesh(BOXG, mat); b.scale.set(w, h, d); b.position.set(x, y, z); parent.add(b); return b; };
@@ -1837,14 +1835,14 @@ function mkHUD(i) {
   return { h, hp: q('.hpbar'), hpb: q('.hpbar b'), ar: q('.arbar'), arb: q('.arbar b'), hpn: q('.hpn'), wn: q('.wname'), am: q('.ammo'), med: q('.ic-med'), exp: q('.ic-exp'), tac: q('.ic-tac'), pose: q('.pose'), hit: q('.hit'), dmg: q('.dmg'), nums: q('.nums'), vign: q('.vign'), fw: q('.flashw'), msg: q('.msg'), note: q('.note'), hint: q('.hint'), net: q('.net'), kd: q('.kd'), tn: q('.tn'), tag: q('.tag'), disc: q('.disc'), dq: q('.disc .qr'), cross: q('.cross'), scope: q('.scope'), heal: q('.heal'), healb: q('.heal b'), mini, mg: mini.getContext('2d'), cache: {} };
 }
 const HUDS = [];
-const hudFor = p => { const k = ROLE === 'tv' ? p.i : 0; return HUDS[k] || (HUDS[k] = mkHUD(k)); };
+const hudFor = () => HUDS[0] || (HUDS[0] = mkHUD(0));
 const EXPI = { grenade: '💣', molotov: '🔥', mine: '⊗' }, TACI = { smoke: '☁', flare: '✦', flash: '✺' };
 function setTxt(Hd, k, el, v, html) { if (Hd.cache[k] === v) return; Hd.cache[k] = v; if (html) el.innerHTML = v; else el.textContent = v; }
-function note(p, txt, big) { if (ROLE === 'tv' || p.i !== ME) PEV(p, ['nt', txt, big ? 1 : 0]); p.note = txt; p.noteT = big ? 2.6 : 1.6; p.noteBig = !!big; }
+function note(p, txt, big) { if (p.i !== ME) PEV(p, ['nt', txt, big ? 1 : 0]); p.note = txt; p.noteT = big ? 2.6 : 1.6; p.noteBig = !!big; }
 function feed(html) { EV(['fd', html]); const d = document.createElement('div'); d.innerHTML = html; $('feed').prepend(d); setTimeout(() => d.remove(), 4100); while ($('feed').children.length > 5) $('feed').lastChild.remove(); }
 function dmgNum(p, d, head) {
   if (p.bot) return;
-  if (ROLE === 'tv' ? p.net : p.i !== ME) { PEV(p, ['dn', Math.round(d), head ? 1 : 0]); return; }
+  if (p.i !== ME) { PEV(p, ['dn', Math.round(d), head ? 1 : 0]); return; }
   const Hd = hudFor(p); if (Hd.nums.childElementCount > 5) Hd.nums.firstChild.remove();
   const e = document.createElement('b'); e.textContent = Math.round(d); if (head) e.className = 'hd';
   e.style.left = (Math.random() * 40 - 20) + 'px'; Hd.nums.appendChild(e); setTimeout(() => e.remove(), 650);
@@ -1946,7 +1944,7 @@ function renderSet() {
 }
 $('set').addEventListener('click', e => { const b = e.target.closest('button'), row = e.target.closest('.srow'); if (b && row) stepSet(row.dataset.k, +b.dataset.d); });
 function setMode(m) { mode = m; store('as-mode', m); H.forEach(p => p.ready = false); if (m === 'solo' && !SET.bots) { SET.bots = 3; saveSet(); } autoTeams(); sendRoster(); }
-const humansOn = () => H.filter(p => p.connected || (ROLE === 'tv' && testMode && p.i === 0));
+const humansOn = () => H.filter(p => p.connected);
 function canPlay() { const n = humansOn().length; if (n === 0) return false; if (mode === 'coop' || mode === 'solo') return true; return n + (SET.bots | 0) >= 2; }
 function autoTeams() {
   if (!TM() || SET.split === 'manual') return;
@@ -1967,7 +1965,7 @@ function onConnChange(p, joined) {
 }
 function resetMatch() {
   resetHorses(); AG.forEach(a => { a.mount = null; });
-  H.forEach(p => { p.active = p.connected || (ROLE === 'tv' && testMode && p.i === 0); if (!p.prof) p.prof = AS.defProfile(); });
+  H.forEach(p => { p.active = p.connected; if (!p.prof) p.prof = AS.defProfile(); });
   const nb = SET.bots | 0;
   ensureBots(nb);
   BOTS.forEach((b, k) => {
@@ -1994,15 +1992,15 @@ function resetMatch() {
   opsReset();
   matchT = SET.time; wave = 0; toSpawn = 0; interT = 0; teamK = [0, 0];
   LOCAL.yaw = H[ME].yaw; LOCAL.pitch = 0;
-  sendRoster(); if (ROLE === 'tv') { tvLayout.key = ''; tvRender(); }
+  sendRoster(); 
 }
 function matchStart() {
-  if (ROLE !== 'host' && ROLE !== 'tv') return;
+  if (ROLE !== 'host') return;
   if (!MDL.ok && MDL.vem && !matchStart.t) { showWarn('Carregando os modelos…'); let foi = false; const vai = () => { if (foi) return; foi = true; matchStart.t = 1; if (/^Carregando os/.test($('warn').textContent)) showWarn(''); if (state !== 'play' && state !== 'countdown') matchStart(); }; MDL.wait.push(vai); setTimeout(vai, 8000); return; }
   mapaRefaz(); resetMatch(); startCountdown();
 }
 function startCountdown() { state = 'countdown'; countT = 3.99; onStateChange('', state); }
-function toLobby() { if (ROLE !== 'host' && ROLE !== 'tv') return; if (ROLE === 'tv') testMode = false; const prev = state; state = 'lobby'; H.forEach(p => p.ready = false); AG.forEach(a => { if (a.bot) { a.active = false; a.body.visible = false; } }); onStateChange(prev, state); sendRoster(); }
+function toLobby() { if (ROLE !== 'host') return;  const prev = state; state = 'lobby'; H.forEach(p => p.ready = false); AG.forEach(a => { if (a.bot) { a.active = false; a.body.visible = false; } }); onStateChange(prev, state); sendRoster(); }
 function standings() { return AG.filter(a => a.active).sort((a, b) => (mode === 'coop' ? b.zk - a.zk : b.kills - a.kills) || a.deaths - b.deaths); }
 function endMatch() {
   if (state === 'end') return;
@@ -2019,7 +2017,7 @@ function endMatch() {
     p.won = modeWin ? (modeWin.team !== undefined ? p.team === modeWin.team : p === modeWin.ag) : mode === 'coop' ? false : TM() ? TSCORE(p.team) > TSCORE(1 - p.team) : p === top && !(L[1] && L[1].kills === top.kills);
     vib(p, p.won ? [80, 60, 80, 60, 200] : 400);
     const r = { cap: Math.floor(p.caps || 0), civ: p.civK | 0, fac: p.facK | 0, abates: mode === 'coop' ? p.zk : p.kills, mortes: p.deaths, tiros: p.shots, acertos: p.hits, cabeca: p.heads, vitoria: p.won ? 1 : 0, modo: mode, onda: wave, serie: p.bestStreak | 0, wk: p.wkills || {}, hab: p.abN | 0, ult: p.ultN | 0, mvp: p === mvp ? 1 : 0 };
-    if (ROLE === 'tv') { if (p.net) PEV(p, ['fim', r]); else send(p, Object.assign({ t: 'fim' }, r)); } else if (p.i === ME) addStats(r); else PEV(p, ['fim', r]);
+    if (p.i === ME) addStats(r); else PEV(p, ['fim', r]);
   });
   onStateChange(prev, state);
 }
@@ -2085,7 +2083,7 @@ function losBlocked(a, b) { // teste contra as caixas de colisão (rápido e sem
 // histórico de posições no anfitrião: o tiro de um convidado é conferido onde ele VIU o alvo
 function lagRecord(now) { for (const a of AG) { if (!a.active || !a.alive) { if (a.lh) a.lh.length = 0; continue; } const L = a.lh || (a.lh = []); L.push([now, a.pos.x, a.pos.y, a.pos.z]); if (L.length > 40) L.shift(); } }
 function lagRewind(p) {
-  if (!(ROLE === 'host' || ROLE === 'tv') || !p.remote || !p.conn || !p.rtt) return null;
+  if (!(ROLE === 'host') || !p.remote || !p.conn || !p.rtt) return null;
   // o convidado vê os outros no passado: metade do ping + o atraso do buffer de interpolação dele
   const back = Math.min(400, p.rtt / 2 + (p.idl || 60)), at = performance.now() - back, moved = [];
   for (const o of AG) {
@@ -2682,17 +2680,17 @@ let querEntrar = false;      // link de convite aberto: o mapa é montado uma ve
 let ROLE = 'menu', ME = 0, room = '', peer = null, hostConn = null, snapN = 0, lastSnap = null, lastSnapT = 0;
 const OPREFIX = 'arena-split-on4-';
 const EVQ = [];                                   // eventos para todos
-function EV(e) { if ((ROLE === 'host' || ROLE === 'tv') && AG.some(a => a.remote && a.connected)) { EVQ.push(e); if (EVQ.length > 160) EVQ.splice(0, 40); } }
-function PEV(a, e) { if ((ROLE === 'host' || ROLE === 'tv') && a && a.remote && a.connected) { (a.pev || (a.pev = [])).push(e); if (a.pev.length > 60) a.pev.splice(0, 20); } }
+function EV(e) { if ((ROLE === 'host') && AG.some(a => a.remote && a.connected)) { EVQ.push(e); if (EVQ.length > 160) EVQ.splice(0, 40); } }
+function PEV(a, e) { if ((ROLE === 'host') && a && a.remote && a.connected) { (a.pev || (a.pev = [])).push(e); if (a.pev.length > 60) a.pev.splice(0, 20); } }
 function sfxAt(kind, pos, vol = 1, src) {
   EV(['sf', kind, +pos.x.toFixed(1), +pos.y.toFixed(1), +pos.z.toFixed(1), +vol.toFixed(2), src ? src.i : -1]);
-  let d = 20; if (ROLE === 'tv') H.forEach(q => { if (q.active && !q.net) d = Math.min(d, q.pos.distanceTo(pos)); }); else { const me = H[ME]; if (me && me.active) d = me.pos.distanceTo(pos); }
+  let d = 20; const me = H[ME]; if (me && me.active) d = me.pos.distanceTo(pos);
   sfx(kind, vol * clamp(1.15 - d / 45, .08, 1), sfxAmb(kind, pos.x, pos.y, pos.z));
 }
 function onceAnim(p, name, fade = .08, speed = 1) { if (p.char) p.char.once(name, fade, speed); EV(['an', p.i, name, speed]); }
 function vib(p, pattern) {
   if (p.bot) return;
-  if (ROLE === 'tv') { if (p.net) PEV(p, ['vb', pattern]); else send(p, { t: 'v', p: pattern }); return; }
+
   if (p.i === ME) { try { if (LOCAL.vibOn && TOUCH && navigator.vibrate) navigator.vibrate(pattern); } catch (e) { } }
   else if (p.remote) PEV(p, ['vb', pattern]);
 }
@@ -2755,18 +2753,17 @@ function onIncoming(c) {
     c.on('open', () => {
       const md = c.metadata || {};
       // volta para a mesma vaga se for a mesma pessoa
-      // na TV, quem entra pela internet ocupa as vagas do fim (as do começo ficam para os controles com QR)
-      const pool = ROLE === 'tv' ? H.slice().reverse() : H.filter(q => q.i > 0);
-      let p = pool.find(q => q.uid && q.uid === md.uid && (q.net || !q.connected)) || pool.find(q => !q.connected && !q.active) || pool.find(q => !q.connected);
+      const pool = H.filter(q => q.i > 0);
+      let p = pool.find(q => q.uid && q.uid === md.uid && (!q.connected)) || pool.find(q => !q.connected && !q.active) || pool.find(q => !q.connected);
       const used = H.filter(q => q.connected).length;
       if (!p || used >= MAXH) { try { c.send({ t: 'cheia' }); setTimeout(() => c.close(), 300); } catch (_) { } return; }
       if (p.conn && p.conn !== c) try { p.conn.close(); } catch (_) { }
-      p.conn = c; p.connected = true; p.remote = true; p.net = ROLE === 'tv'; p.uid = md.uid || ''; p.last = performance.now(); p.seen = null; p.lastQ = 0; p.rtt = 0; p.pev = [];
+      p.conn = c; p.connected = true; p.remote = true; p.uid = md.uid || ''; p.last = performance.now(); p.seen = null; p.lastQ = 0; p.rtt = 0; p.pev = [];
       p.prof = AS.fixProfile(md.prof); p.name = p.prof.nome || ('P' + (p.i + 1)); p.kitI = p.prof.kit; setChar(p, p.prof.char);
       c.send({ t: 'hi', slot: p.i, room });
-      sfx('pick'); feed(`${agLabel(p)} entrou na sala`); if (ROLE === 'tv') tvConn(p, true); else onConnChange(p, true); sendRoster();
+      sfx('pick'); feed(`${agLabel(p)} entrou na sala`); onConnChange(p, true); sendRoster();
       c.on('data', d => onData(p, c, d));
-      c.on('close', () => { if (p.conn === c) { p.connected = false; p.conn = null; feed(`${agLabel(p)} saiu`); if (ROLE === 'tv') tvConn(p, false); else onConnChange(p, false); sendRoster(); } });
+      c.on('close', () => { if (p.conn === c) { p.connected = false; p.conn = null; feed(`${agLabel(p)} saiu`); onConnChange(p, false); sendRoster(); } });
       c.on('error', () => { });
     });
   }
@@ -2784,14 +2781,14 @@ function onData(p, c, d) {
     p.ctr = C; return;
   }
   if (d.t === 'P') { p.rtt = Math.round(performance.now() - d.ts); return; }
-  if (d.t === 'prof') { p.prof = AS.fixProfile(d.prof); p.name = p.prof.nome; if (state === 'lobby' || !p.alive) p.kitI = p.prof.kit; setChar(p, p.prof.char); sendRoster(); if (ROLE === 'tv') tvRender(); return; }
+  if (d.t === 'prof') { p.prof = AS.fixProfile(d.prof); p.name = p.prof.nome; if (state === 'lobby' || !p.alive) p.kitI = p.prof.kit; setChar(p, p.prof.char); sendRoster();  return; }
   if (d.t === 'kit') { const k = clamp(d.i | 0, 0, 2); if (p.alive && state === 'play') p.nextKit = k; else { p.kitI = k; p.nextKit = -1; } return; }
   if (d.t === 'team') { if (state === 'lobby' && TM()) { p.team = d.v ? 1 : 0; SET.split = 'manual'; saveSet(); sendRoster(); } return; }
-  if (d.t === 'ready') { if (state === 'lobby') { p.ready = !!d.v; sendRoster(); updLobby(); if (ROLE === 'tv') tvReadyCheck(); } return; }
+  if (d.t === 'ready') { if (state === 'lobby') { p.ready = !!d.v; sendRoster(); updLobby();  } return; }
   if (d.t === 'fala') { feed(`${agLabel(p)}: ${esc(String(d.txt).slice(0, 60))}`); return; }
 }
 function sendRoster() {
-  if (ROLE !== 'host' && ROLE !== 'tv') return;
+  if (ROLE !== 'host') return;
   const list = AG.filter(a => a.active || (!a.bot && a.connected)).map(a => ({ i: a.i, n: a.name, c: a.charId || (a.prof && a.prof.char) || 'rainha', tm: a.team, col: a.color, b: a.bot ? 1 : 0, r: a.ready ? 1 : 0, on: a.connected || a.bot ? 1 : 0, k: a.kills, d: a.deaths, z: a.zk }));
   H.forEach(p => { if (p.remote && p.conn) send(p, { t: 'ro', list, mode, set: SET, room }); });
   if (ROLE === 'host' && typeof onRoster === 'function') onRoster(list);
@@ -2828,10 +2825,10 @@ function hostNet(dt, now) {
   if (pingT <= 0) { pingT = 1; H.forEach(p => { if (p.remote && p.conn) send(p, { t: 'p', ts: now }); }); }
   if (rosterT <= 0) { rosterT = 2; sendRoster(); }
   // queda: 6 s sem nada
-  H.forEach(p => { if (p.remote && p.conn && now - p.last > 6000) { p.connected = false; try { p.conn.close(); } catch (_) { } p.conn = null; if (ROLE === 'tv') tvConn(p, false); else onConnChange(p, false); sendRoster(); } });
+  H.forEach(p => { if (p.remote && p.conn && now - p.last > 6000) { p.connected = false; try { p.conn.close(); } catch (_) { } p.conn = null; onConnChange(p, false); sendRoster(); } });
   if (snapT > 0) return;
   snapT = state === 'play' || state === 'countdown' ? (relayConns.size ? 1 / 12 : 1 / 20) : .25;
-  H.forEach(p => { if (p.remote && p.conn && p.conn.open && (ROLE === 'tv' || p.i !== ME)) send(p, snapFor(p)); });
+  H.forEach(p => { if (p.remote && p.conn && p.conn.open && (p.i !== ME)) send(p, snapFor(p)); });
   EVQ.length = 0;
 }
 
@@ -3029,7 +3026,7 @@ LOCAL.ctr = { j: 0, r: 0, s: 0, c: 0, a: 0, g: 0, h: 0, t: 0, m: 0, q: 0, e: 0, 
 function saveCtl() { const { sens, msens, adsS, aa, af, inv, vibOn, adsHold, corporal, borrao } = LOCAL; store('as-ctl', JSON.stringify({ sens, msens, adsS, aa, af, inv, vibOn, adsHold, corporal, borrao })); }
 const TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 let looking = false;
-const inGame = () => (ROLE === 'host' || ROLE === 'client' || (ROLE === 'tv' && testMode)) && (state === 'play' || state === 'countdown') && !$('pause').classList.contains('on');
+const inGame = () => (ROLE === 'host' || ROLE === 'client') && (state === 'play' || state === 'countdown') && !$('pause').classList.contains('on');
 function look(dx, dy) { const me = H[ME]; const z = (me && me.ads > .5 ? LOCAL.adsS * ((me.st[me.cur] || {}).zoom < 25 ? .5 : 1) : 1) * localAimFriction(); LOCAL.yaw -= dx * z; LOCAL.pitch = clamp(LOCAL.pitch - dy * z * (LOCAL.inv ? -1 : 1), -1.45, 1.45); }
 
 /* --- teclado e mouse --- */
@@ -3058,7 +3055,7 @@ function keyMove() {
   if (TOUCH && !KEYS.KeyW && !KEYS.KeyA && !KEYS.KeyS && !KEYS.KeyD) return;
   LOCAL.mx = (KEYS.KeyD ? 1 : 0) - (KEYS.KeyA ? 1 : 0); LOCAL.my = (KEYS.KeyW ? 1 : 0) - (KEYS.KeyS ? 1 : 0);
   LOCAL.sp = !!KEYS.ShiftLeft;
-  if (ROLE === 'tv') LOCAL.f = !!KEYS.KeyJ;
+
   // setas também miram (sem mouse)
   const k = .035 * LOCAL.msens; look(((KEYS.ArrowRight ? 1 : 0) - (KEYS.ArrowLeft ? 1 : 0)) * k, ((KEYS.ArrowDown ? 1 : 0) - (KEYS.ArrowUp ? 1 : 0)) * k * .8);
 }
@@ -3166,7 +3163,7 @@ function localInput(dt) {
   LOCAL.rec *= Math.exp(-dt * (LOCAL.f ? 3 : 9));
   if (TOUCH && inGame()) localSnap(dt);
   if (!inGame()) { LOCAL.f = false; }
-  if (ROLE === 'host' || (ROLE === 'tv' && testMode)) {
+  if (ROLE === 'host') {
     me.inp.mx = LOCAL.mx; me.inp.my = LOCAL.my; me.inp.f = LOCAL.f; me.inp.sp = LOCAL.sp; me.inp.ah = LOCAL.ah;
     me.ctr = Object.assign({}, LOCAL.ctr);
     me.opt.af = !!LOCAL.af;
@@ -3194,7 +3191,7 @@ function syncLocalCam(p, t, dt) {
   // escada: peso passa de um braço para o outro; tirolesa: pêndulo lento com a trepidação do cabo. Entra e sai sem tranco
   const b0 = CORPO.balanco(p), bl = p._bal || (p._bal = { x: 0, y: 0, rolo: 0 }), kb = 1 - Math.exp(-dt * 12), zp = p.alive && p.zip ? 1 : 0;
   bl.x += (b0.x + zp * Math.sin(t * 2.4) * .05 - bl.x) * kb; bl.y += (b0.y + zp * Math.sin(t * 27) * .006 - bl.y) * kb; bl.rolo += (b0.rolo + zp * (Math.sin(t * 2.4) * .045 + Math.sin(t * 23) * .003) - bl.rolo) * kb;
-  if (zp && ROLE !== 'tv') { p._zs = (p._zs || 0) - dt; if (p._zs <= 0) { p._zs = .16; sfx('zip', .16); } } else p._zs = 0;
+  if (zp) { p._zs = (p._zs || 0) - dt; if (p._zs <= 0) { p._zs = .16; sfx('zip', .16); } } else p._zs = 0;
   const roll = p.slideT > 0 ? .06 : bl.rolo;
   const DR = p.drone || (ROLE === 'client' && p.droneC);
   if (p.alive && DR) {
@@ -3232,7 +3229,7 @@ function syncLocalCam(p, t, dt) {
   CORPO.primeira(p, dt);
   p.hg.visible = p.throwT > .2; if (p.hg.visible) p.hg.position.set(-.17, (window.CEN && CEN.ok ? -.23 : -.25) + (p.throwT - .2), -.5 - (.5 - p.throwT));
   if (vm.visible || p.flashT <= 0) GFX.FX.acende(vm.userData.flash, p, a, true, W); else vm.userData.flash.visible = false;
-  if (ROLE !== 'tv') { if (vm.visible) { cam.updateMatrixWorld(true); GFX.FX.disparo(p, vm, true, W, a); } else p._fxT = p.tiroN || 0; }
+  if (vm.visible) { cam.updateMatrixWorld(true); GFX.FX.disparo(p, vm, true, W, a); } else p._fxT = p.tiroN || 0;
 }
 const M_t = (t, p) => t * 1.5 + p.i;
 function placeBody(p, t) {
@@ -3240,7 +3237,7 @@ function placeBody(p, t) {
   p.body.position.copy(p.pos); if (p.mount && p.alive) p.body.position.y += p.mount.saddle - (p.mount.kind === 'moto' ? .05 : .25);
   if (p.alive) p.body.rotation.y = p.yaw;
   p.mk.position.y = 2.35 * (p.char ? AS.charById(p.charId).h / 1.8 : 1) + Math.sin(t * 4) * .06;
-  p.mk.visible = ROLE === 'tv' ? (TM() || mode === 'coop' || !p.bot) : TM() || mode === 'coop' ? !enemies(H[ME], p) : false;
+  p.mk.visible = TM() || mode === 'coop' ? !enemies(H[ME], p) : false;
 }
 
 
@@ -3432,10 +3429,10 @@ function frame(now) { FRAMES++;
   qualidade(bruto, now);
   localInput(dt);
   const me = H[ME];
-  if (ROLE === 'host' || ROLE === 'tv') {
+  if (ROLE === 'host') {
     passos(bruto, h => simula(h, t));
     lagRecord(now);
-    if (ROLE === 'host') hostNet(RELOGIO.real, now); else { tvNet(RELOGIO.real, now); if (H.some(p => p.net && p.conn)) hostNet(RELOGIO.real, now); }
+    hostNet(RELOGIO.real, now);
   } else if (ROLE === 'client') {
     // suaviza posições recebidas
     const k = Math.min(1, dt * 14), kp = Math.min(1, dt * 16), nowT = performance.now();
@@ -3461,9 +3458,9 @@ function frame(now) { FRAMES++;
   if (ROLE !== 'client') AG.forEach(a => { if (a.flashT > 0) a.flashT -= Math.min(dt, .03); });      // min: aparece ao menos 1 quadro em aparelho lento; no convidado já é descontado acima
   if (ROLE === 'client') HORSES.forEach(h => { if (h.rider === H[ME] && PRED.on) return; const k = Math.min(1, dt * 12); h.pos.x += (h.tx - h.pos.x) * k; h.pos.y += (h.ty - h.pos.y) * k; h.pos.z += (h.tz - h.pos.z) * k; let d = h.tyaw - h.yaw; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; h.yaw += d * k; });
   updHorseVis(dt, t); opsVis(dt, t); worldVis(t);
-  if (ROLE !== 'tv' && me && me.active && me.alive && state === 'play') footsteps(me, dt);
+  if (me && me.active && me.alive && state === 'play') footsteps(me, dt);
   engineUpd();
-  const pv = ROLE !== 'tv' && me && me.active && LOWGFX ? me.pos : null;
+  const pv = me && me.active && LOWGFX ? me.pos : null;
   PICK.forEach(k => { if (!k.active) return; if (pv) { const v = Math.abs(k.x - pv.x) + Math.abs(k.z - pv.z) < 45; k.mesh.visible = v; if (!v) return; } });
   if (window.NAT) NAT.anima(t);
   if (window.CEN) CEN.marcas(scene, ROLE === 'client' && CLDROPS.length ? PICK.concat(CLDROPS) : PICK, PCOL);
@@ -3472,18 +3469,13 @@ function frame(now) { FRAMES++;
   tracers.forEach(T => { if (T.t > 0) { T.t -= dt; if (T.t <= 0) T.l.visible = false; } });
   boomLight.intensity = Math.max(0, boomLight.intensity - dt * 9); flashLight.intensity = Math.max(0, flashLight.intensity - dt * 12);
   MINES.forEach(M => { if (M.on && M.g.userData.led) M.g.userData.led.visible = M.arm > 0 || Math.sin(t * 6) > 0; });
-  const inMatch = (ROLE === 'host' || ROLE === 'client' || ROLE === 'tv') && state !== 'lobby' && state !== 'menu';
-  const nearV = ROLE === 'tv' ? null : (me && me.active ? me : null);
-  updSnow(dt); objAnim(dt, performance.now() / 1000); mxAnim(dt, performance.now() / 1000); dayNight(dt); dogAnim(dt); if (ROLE === 'tv') flashUpd(null); droneVis(performance.now() / 1000);
+  const inMatch = (ROLE === 'host' || ROLE === 'client') && state !== 'lobby' && state !== 'menu';
+  const nearV = me && me.active ? me : null;
+  updSnow(dt); objAnim(dt, performance.now() / 1000); mxAnim(dt, performance.now() / 1000); dayNight(dt); dogAnim(dt);  droneVis(performance.now() / 1000);
   const dta = Math.min(.25, bruto / 1000);      // animação no tempo de verdade mesmo com poucos quadros
-  AG.forEach(a => { if (!a.active) return; placeBody(a, t); if (ROLE === 'tv') { let v = null, bd = 1e9; VIEWS.forEach(w => { const d = w.p.pos.distanceTo(a.pos); if (d < bd) { bd = d; v = w.p; } }); syncChar(a, dta, v); return; } if (a !== me || !inMatch) syncChar(a, dta, me && me.active ? me : null); else if (a.char) { a.char.update(dta); syncGun3(a); } });
+  AG.forEach(a => { if (!a.active) return; placeBody(a, t);  if (a !== me || !inMatch) syncChar(a, dta, me && me.active ? me : null); else if (a.char) { a.char.update(dta); syncGun3(a); } });
   let cam = menuCam;
-  if (ROLE === 'tv') {
-    GFX.FX.quadro(dt, VIEWS.length ? VIEWS[0].p.cam : menuCam, FIRES, SMOKES, CFG.half, t);
-    if (inMatch) { tvRenderViews(t, dt); miniT -= dt; if (miniT <= 0) { miniT = .06; VIEWS.forEach(v => drawMini(v.p)); } drawScore(); $('score').classList.remove('hide'); }
-    else { $('score').classList.add('hide'); renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.setScissor(0, 0, innerWidth, innerHeight); renderer.render(scene, menuCam); camT += dt * .05; menuCam.position.set(Math.sin(camT) * 34, 14, Math.cos(camT) * 34); menuCam.lookAt(0, 2, 0); }
-    return;
-  }
+
   if (me && me.char) { const want = inMatch && me.alive ? 1 : 0; if (me.char._l !== want) { me.char.setLayer(want); me.char._l = want; if (me.gun3) me.gun3.traverse(o => o.layers.set(want)); } }
   if (inMatch && me && me.active) { syncLocalCam(me, t, dt); cam = me.cam; flashUpd(me); }
   else { flashUpd(null); camT += dt * .05; menuCam.position.set(Math.sin(camT) * 34, 14, Math.cos(camT) * 34); menuCam.lookAt(0, 2, 0); }
@@ -3504,7 +3496,7 @@ function frame(now) { FRAMES++;
 let ENG = null;
 function engineUpd() {
   if (!AC || AC.state !== 'running') return;
-  const views = ROLE === 'tv' ? (typeof VIEWS !== 'undefined' ? VIEWS.map(v => v.p) : []) : [H[ME]];
+  const views = [H[ME]];
   let best = null, bd = 1e9;
   HORSES.forEach(h => { if (h.kind !== 'moto' || !h.rider) return; views.forEach(v => { if (!v || !v.active) return; const d = v.pos.distanceTo(h.pos); if (d < bd) { bd = d; best = h; } }); });
   if (!ENG) { if (!best) return; const o = AC.createOscillator(), o2 = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(); o.type = 'sawtooth'; o2.type = 'square'; f.type = 'lowpass'; f.frequency.value = 700; g.gain.value = 0; o.connect(f); o2.connect(f); f.connect(g); g.connect(AC.destination); o.start(); o2.start(); ENG = { o, o2, g }; }
@@ -3583,7 +3575,7 @@ let myReady = false;
 $('rready').onclick = () => { myReady = !myReady; $('rready').classList.toggle('on', myReady); $('rready').textContent = myReady ? 'PRONTO ✓' : 'ESTOU PRONTO'; if (ROLE === 'client') send(hostConn, { t: 'ready', v: myReady }); else { H[0].ready = myReady; sendRoster(); } };
 $('rstart').onclick = () => { if (ROLE === 'host' && canPlay()) { gesture(); matchStart(); } else if (ROLE === 'host') $('rwarn').textContent = mode === 'ffa' || TM() ? 'Precisa de pelo menos 2 jogadores (ou bots).' : ''; };
 $('rteam').onclick = () => { const me = H[ME]; const v = me.team ? 0 : 1; if (ROLE === 'client') send(hostConn, { t: 'team', v }); else { me.team = v; SET.split = 'manual'; saveSet(); sendRoster(); } };
-$('rsair').onclick = $('psair').onclick = () => { if (AS.conta) { AS.conta.salaAtual = null; AS.conta.ping(); } location.href = TVM ? location.pathname : './'; };
+$('rsair').onclick = $('psair').onclick = () => { if (AS.conta) { AS.conta.salaAtual = null; AS.conta.ping(); } location.href = './'; };
 function onRoster(list) {
   if (ROLE === 'host') list = AG.filter(a => (a.bot ? false : a.connected)).map(a => ({ i: a.i, n: a.name, c: a.charId || (a.prof && a.prof.char), tm: a.team, r: a.ready, on: 1 }));
   if (!list) return;
@@ -3598,7 +3590,7 @@ function onStateChange(prev, st) {
   if (st === 'countdown' && prev !== 'play' && prev !== 'paused') setTimeout(warmShaders, 0);
   if (st === 'end' || st === 'lobby') setTimeout(nivelSobe, 1500);
   if (st === 'countdown' && $('ganho')) $('ganho').textContent = '';
-  if (ROLE === 'tv') { $('lobby').classList.toggle('hide', st !== 'lobby'); $('endS').classList.toggle('hide', st !== 'end'); if (st === 'end') endScreen(); if (st === 'lobby') { tvLayout.key = ''; for (let i = 0; i < MAXH; i++) $('vp' + i).classList.add('hide'); } tvRender(); return; }
+
   if (st === 'lobby') { scr('room'); myReady = false; $('rready').classList.remove('on'); $('rready').textContent = 'ESTOU PRONTO'; if (document.pointerLockElement) document.exitPointerLock(); }
   else if (st === 'countdown' || st === 'play') { scr(''); closePause(); applyHudLayout(); if (!TOUCH && prev !== 'play') { try { const r = renderer.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (_) { } } buildTouch(); }
   else if (st === 'end') { scr('endS'); endScreen(); if (document.pointerLockElement) document.exitPointerLock(); }
@@ -3612,7 +3604,7 @@ $('pbtn').onclick = openPause;
 $('pok').onclick = () => { LOCAL.aa = +$('aa').value; if ($('af')) LOCAL.af = $('af').checked; if ($('corporal')) LOCAL.corporal = $('corporal').checked; if ($('borrao')) LOCAL.borrao = $('borrao').checked; LOCAL.sens = +$('sens').value; LOCAL.msens = +$('msens').value; LOCAL.adsS = +$('adsS').value; LOCAL.inv = $('inv').checked; LOCAL.vibOn = $('vibOn').checked; LOCAL.adsHold = $('adsHold').checked; saveCtl(); closePause(); if (!TOUCH) { try { const r = renderer.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (_) { } } };
 /* escolha de kit ao morrer */
 let deadShown = false;
-function prende() { const cv = renderer.domElement; if (TOUCH || ROLE === 'tv' || document.pointerLockElement === cv || $('pause').classList.contains('on')) return; try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (_) { } }
+function prende() { const cv = renderer.domElement; if (TOUCH || document.pointerLockElement === cv || $('pause').classList.contains('on')) return; try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (_) { } }
 function deadUI() {
   const me = H[ME], show = (state === 'play') && me && me.active && !me.alive;
   if (show !== deadShown) {
@@ -3755,198 +3747,6 @@ $('msBody').addEventListener('click', e => {
   else return;
   msRender();
 });
-
-
-/* ================= MODO TV: até 6 na mesma tela, celulares como controle ================= */
-const TVMODE = TVM;
-let testMode = false, tvPeer = null, tvBroker = false, tvRecon = 0;
-const TVPREFIX = 'arena-split-v1-';
-const ctrlURL = slot => `${location.href.replace(/[#?].*$/, '').replace(/index\.html$/, '').replace(/tv\.html$/, '')}c.html?s=${room}&p=${slot}`;
-function qrSVG(text) { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }
-function tvStart() {
-  ROLE = 'tv'; ME = 0; state = 'lobby';
-  H.forEach(p => { p.remote = false; p.prof = null; });
-  const saved = store('as-host-room'); if (!room) room = (saved && /^[A-Z0-9]{5}$/.test(saved)) ? saved : randCode();
-  tvRender();
-  if (typeof Peer === 'undefined') { showWarn('Sem internet: use Shift+T para testar no teclado.'); return; }
-  tvPeer = new Peer(TVPREFIX + room, Object.assign({ debug: 1, config: ICE, pingInterval: 4000 }, window.AS_PEER || {}));
-  tvPeer.on('open', () => { tvBroker = true; store('as-host-room', room); tvOnlineOpen(); H.forEach(p => { const q = $('q' + (p.i + 1)); if (q) q.innerHTML = qrSVG(ctrlURL(p.i + 1)); }); $('code').textContent = 'CÓDIGO DA SALA: ' + room; showWarn(''); tvRender(); });
-  tvPeer.on('error', e => {
-    if (e.type === 'unavailable-id') { tvPeer.destroy(); room = randCode(); setTimeout(tvStart, 2500); return; }
-    if (['network', 'server-error', 'socket-error', 'socket-closed'].includes(e.type)) { tvBroker = false; showWarn('Servidor de pareamento instável — reconectando… (quem já está conectado continua jogando)'); clearTimeout(tvRecon); tvRecon = setTimeout(() => { try { if (tvPeer.disconnected) tvPeer.reconnect(); } catch (_) { } }, 2000); }
-  });
-  tvPeer.on('disconnected', () => { tvBroker = false; setTimeout(() => { try { if (tvPeer && tvPeer.disconnected && !tvPeer.destroyed) tvPeer.reconnect(); } catch (_) { } }, 1500); });
-  tvPeer.on('connection', c => {
-    const slot = +(c.metadata && c.metadata.p);
-    if (!(slot >= 1 && slot <= MAXH)) { c.close(); return; }
-    const p = H[slot - 1];
-    c.on('open', () => {
-      if (p.net && p.connected) { try { c.send({ t: 'full', limit: LIMIT }); setTimeout(() => c.close(), 300); } catch (_) { } return; }
-      if (!p.connected && H.filter(q => q.connected && !q.net).length >= LIMIT) { try { c.send({ t: 'full', limit: LIMIT }); setTimeout(() => c.close(), 300); } catch (_) { } return; }
-      if (p.conn && p.conn !== c) try { p.conn.close(); } catch (_) { }
-      p.conn = c; p.connected = true; p.remote = false; p.net = false; p.last = performance.now(); p.seen = null; p.lastQ = 0; p.rtt = 0;
-      if (!p.prof) { p.prof = AS.defProfile(); p.prof.char = AS.CHARS[p.i % 6].id; p.name = 'P' + slot; setChar(p, p.prof.char); }
-      c.send({ t: 'hi', p: slot, room, limit: LIMIT });
-      sfx('pick'); tvConn(p, true);
-    });
-    c.on('data', d => tvData(p, c, d));
-    c.on('close', () => { if (p.conn === c) { p.connected = false; p.conn = null; tvConn(p, false); } });
-    c.on('error', () => { });
-  });
-}
-// sala online da TV: quem está longe entra pelo online.html com o mesmo código e joga na própria tela
-let tvOnPeer = null, tvOnT = 0;
-const onlineURL = () => `${location.href.replace(/[#?].*$/, '').replace(/index\.html$/, '').replace(/tv\.html$/, '')}online.html?sala=${room}`;
-function tvOnlineOpen() {
-  clearTimeout(tvOnT);
-  if (typeof Peer === 'undefined') return;
-  if (!loadTurn.done) { loadTurn().then(() => { loadTurn.done = 1; tvOnlineOpen(); }); return; }
-  if (tvOnPeer && !tvOnPeer.destroyed) { if (tvOnPeer.disconnected) try { tvOnPeer.reconnect(); } catch (_) { } return; }
-  const pr = tvOnPeer = new Peer(OPREFIX + room, Object.assign({ debug: 1, config: ICE, pingInterval: 4000 }, window.AS_PEER || {}));
-  pr.on('open', () => { tvOnlineUI(true); });
-  pr.on('connection', onIncoming);
-  pr.on('error', e => { if (pr !== tvOnPeer) return; if (e.type === 'unavailable-id') { try { pr.destroy(); } catch (_) { } tvOnPeer = null; tvOnT = setTimeout(tvOnlineOpen, 3000); } });
-  pr.on('disconnected', () => { tvOnT = setTimeout(() => { try { if (pr === tvOnPeer && pr.disconnected && !pr.destroyed) pr.reconnect(); } catch (_) { } }, 1500); });
-  pr.on('close', () => { if (pr === tvOnPeer) { tvOnPeer = null; tvOnT = setTimeout(tvOnlineOpen, 2000); } });
-  try { hostRelay(); } catch (_) { }
-}
-function tvOnlineUI(ok) {
-  const el = $('onl'); if (!el || !el.querySelector) return;
-  const u = onlineURL();
-  el.innerHTML = `<div class="oqr">${qrSVG(u)}</div><div><h3>🌐 JOGAR DE LONGE</h3><p>Quem não está aqui abre <b>${u.replace(/^https?:\/\//, '').replace(/\?.*$/, '')}</b>, toca em <b>ENTRAR</b> e digita o código <b class="cd">${room}</b> — ou lê este QR. Joga na tela do próprio celular, na mesma partida.</p></div>`;
-  el.classList.toggle('hide', !ok);
-}
-function tvData(p, c, d) {
-  if (p.conn !== c || !d) return;
-  p.last = performance.now();
-  if (Array.isArray(d)) {
-    p.pdx += clamp(+d[4] || 0, -1.5, 1.5); p.pdy += clamp(+d[5] || 0, -1.5, 1.5);
-    const q = d[0] | 0; if (q && q <= p.lastQ) return; p.lastQ = q;
-    const fl = d[3] | 0;
-    p.inp.mx = clamp(+d[1] || 0, -1, 1); p.inp.my = clamp(+d[2] || 0, -1, 1); p.inp.f = !!(fl & 1); p.inp.sp = !!(fl & 2); p.inp.ah = !!(fl & 4);
-    const C = { j: d[6] | 0, r: d[7] | 0, s: d[8] | 0, c: d[9] | 0, a: d[10] | 0, g: d[11] | 0, h: d[12] | 0, t: d[13] | 0, m: d[14] | 0, q: d[16] | 0, e: d[17] | 0, x: d[18] | 0 };
-    if (!p.seen) p.seen = Object.assign({}, C);
-    p.ctr = C; return;
-  }
-  if (d.t === 'P') { p.rtt = Math.round(performance.now() - d.ts); return; }
-  if (d.t === 'cfg') { p.opt.af = !!d.af; p.opt.aa = clamp(+d.aa || 0, 0, 1); return; }
-  if (d.t === 'prof') { p.prof = AS.fixProfile(d.prof); p.name = p.prof.nome || ('P' + (p.i + 1)); if (state === 'lobby' || !p.alive) p.kitI = p.prof.kit; setChar(p, p.prof.char); tvRender(); return; }
-  if (d.t === 'kit') { const k = clamp(d.i | 0, 0, 2); if (p.alive && state === 'play') p.nextKit = k; else { p.kitI = k; p.nextKit = -1; } return; }
-  if (d.t === 'team') { if (state === 'lobby' && TM()) { p.team = d.v ? 1 : 0; SET.split = 'manual'; saveSet(); tvRender(); } return; }
-  if (d.t === 'set') { if (state === 'lobby' && H.find(q => q.connected) === p) { if (d.k === 'mode' && AS.MODES[d.v]) setMode(d.v); else { const R = SETROWS.find(r => r.k === d.k); if (R && d.k !== 'mode' && R.ops().includes(d.v)) { SET[d.k] = d.v; saveSet(); if (d.k === 'map') loadMap(d.v); } } tvRender(); } return; }
-  if (d.t === 'again') { if (state === 'end') matchStart(); }
-  else if (d.t === 'lobby') { if (state === 'end') toLobby(); }
-  else if (d.t === 'mode') { if (state === 'lobby' && AS.MODES[d.m]) { setMode(d.m); tvRender(); } }
-  else if (d.t === 'ready') { if (state === 'lobby') { p.ready = !!d.v; tvRender(); tvReadyCheck(); } }
-}
-function tvReadyCheck() { const on = H.filter(q => q.connected); if (state === 'lobby' && canPlay() && on.length && on.every(q => q.ready)) matchStart(); }
-function tvConn(p, joined) {
-  if (!joined) p.ready = false;
-  if (!joined && p.net && state !== 'lobby') { p.active = false; p.alive = false; p.body.visible = false; if (p.mount) dismount(p); }
-  if (joined && TM() && SET.split === 'auto' && state === 'lobby') autoTeams();
-  tvRender();
-  if (state === 'lobby') return;
-  if (state === 'lobby') sendRoster();
-  if (joined && !p.active && (p.net || viewers().length < LIMIT)) {
-    p.active = true; p.kills = p.deaths = p.shots = p.hits = p.heads = p.zk = 0;
-    if (TM()) { const n0 = AG.filter(a => a.active && a.team === 0).length, n1 = AG.filter(a => a.active && a.team === 1).length; p.team = n0 <= n1 ? 0 : 1; }
-    if (p.char) p.char.setColor(agColor(p));
-    spawn(p, false); note(p, 'VOCÊ ENTROU NA PARTIDA', true);
-  }
-  if (state === 'play' && !testMode && !H.some(q => q.active && q.connected)) state = 'paused';
-  else if (state === 'paused' && H.some(q => q.active && q.connected)) { state = 'countdown'; countT = 3.99; }
-}
-const viewers = () => H.filter(p => p.active && !p.net && (p.connected || (testMode && p.i === 0) || p.alive !== undefined && p.view));
-function tvRender() {
-  if (!TVMODE) return;
-  H.forEach(p => {
-    const s = p.i + 1, card = $('c' + s); if (!card) return;
-    card.classList.toggle('ok', p.connected); card.classList.toggle('rd', p.connected && p.ready);
-    card.style.setProperty('--c', TM() && p.connected ? AS.TEAMCOL[p.team] : AS.PCOL[p.i]);
-    $('st' + s).textContent = p.connected ? (p.net ? '🌐 ONLINE · ' : '') + (p.ready ? 'PRONTO ✓' : 'AJUSTANDO…') + (p.rtt ? ` · ${p.rtt} ms` : '') : (tvPeer && tvPeer.open ? 'LEIA O QR' : 'CONECTANDO…');
-    card.querySelector('h2').textContent = p.connected ? p.name : 'JOGADOR ' + s;
-    const im = card.querySelector('img'), want = p.connected && p.prof ? `assets/chars/${AS.charById(p.prof.char).id}.webp` : '';
-    if (im.dataset.src !== want) { im.dataset.src = want; if (want) im.src = want; im.style.display = want ? 'block' : 'none'; }
-  });
-  const n = H.filter(p => p.connected && !p.net).length;
-  $('limit').textContent = n >= LIMIT ? `Limite deste aparelho: ${LIMIT} jogadores na tela${isTV ? ' (Smart TV). Use um PC ligado na TV para até 6.' : '.'}` : '';
-  renderSet();
-}
-// mensagem de estado para cada celular
-let tvSeq = 0;
-function tvMsg(p) {
-  const w = p.w[p.cur] || { mag: 0, res: 0 }, W = p.st[p.cur] || WEAP.rifle;
-  const L = standings(), lead = L.find(a => a !== p);
-  const others = H.filter(q => q !== p && q.connected), own = H.find(q => q.connected);
-  return {
-    t: 's', n: ++tvSeq, st: state === 'menu' ? 'lobby' : state, mode, ab: [Math.ceil(p.ab ? p.ab.q : 0), Math.ceil(p.ab ? p.ab.e : 0), Math.floor(p.ult || 0), p.jamT > 0 ? 1 : 0], dk: p.drone ? 2 : p.droneReady ? 1 : 0, hp: Math.max(0, Math.round(p.hp)), ar: Math.round(p.ar), w: W.name, mag: W.melee ? '' : w.mag, res: W.melee ? '' : w.res, rl: p.rl > 0,
-    g: p.expN, gx: AS.EXP[p.expT] ? AS.EXP[p.expT].nome : '', tc: p.tacN, tx: AS.TAC[p.tacT] ? AS.TAC[p.tacT].nome : '', med: p.med, heal: p.healT > 0,
-    k: TM() ? (OBJM() ? teamS : teamK)[p.team] : mode === 'coop' ? p.zk : p.kills, ek: TM() ? (OBJM() ? teamS : teamK)[1 - p.team] : lead ? lead.kills : 0, d: p.deaths, al: p.alive, rt: Math.ceil(p.rt), tm: Math.ceil(matchT),
-    win: state === 'end' ? (p.won ? 1 : mode === 'coop' ? 0 : -1) : null, oc: others.length > 0, rd: p.ready, ord: others.length > 0 && others.every(q => q.ready), wave, ads: p.ads > .5, cr: p.crouch, rtt: p.rtt, zip: !!p.zip,
-    team: p.team, kit: p.nextKit >= 0 ? p.nextKit : p.kitI, own: own === p, nh: H.filter(q => q.connected).length, lim: LIMIT,
-    set: { map: MAPID, time: SET.time, kills: SET.kills, bots: SET.bots, diff: SET.diff, split: SET.split }
-  };
-}
-let tvSendT = 0, tvPingT = 0;
-function tvNet(dt, now) {
-  H.forEach(p => { if (!p.net && p.connected && p.conn && now - p.last > 4000) { p.connected = false; try { p.conn.close(); } catch (_) { } p.conn = null; tvConn(p, false); } });
-  tvPingT -= dt; if (tvPingT <= 0) { tvPingT = 1; H.forEach(p => { if (p.conn && !p.net) send(p, { t: 'p', ts: now }); }); if (state === 'lobby') tvRender(); }
-  tvSendT -= dt; if (tvSendT <= 0) { tvSendT = .1; H.forEach(p => { if (p.conn && !p.net) send(p, tvMsg(p)); }); }
-}
-// grade de telas conforme o número de jogadores
-let VIEWS = [];
-function tvLayout() {
-  const V = H.filter(p => p.active && !p.net && (p.connected || (testMode && p.i === 0) || p.alive)).slice(0, LIMIT);
-  const key = V.map(p => p.i).join(',');
-  if (tvLayout.key === key && tvLayout.w === innerWidth && tvLayout.h === innerHeight) return;
-  tvLayout.key = key; tvLayout.w = innerWidth; tvLayout.h = innerHeight;
-  const n = V.length, cols = n <= 2 ? 1 : n <= 4 ? 2 : 3, rows = n <= 1 ? 1 : 2;
-  const W = innerWidth / cols, Hh = innerHeight / rows;
-  VIEWS = V.map((p, k) => { const c = n === 2 ? 0 : k % cols, r = n === 2 ? k : Math.floor(k / cols); return { p, x: c * W, y: r * Hh, w: W, h: Hh }; });
-  for (let i = 0; i < MAXH; i++) { const el = $('vp' + i); if (el) el.classList.add('hide'); }
-  VIEWS.forEach(v => {
-    const el = $('vp' + v.p.i); hudFor(v.p); el.classList.remove('hide');
-    Object.assign(el.style, { left: v.x + 'px', top: v.y + 'px', width: v.w + 'px', height: v.h + 'px' });
-    el.classList.toggle('sm', n >= 3); el.classList.toggle('xs', n >= 5);
-    const asp = v.w / v.h; v.p.cam.aspect = asp; v.p.cam.userData.base = asp > 2.6 ? 46 : asp > 1.9 ? 56 : asp > 1.4 ? 66 : 74; v.p.cam.fov = v.p.cam.userData.base; v.p.cam.far = n >= 5 ? 95 : n >= 3 ? 120 : 200; v.p.cam.updateProjectionMatrix();
-  });
-  const sc = $('score'); sc.style.top = n <= 1 ? '10px' : (n <= 2 ? '50%' : (100 / rows) + '%'); sc.style.transform = n <= 1 ? 'translateX(-50%)' : 'translate(-50%,-50%)';
-  const k = n >= 5 ? .7 : n >= 3 ? .85 : 1; renderer.setPixelRatio(Math.max(.5, pixelRatio * k)); renderer.setSize(innerWidth, innerHeight);
-  scene.fog.far = ENV.far * (n >= 5 ? .77 : n >= 3 ? .9 : 1);
-  const u = SHADOWS && n > 1; if (u !== SHQ.unica) { SHQ.unica = u; SHQ.feita = 0; if (SHADOWS) GFX.shadowCfg(sun, true, u ? 0 : SHQ.k); }
-}
-function tvRenderViews(t, dt) {
-  tvLayout();
-  if (!VIEWS.length) { renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.setScissor(0, 0, innerWidth, innerHeight); renderer.render(scene, menuCam); return; }
-  for (const v of VIEWS) {
-    const p = v.p;
-    syncLocalCam(p, t, dt); drawHUD(p, dt);
-    // esconde o próprio corpo só na própria tela
-    if (p.char && p.alive) { p.char.setLayer(1); if (p.gun3) p.gun3.traverse(o => o.layers.set(1)); }
-    const y = innerHeight - v.y - v.h;
-    renderer.setViewport(v.x, y, v.w, v.h); renderer.setScissor(v.x, y, v.w, v.h); tracerFix(p); renderer.render(scene, p.cam);
-    if (p.char) { p.char.setLayer(0); if (p.gun3) p.gun3.traverse(o => o.layers.set(0)); }
-  }
-}
-// teclado (Shift+T no lobby): jogador 1 sem celular
-addEventListener('keydown', e => {
-  if (!TVMODE) return;
-  if (e.code === 'KeyF' && state !== 'play') toggleFS();
-  const enter = e.code === 'Enter' || e.code === 'NumpadEnter' || e.keyCode === 13;
-  if (state === 'lobby') {
-    if (e.code === 'KeyT' && e.shiftKey) { testMode = true; H[0].remote = true; if (!H[0].prof) { H[0].prof = AS.loadProfile(); H[0].name = H[0].prof.nome; setChar(H[0], H[0].prof.char); } matchStart(); }
-    else if (enter && canPlay()) matchStart();
-  } else if (state === 'end') {
-    if (enter) matchStart();
-    if (e.code === 'Escape' || e.code === 'Backspace' || e.keyCode === 10009 || e.keyCode === 461) toLobby();
-  }
-});
-function toggleFS() { const d = document.documentElement; try { const r = document.fullscreenElement ? document.exitFullscreen() : (d.requestFullscreen || d.webkitRequestFullscreen).call(d); if (r && r.catch) r.catch(() => { }); } catch (_) { } }
-if (TVMODE) {
-  $('fsBtn').onclick = toggleFS;
-  $('goBtn').onclick = () => { if (state === 'lobby' && canPlay()) matchStart(); };
-}
-
 
 
 /* ================= personalização do HUD (celular) ================= */
@@ -4271,7 +4071,7 @@ setInterval(() => {
 // Baixo: leve para TV fraca · Médio: céu + sombra simples · Alto: sombras de verdade · Ultra: sombras nítidas e mais resolução
 const GFXQ = ['auto', 'baixo', 'medio', 'alto', 'ultra'], GFXN = { auto: 'AUTOMÁTICO', baixo: 'BAIXO', medio: 'MÉDIO', alto: 'ALTO', ultra: 'ULTRA' };
 let gfxPick = GFXQ.includes(store('as-gfx')) ? store('as-gfx') : 'auto';
-const AUTO0 = isTV ? 'baixo' : LOWGFX ? 'medio' : 'alto';      // ponto de partida e teto do automático (ultra só por escolha)
+const AUTO0 = LOWGFX ? 'medio' : 'alto';      // ponto de partida e teto do automático (ultra só por escolha)
 let autoN = null; try { autoN = JSON.parse(store('as-gfxauto')); } catch (_) { } if (!autoN || autoN.de !== AUTO0 || !GFXQ.includes(autoN.q)) autoN = { de: AUTO0, q: AUTO0, quedas: 0 };
 const gfxLevel = () => gfxPick !== 'auto' ? gfxPick : autoN.q;
 const skyMat = GFX.skyMat;                          // céu, ambiente e exposição de cada mapa: tabela ENVS em gfx-core.js
@@ -4301,7 +4101,7 @@ function applyGfx(force) {
   AG.forEach(a => { if (a.blob) a.blob.visible = !sh && q !== 'baixo' && a.body.visible; });
   prMax = Math.min(devicePixelRatio || 1, q === 'ultra' ? 2 : q === 'alto' ? 1.5 : q === 'medio' ? (TOUCH ? 1 : 1.25) : .9);
   const wasPost = POST.on;
-  POST.on = sh && !isTV && ROLE !== 'tv' && renderer.capabilities.isWebGL2 && !window.__noPost;
+  POST.on = sh && renderer.capabilities.isWebGL2 && !window.__noPost;
   if (wasPost && !POST.on) postFree();
   GFX.setPost(POST.on);                                 // com pós, a curva entra só no passe final
   const v = $('vig'); if (v) v.style.display = q === 'baixo' || POST.on ? 'none' : '';
@@ -4316,7 +4116,7 @@ function degrau(g) {
   const e = DEGRAU = ESCADA[g], ao = POST.on && (gfxApplied === 'ultra' || !TOUCH) && !!e.ao, ms = POST.on && !TOUCH && !!e.msaa;
   if (POST.on && (ao !== POST.ao || ms !== POST.msaa)) postFree(); POST.ao = ao; POST.msaa = ms; PERF.raio = e.det; PERF.lod = e.lod; SHQ.passo = e.passo;
   if (SHQ.k !== e.sombra) { SHQ.k = e.sombra; SHQ.feita = 0; if (SHADOWS && !SHQ.unica) GFX.shadowCfg(sun, true, SHQ.k); }
-  pixelRatio = Math.max(Math.min(.5, prMax), prMax * e.res); resize(); if (ROLE === 'tv') tvLayout.key = '';
+  pixelRatio = Math.max(Math.min(.5, prMax), prMax * e.res); resize(); 
 }
 function qualidade(ms, now) {
   if (!GFX.fila.livre && FRAMES % 30 === 0 && (MDL.ok || !MDL.vem) && now > 3000 && !AG.some(a => a.active && a.charId && !a.char) && (state !== 'menu' || now > 9000)) GFX.libera();      // já dá para jogar: começam as texturas grandes
@@ -5235,7 +5035,7 @@ const NIGHTC = new THREE.Color(0x0a1020), DNC = new THREE.Color(), DNT = new THR
 const flash = new THREE.SpotLight(0xfff2d8, 0, 34, .42, .5, 1.4); flash.castShadow = false; scene.add(flash, flash.target);
 function dayNight(dt) {
   const E = (MAPS[MAPID] || {}).env; if (!E || !DN.base) return;
-  const k = Math.min(isTV ? .75 : .92, nightK());
+  const k = Math.min(.92, nightK());
   if (Math.abs(k - DN.k) < .004) { if (k !== DN.k0) { DN.k0 = k; GFX.setTime(k); } return; } DN.k = k;
   GFX.setTime(k); ENV.far = GFX.fogFar;
 }
@@ -5244,11 +5044,11 @@ const BEAMG = new THREE.ConeGeometry(.9, 9, 12, 1, true); BEAMG.translate(0, -4.
 const BEAMM = new THREE.MeshBasicMaterial({ color: 0xfff0c8, transparent: true, opacity: .07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
 function flashUpd(me) {
   const k = DN.k > 0 ? DN.k : 0, on = k > .35;
-  flash.intensity = on && ROLE !== 'tv' && me && me.alive ? 1.6 * k : 0;
+  flash.intensity = on && me && me.alive ? 1.6 * k : 0;
   if (flash.intensity > 0) { const c = me.cam; flash.position.copy(c.position); DNT.set(0, 0, -1); const d = new THREE.Vector3(0, 0, -1).applyQuaternion(c.quaternion); flash.target.position.copy(c.position).addScaledVector(d, 10); flash.target.updateMatrixWorld(); }
   AG.forEach(a => {
     if (!a.beam) { if (!on) return; a.beam = new THREE.Mesh(BEAMG, BEAMM); scene.add(a.beam); }
-    const vis = on && a.active && a.alive && a.body.visible && !(ROLE !== 'tv' && a === me);
+    const vis = on && a.active && a.alive && a.body.visible && !(a === me);
     a.beam.visible = vis; if (!vis) return;
     a.beam.position.set(a.pos.x - Math.sin(a.yaw) * .3, a.pos.y + (a.crouch ? 1 : 1.45), a.pos.z - Math.cos(a.yaw) * .3); a.beam.rotation.set(a.pitch, a.yaw, 0, 'YXZ');
   });
@@ -5389,7 +5189,7 @@ function navStep(b, goal) {
 /* ================= moradores e bonde (favela) =================
    Moradores andam pela favela e fogem do tiroteio: matar um custa R$ 50.
    O bonde (facção fictícia, colete e bandana laranja) patrulha e atira em quem aparece: abater vale R$ 70. */
-const NPCW = 'BONDE', NCIV = isTV ? 6 : 8, NFAC = isTV ? 3 : 4, NPC = [];
+const NPCW = 'BONDE', NCIV = 8, NFAC = 4, NPC = [];
 const nSkin = [0xc68e64, 0x8d5a3a, 0x5e3a24, 0xe0b08a, 0xa86f4a], nShirt = [0xe2e2dc, 0x2f6fb4, 0xf2d36b, 0x3ab86a, 0xd8784a, 0x9a7ad6, 0x55a0c8, 0xe48aa0], nPants = [0x2c3a58, 0x3a3a3a, 0x6b5a44, 0x2a4a3a];
 const NMAT = lam({ vertexColors: true }), NCOL = new THREE.Color();
 // junta várias caixas coloridas numa malha só (1 desenho por parte do corpo)
@@ -5749,7 +5549,7 @@ function loadMap(id) {
   if (window.NAT) {      // sujeira, pedrisco, capim, manchas e poças: só visual
     const B = OBS.slice(), beira = []; WATERS.forEach(([x0, z0, x1, z1]) => { for (let z = z0 + 1; z < z1 - 1; z += .55) [x0 - .5, x1 + .5].forEach((x, i) => { const h = hash2(z, x); if (h < .6) beira.push([x + (h - .3) * (i ? 1.6 : -1.6), z]); }); });
     const naAgua = (x, z, r) => WATERS.some(w => x > w[0] - r - .3 && x < w[2] + r + .3 && z > w[1] && z < w[3]);
-    NAT.chao({ OBS: B, H: CFG.half, mapa: id, nivel: gfxApplied || (isTV ? 'baixo' : LOWGFX ? 'medio' : 'alto'), beira, aguas: WATERS, livre: (x, z, r) => !naAgua(x, z, r) && !B.some(o => o.b < .5 && x > o.x0 - r && x < o.x1 + r && z > o.z0 - r && z < o.z1 + r) && !RAMPS.some(q => x > q.x0 - r && x < q.x1 + r && z > q.z0 - r && z < q.z1 + r) }).forEach(m => MAPG.add(m));
+    NAT.chao({ OBS: B, H: CFG.half, mapa: id, nivel: gfxApplied || (LOWGFX ? 'medio' : 'alto'), beira, aguas: WATERS, livre: (x, z, r) => !naAgua(x, z, r) && !B.some(o => o.b < .5 && x > o.x0 - r && x < o.x1 + r && z > o.z0 - r && z < o.z1 + r) && !RAMPS.some(q => x > q.x0 - r && x < q.x1 + r && z > q.z0 - r && z < q.z1 + r) }).forEach(m => MAPG.add(m));
   }
   D.picks(); BASEPICK = PICK.length;
   buildHorses(D.horses, D.motos);
@@ -5759,7 +5559,7 @@ function loadMap(id) {
   if (ground) ground.renderOrder = 6; MAPG.traverse(o => { if (o.isMesh && !o.isInstancedMesh && !o.userData.parada && o.geometry.type === 'PlaneGeometry' && !o.material.transparent && !o.renderOrder && Math.abs(o.rotation.x + Math.PI / 2) < .01) o.renderOrder = 5; });      // chão por último entre os opacos (antes só do céu)
   gfxEnv(true); shadowFlags(); bumpApply(); GFX.trim(scene);
   if (ROLE !== 'client' && state === 'lobby') AG.forEach(a => { if (a.active && a.alive) spawn(a, true); });
-  if (typeof tvLayout === 'function' && ROLE === 'tv') { tvLayout.key = ''; }
+
   if (!first) setTimeout(warmShaders, 50);
 }
 // compila de uma vez os materiais de tudo que ainda está escondido (efeitos, itens, destroços): evita engasgo na primeira explosão
@@ -5779,7 +5579,7 @@ MDL.wait.push(() => {      // granada na mão, arremessados, minas e drones que 
 });
 MDL.wait.push(() => { MDL.k = lowProps() ? 'M' : ''; armasRefaz(); MDL.remap = true; if (ROLE === 'client' ? ROSTER.length : state === 'lobby' || (ROLE === 'menu' && !querEntrar)) mapaRefaz(); });      // quem está entrando numa sala espera o mapa dela: monta uma vez só
 mdlLoad();
-window.__AS = { NAV, navPath, navNear, DOGS, spawnDog, get matchT() { return matchT; }, set matchT(v) { matchT = v; }, MX, get modeWin() { return modeWin; }, damage, hurtDrone, OB, get teamS() { return teamS; }, scene, NPC, hurtNpc, onIncoming, get VIEWS() { return VIEWS; }, giveWeapon, setWeapon, streakReward, supplyDrop, endMatch, mount, fire, THR, PICK, applyGfx, HORSES, planVault, renderer, RAYOBJ, MAPG, MAPS, loadMap, get map() { return MAPID; }, OBS, PICK, balanceSim, AG, H, ZOMB, get state() { return state; }, get countT() { return countT; }, get frames() { return FRAMES; }, get ROLE() { return ROLE; }, get ME() { return ME; }, SET, setMode: m => setMode(m), matchStart: () => matchStart(), hostStart, LOCAL };
+window.__AS = { NAV, navPath, navNear, DOGS, spawnDog, get matchT() { return matchT; }, set matchT(v) { matchT = v; }, MX, get modeWin() { return modeWin; }, damage, hurtDrone, OB, get teamS() { return teamS; }, scene, NPC, hurtNpc, onIncoming, giveWeapon, setWeapon, streakReward, supplyDrop, endMatch, mount, fire, THR, PICK, applyGfx, HORSES, planVault, renderer, RAYOBJ, MAPG, MAPS, loadMap, get map() { return MAPID; }, OBS, PICK, balanceSim, AG, H, ZOMB, get state() { return state; }, get countT() { return countT; }, get frames() { return FRAMES; }, get ROLE() { return ROLE; }, get ME() { return ME; }, SET, setMode: m => setMode(m), matchStart: () => matchStart(), hostStart, LOCAL };
 renderer.setScissorTest(true);
 /* ================= OPERADORES: habilidades (Q, E) e suprema (X) =================
    Tudo roda no anfitrião. Vai para os convidados: bits no estado de cada agente (escudo, camuflagem, fúria, estimulante),
@@ -5971,10 +5771,10 @@ function opsVis(dt, t) {
     const st = a.shieldT > 0 ? 1 : a.furyT > 0 ? 2 : a.buffT > 0 ? 3 : 0;
     if (st || a.fx) {
       if (!a.fx) { a.fx = new THREE.Mesh(FXG, new THREE.MeshBasicMaterial({ transparent: true, opacity: .2, depthWrite: false })); a.fx.scale.set(.75, 1.05, .75); a.fx.position.y = .95; a.body.add(a.fx); }
-      a.fx.visible = !!st && a.alive && !(a.i === ME && ROLE !== 'tv');
+      a.fx.visible = !!st && a.alive && !(a.i === ME);
       if (st && a.fxS !== st) { a.fxS = st; a.fx.material.color.set(st === 1 ? 0x5ec8ff : st === 2 ? 0xff4d4d : 0x4fd17a); a.fx.material.opacity = st === 1 ? .28 : .16; }
     }
-    if (a.char && ROLE !== 'tv') { const foe = me && a !== me && a.alive && !(a.cloakT > 0) && enemies(me, a), hi = gfxApplied === 'alto' || gfxApplied === 'ultra';
+    if (a.char) { const foe = me && a !== me && a.alive && !(a.cloakT > 0) && enemies(me, a), hi = gfxApplied === 'alto' || gfxApplied === 'ultra';
       const want = foe && hi && a.char.lod < 2 ? 0xc42e3c : null, tint = foe && !(hi && a.char.lod < 2) ? 0x30080c : null;
       const ok = Math.round((1 - .8 * (GFX.noite || 0)) * 20) / 20;      // contorno acompanha o escurecer do mapa
       if (a.olC !== want || a.olK !== ok) { a.olC = want; a.olK = ok; a.char.setOutline(want, ok); } if (a.tnC !== tint) { a.tnC = tint; a.char.setTint(tint); } }
@@ -5982,7 +5782,7 @@ function opsVis(dt, t) {
     if (cl !== !!a.cl && a.char) { a.cl = cl; a.char.g.traverse(o => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => { m.transparent = cl; m.opacity = cl ? .1 : 1; m.depthWrite = !cl; }); }); }
     if (cl) { if (a.gun3) a.gun3.visible = false; a.mk.visible = false; if (a.blob) a.blob.visible = false; }
     // revelado: losango visto através das paredes (só para quem marcou)
-    const rv = ROLE !== 'tv' && me && a !== me && a.alive && a.markT > 0 && (ROLE === 'client' || a.markBy === markKey(me)) && enemies(me, a);
+    const rv = me && a !== me && a.alive && a.markT > 0 && (ROLE === 'client' || a.markBy === markKey(me)) && enemies(me, a);
     if (rv || a.rv) {
       if (!a.rv) { a.rv = new THREE.Mesh(RVG, new THREE.MeshBasicMaterial({ color: 0xff2a7a, depthTest: false, transparent: true, opacity: .9 })); a.rv.renderOrder = 50; a.rv.position.y = 1.1; a.body.add(a.rv); }
       a.rv.visible = !!rv; if (rv) a.rv.rotation.y = t * 3;
@@ -6020,8 +5820,8 @@ function opsHUD(Hd, p) {
   }
   const u = Math.floor(p.ult || 0), key = u + (jam ? 'j' : '');
   if (Hd.cache.abx !== key) { Hd.cache.abx = key; const el = Hd.ab.x; el.children[2].textContent = u >= 100 ? '' : u + '%'; el.children[1].style.height = (100 - u) + '%'; el.classList.toggle('rdy', u >= 100 && !jam); el.classList.toggle('jam', jam); el.firstChild.style.opacity = u >= 100 ? 1 : .35; }
-  Hd.ab.d.style.display = p.alive && !(TOUCH && ROLE !== 'tv') ? '' : 'none';
-  if (TOUCH && ROLE !== 'tv' && p.i === ME) for (const [id, k] of [['ab1', 'q'], ['ab2', 'e'], ['ult', 'x']]) {
+  Hd.ab.d.style.display = p.alive && !(TOUCH) ? '' : 'none';
+  if (TOUCH && p.i === ME) for (const [id, k] of [['ab1', 'q'], ['ab2', 'e'], ['ult', 'x']]) {
     const el = (opsHUD.el || (opsHUD.el = {}))[id] && opsHUD.el[id].isConnected ? opsHUD.el[id] : (opsHUD.el[id] = $('touch').querySelector(`[data-id=${id}]`)); if (!el) continue;
     const rdy = k === 'x' ? u >= 100 : !(ab[k] > 0), lab = O[k].ic + (k === 'x' ? (u >= 100 ? '' : ' ' + u + '%') : ab[k] > 0 ? ' ' + Math.ceil(ab[k]) : '');
     if (el.textContent !== lab) el.textContent = lab; el.classList.toggle('cd', !rdy || jam); el.classList.toggle('rdy', k === 'x' && rdy && !jam);
@@ -6053,7 +5853,7 @@ if ($('rinv')) {
 // false = não mostrar o aviso grande (mesma sala, ou no meio da partida: só um aviso discreto)
 if (AS.conta) AS.conta.aoConvite = c => { if (room && c.sala === room) return false; if (state === 'play') { toastMsg(c.de_nome + ' te chamou para a sala ' + c.sala); return false; } return true; };
 (() => {
-  if (TVM) return;
+
   const Q = new URLSearchParams(location.search), sala = (Q.get('sala') || '').toUpperCase().slice(0, 5);
   if (Q.has('sala') || Q.has('criar') || Q.has('soldado') || Q.has('convidar')) history.replaceState(null, '', location.pathname);
   if (Q.get('soldado')) { openSoldado(); return; }
@@ -6066,6 +5866,5 @@ if (AS.conta) AS.conta.aoConvite = c => { if (room && c.sala === room) return fa
   }
   if (sala && Q.get('entrar')) { querEntrar = true; $('code').value = sala; setTimeout(() => $('entrar').click(), 50); }
 })();
-if (TVM) tvStart();
 requestAnimationFrame(frame);
 })();

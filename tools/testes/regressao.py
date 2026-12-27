@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Regressão única: roda os testes antigos (pasta antigos/) na porta pedida, julga cada saída e grava regressao.json.
-uso: regressao.py PORTA --saida PASTA [--so sweep1,sweep2,csweep,tanom,ttv,tflash,taf,tbrk,tops] [--comparar base/regressao.json]
+uso: regressao.py PORTA --saida PASTA [--so sweep1,sweep2,csweep,tanom,tflash,taf,tbrk,tops] [--comparar base/regressao.json]
 A trava é pega e solta a cada teste. Inteira passa de 10 min: em primeiro plano, divida com --so (o json vai somando)."""
 import argparse, json, os, re, signal, subprocess, sys, tempfile, time
 from comum import AQUI, ARGS, travar, soltar
@@ -9,7 +9,7 @@ T = {
  'sweep2': ('sweep', ['12', 'porto:ref', 'campo:cmb', 'favela:inf', 'cidadela:br', 'galpao:coop', 'selva:solo']),
  'csweep': ('csweep', ['porto:teams', 'favela:ctf', 'trincheira:dom', 'cidadela:coop']),
  'tanom': ('tanom', ['30', 'porto:teams', 'favela:ffa', 'trincheira:inf']),
- 'ttv': ('ttv', []), 'tflash': ('tflash', []), 'taf': ('taf', []), 'tbrk': ('tbrk', ['campo']), 'tops': ('tops', []),
+ 'tflash': ('tflash', []), 'taf': ('taf', []), 'tbrk': ('tbrk', ['campo']), 'tops': ('tops', []),
 }
 def achou(p, s, g=1): m = re.search(p, s); return m.group(g) if m else None
 def julgar(n, s, args):
@@ -34,10 +34,6 @@ def julgar(n, s, args):
             if fim.startswith("''"): F.append(f'{mp}:{md} convidado sem tela de fim')
     if n == 'tanom':
         if s.count('shakeMax') != len(args) - 1: F.append('partida faltando')
-    if n == 'ttv':
-        if not re.search(r'tv H [1-9]', s): F.append('celular não conectou na TV')
-        if 'tv state play' not in s: F.append('partida da TV não começou')
-        if 'botao ab1 None' in s: F.append('botão de habilidade sumiu no celular')
     if n == 'tflash':
         a = re.search(r'clarao/total \[(\d+), (\d+)\] tiros (\d+)', s); p = achou(r'parado: quadros com clarao (\d+)', s)
         if not a or int(a[1]) == 0: F.append('clarão não apareceu ao atirar')

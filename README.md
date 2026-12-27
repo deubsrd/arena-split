@@ -1,6 +1,6 @@
 # Arena Split
 
-Jogo de tiro 3D em primeira pessoa com **tela dividida para até 6 jogadores**, feito para rodar no navegador da TV ou de um PC ligado na TV. Cada jogador usa o **celular como controle**, entrando pelo QR code que aparece na tela.
+Jogo de tiro 3D em primeira pessoa no navegador, online, para até 6 jogadores por sala, cada um no próprio computador ou celular. O antigo modo TV (tela dividida com celulares como controle) foi retirado na v18; o último commit com ele é `684bca1`.
 
 Ao vivo: https://arena-split.pages.dev
 
@@ -57,11 +57,10 @@ Personagens 3D em `assets/chars/` (feitos no Blender, scripts em `tools/blender/
 ## Arquivos
 | Arquivo | O que é |
 |---|---|
-| `index.html` | Tela principal (TV/PC): lobby, QR codes, HUD e estilos |
-| `game.js` | Motor do jogo (TV e online): mapa, física, armas, bots, zumbis, rede |
+| `index.html` | Login e hub |
+| `game.js` | Motor do jogo: mapa, física, armas, bots, zumbis, rede |
 | `online.html` | Online: cada jogador no seu aparelho |
 | `data.js`, `chars.js` | Catálogo de armas/peças/kits e personagens 3D |
-| `c.html` | Controle do celular: joystick, botões, editor de HUD, ajustes, conexão |
 | `manifest.webmanifest`, `icon-*.png` | Para instalar o controle na tela inicial (tela cheia) |
 | `lib/` | Three.js r147, PeerJS 1.5.4 e qrcode-generator (cópias locais) |
 
@@ -104,7 +103,7 @@ Celular ↔ TV por WebRTC (PeerJS). O pareamento usa o servidor público do Peer
   entrada diária (`AS.daily`), destaque da partida e medalhas no fim, abates múltiplos.
 - Teclas: Q/E habilidades, X suprema, Z alterna mira, 3 ou roda do mouse troca de arma.
 - Testes novos em `/home/claude/test`: `tops.py` (habilidades), `tbrk.py` (portas/vidros), `tarsenal.py`, `tgg.py`,
-  `ttv.py` (TV + celular), `tdraw.py` (chamadas de desenho antes × depois).
+  `tdraw.py` (chamadas de desenho antes × depois).
 
 ## Modelos (armas, mãos, veículos e objetos)
 

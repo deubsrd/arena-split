@@ -1,5 +1,5 @@
 /* Arena Split · tela de login e hub (página inicial)
-   Login → hub com: jogar (criar sala, entrar com código, TV, treino), missões, soldado, loja, ranking
+   Login → hub com: jogar (criar sala, entrar com código, treino), missões, soldado, loja, ranking
    e painel de amigos (adicionar por @usuário ou link, pedidos, quem está online, entrar na sala do amigo, convidar). */
 (() => {
   const $ = id => document.getElementById(id);
@@ -104,7 +104,6 @@
   $('joinBtn').onclick = () => { const c = $('code').value.trim().toUpperCase(); if (c.length < 4) { $('joinErr').textContent = 'Digite o código da sala (5 letras).'; return; } ir(`online.html?sala=${c}&entrar=1`); };
   $('code').addEventListener('input', () => { $('code').value = $('code').value.toUpperCase().replace(/[^A-Z0-9]/g, ''); $('joinErr').textContent = ''; });
   $('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('joinBtn').click(); });
-  $('tvBtn').onclick = () => ir('tv.html');
   $('soloBtn').onclick = () => ir('online.html?criar=1&solo=1');
   $('editKits').onclick = () => ir('online.html?soldado=1');
 

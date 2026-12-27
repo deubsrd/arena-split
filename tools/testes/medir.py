@@ -3,7 +3,7 @@
 itens que o dono apontou (escada, moto, saúde...): --cams tools/testes/cams_itens.json
 uso: medir.py PORTA --saida PASTA [--niveis baixo,medio,alto,ultra] [--mapas porto,galpao] [--sem-fotos] [--telas 4]
 Grava PASTA/medidas.json (soma ao que já existe) e PASTA/<mapa>_<ponto>_<nivel>.jpg.
-baixo = tv.html com navegador de Smart TV · medio = online.html no celular com toque · alto/ultra = online.html no PC."""
+baixo = online.html no nível mínimo · medio = online.html no celular com toque · alto/ultra = online.html no PC."""
 import argparse, json, os, time, gzip
 from playwright.sync_api import sync_playwright
 from PIL import Image

@@ -1,5 +1,5 @@
 /* Arena Split v16 — efeitos e sensação de tiro (window.GFX.FX).
-   Carregar depois de gfx-core.js e ANTES de game.js. O game.js chama FX.init({ scene, OBS, RAYCHUNK, groundAt, som, piso, leve, tv }).
+   Carregar depois de gfx-core.js e ANTES de game.js. O game.js chama FX.init({ scene, OBS, RAYCHUNK, groundAt, som, piso, leve }).
 
    Tudo aqui é visual: não muda dano, cadência, dispersão, velocidade nem protocolo. Anfitrião e convidado chamam as mesmas
    funções a partir dos eventos que já existiam ('sp', 'bo', 'mf', 'tr'); material e direção da superfície são achados
@@ -305,14 +305,14 @@ FX.recarga = (m, u) => {
 
 /* ================= início e quadro ================= */
 FX.init = c => {
-  C = c; Q = c.tv ? .5 : c.leve ? .7 : 1; MAX = c.tv ? 220 : c.leve ? 320 : 800; EXT = (c.tv ? 72 : c.leve ? 88 : 136) + 4; U.map.value = atlas(c.tv || c.leve ? 64 : 128); const TT = MAX + EXT; P = new Float32Array(TT * N); ord = new Uint16Array(TT); key = new Uint8Array(TT); bk = new Uint16Array(TT); cnt = new Uint16Array(257);
+  C = c; Q = c.leve ? .7 : 1; MAX = c.leve ? 320 : 800; EXT = (c.leve ? 88 : 136) + 4; U.map.value = atlas(c.leve ? 64 : 128); const TT = MAX + EXT; P = new Float32Array(TT * N); ord = new Uint16Array(TT); key = new Uint8Array(TT); bk = new Uint16Array(TT); cnt = new Uint16Array(257);
   PG = new T.InstancedBufferGeometry(); PG.setAttribute('position', new T.Float32BufferAttribute([-.5, -.5, 0, .5, -.5, 0, .5, .5, 0, -.5, .5, 0], 3)); PG.setIndex([0, 1, 2, 0, 2, 3]); A = ['iP', 'iC', 'iM', 'iV'].map(k => { const a = new T.InstancedBufferAttribute(new Float32Array(TT * 4), 4); a.setUsage(T.DynamicDrawUsage); PG.setAttribute(k, a); return a; }); PG.instanceCount = 0;
   PM = new T.Mesh(PG, new T.ShaderMaterial(Object.assign({ vertexShader: PVERT, fragmentShader: PFRAG, uniforms: U, side: T.DoubleSide }, PRE))); PM.frustumCulled = false; PM.raycast = () => { }; PM.renderOrder = 4; PM.visible = false; c.scene.add(PM);
-  DM = c.tv ? 48 : c.leve ? 72 : 180; DG = new T.InstancedBufferGeometry(); DG.setAttribute('position', PG.attributes.position); DG.setIndex(PG.index); DA = ['dA', 'dB', 'dC'].map(k => { const a = new T.InstancedBufferAttribute(new Float32Array(DM * 4), 4); DG.setAttribute(k, a); return a; }); DG.instanceCount = 0;
-  DMESH = new T.Mesh(DG, new T.ShaderMaterial({ vertexShader: DVERT, fragmentShader: DFRAG, uniforms: { map: { value: marcas(c.tv || c.leve ? 64 : 128) }, fogR: U.fogR }, transparent: true, depthWrite: false, side: T.DoubleSide })); DMESH.frustumCulled = false; DMESH.raycast = () => { }; DMESH.renderOrder = 1; DMESH.visible = false; c.scene.add(DMESH);
+  DM = c.leve ? 72 : 180; DG = new T.InstancedBufferGeometry(); DG.setAttribute('position', PG.attributes.position); DG.setIndex(PG.index); DA = ['dA', 'dB', 'dC'].map(k => { const a = new T.InstancedBufferAttribute(new Float32Array(DM * 4), 4); DG.setAttribute(k, a); return a; }); DG.instanceCount = 0;
+  DMESH = new T.Mesh(DG, new T.ShaderMaterial({ vertexShader: DVERT, fragmentShader: DFRAG, uniforms: { map: { value: marcas(c.leve ? 64 : 128) }, fogR: U.fogR }, transparent: true, depthWrite: false, side: T.DoubleSide })); DMESH.frustumCulled = false; DMESH.raycast = () => { }; DMESH.renderOrder = 1; DMESH.visible = false; c.scene.add(DMESH);
   const corpo = () => ({ p: new V3(), v: new V3(), w: new V3(), r: new V3(), s: new V3(), c: new T.Color(), t: 0, para: false, som: false, ch: 0 });
-  for (let i = 0; i < (c.tv ? 36 : 60); i++) EST.push(corpo()); for (let i = 0; i < (c.tv ? 16 : c.leve ? 20 : 40); i++) CAP.push(corpo());
-  em = inst(caco(), GFX.lam({ color: 0xffffff, roughness: .85 }), EST.length); cm = inst(new T.CylinderGeometry(.5, .5, 1, c.tv || c.leve ? 6 : 10), GFX.lam({ color: 0xffffff, roughness: .32, metalness: .8 }), CAP.length); FX.EST = EST; return FX;
+  for (let i = 0; i < (60); i++) EST.push(corpo()); for (let i = 0; i < (c.leve ? 20 : 40); i++) CAP.push(corpo());
+  em = inst(caco(), GFX.lam({ color: 0xffffff, roughness: .85 }), EST.length); cm = inst(new T.CylinderGeometry(.5, .5, 1, c.leve ? 6 : 10), GFX.lam({ color: 0xffffff, roughness: .32, metalness: .8 }), CAP.length); FX.EST = EST; return FX;
 };
 FX.quadro = (dt, cam, fogo, fumo, half, t) => {
   if (!C) return; C.cam = cam || C.cam; const E = C.cam ? C.cam.matrixWorld.elements : null, f = C.scene.fog; if (f) { U.fogR.value.set(f.near + (f.far - f.near) * .15, f.far); U.fogC.value.copy(f.color); }

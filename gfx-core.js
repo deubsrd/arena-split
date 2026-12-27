@@ -191,7 +191,7 @@ const LD = new T.TextureLoader();
 /* ---------- fila de download ----------
    etapa 0 = precisa para jogar (sai na hora) · etapa 1 = conjunto grande do PC: só depois de GFX.libera(), poucos por vez, um
    conjunto aplicado por quadro. LEVE (celular e TV) nunca entra na etapa 1: usa a cor pequena em qualquer nível. */
-const LEVE = !!(G.AS_TV || (typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches) || 'ontouchstart' in G || (typeof navigator !== 'undefined' && /SMART-TV|SmartTV|Tizen|Web0S|webOS|NetCast|BRAVIA|HbbTV|AFT|CrKey|Android TV/i.test(navigator.userAgent)));
+const LEVE = !!(typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches || 'ontouchstart' in G || (typeof navigator !== 'undefined' && /SMART-TV|SmartTV|Tizen|Web0S|webOS|NetCast|BRAVIA|HbbTV|AFT|CrKey|Android TV/i.test(navigator.userAgent)));
 const FILA = []; let LIVRE = false, ABERTOS = 0;
 function anda() { while (LIVRE && ABERTOS < 2 && FILA.length) { const f = FILA.shift(); ABERTOS++; const fim = () => { ABERTOS--; anda(); }; Promise.resolve().then(f).then(fim, fim); } }
 const depois = f => new Promise((ok, no) => { FILA.push(() => Promise.resolve(f()).then(ok, no)); anda(); });

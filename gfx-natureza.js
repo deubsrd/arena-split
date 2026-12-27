@@ -6,7 +6,7 @@
 'use strict';
 const T = G.THREE, DIR = 'assets/modelos/', V = '?v=3';
 const CEN = G.CEN = { ok: false, o: {}, tex: {} };
-const HIW = !(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in G || G.AS_TV);          // celular e TV baixam só a cor pequena
+const HIW = !(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in G);          // celular e TV baixam só a cor pequena
 const mats = {}, geos = {};
 const branco = new T.DataTexture(new Uint8Array([150, 148, 140, 255]), 1, 1); branco.needsUpdate = true;
 
@@ -120,7 +120,7 @@ CEN.refaz = () => { assin = 0; };
    folhagem esconde igual para todo mundo. O que muda por nível é capim rasteiro, pedrisco e resolução da imagem. */
 (function (G) {
 'use strict';
-const T = G.THREE, CEN = G.CEN, HIW = !(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in G || G.AS_TV), uT = { value: 0 };
+const T = G.THREE, CEN = G.CEN, HIW = !(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in G), uT = { value: 0 };
 const NAT = G.NAT = { uT }, V3 = T.Vector3, UP = new V3(0, 1, 0);
 const rng = s => () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const cor = h => new T.Color(h);

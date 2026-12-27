@@ -76,7 +76,7 @@ main{padding:clamp(14px,2.5vw,32px);position:relative;overflow:hidden}
 .big:hover{transform:translateY(-2px)}
 .big b{display:block;font:700 clamp(30px,3.6vw,46px) Oswald,sans-serif;letter-spacing:4px;line-height:1}.big small{display:block;margin-top:6px;font:600 14px Inter;opacity:.8}
 .big::after{content:"▶";position:absolute;right:22px;top:50%;transform:translateY(-50%);font-size:40px;opacity:.85}
-.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tiles{display:grid;grid-template-columns:1fr;gap:10px}
 .tile{text-align:left;border:1px solid var(--ln);border-radius:14px;padding:14px;background:var(--pan);color:#fff;transition:border-color .15s,transform .15s}
 .tile:hover{border-color:var(--ylw);transform:translateY(-2px)}
 .tile b{display:block;font:700 18px Oswald,sans-serif;letter-spacing:1.5px}.tile small{opacity:.65;font-size:12.5px;line-height:1.35;display:block;margin-top:3px}.tile .ic{font-size:22px;float:right}
@@ -123,7 +123,7 @@ table.rank tr.me td{background:rgba(255,210,74,.1)}
   .nav button{flex:1;font-size:13px;letter-spacing:1px;padding:12px 2px;border-bottom:0;border-top:3px solid transparent}.nav button.sel{border-color:var(--ylw)}
   .join .in{min-width:0;flex:1;font-size:18px;letter-spacing:3px}.join .btn{flex:none;font-size:14px;padding:12px}
   .stage{min-height:230px}.stage img{max-height:250px;margin-left:auto}.stage .tag h1{font-size:30px}
-  .play{min-height:0;gap:14px}.tiles{grid-template-columns:1fr 1fr}
+  .play{min-height:0;gap:14px}.tiles{grid-template-columns:1fr}
   .side{top:53px;height:calc(100vh - 53px - 60px)}
 }
 @media (max-width:420px){.top .logo{display:none}.chip{padding:6px 9px;font-size:13px}}
@@ -135,7 +135,7 @@ table.rank tr.me td{background:rgba(255,210,74,.1)}
 <section id="login" class="hide">
   <div class="hero">
     <div class="logo">ARENA <em>SPLIT</em></div>
-    <p>Tiro em 1ª pessoa com os amigos: na TV com o celular de controle, ou online, cada um no seu aparelho.</p>
+    <p>Tiro em 1ª pessoa com os amigos: online, cada um no seu aparelho.</p>
     <div class="squad"><img src="assets/chars/nordica.webp" alt=""><img src="assets/chars/rainha.webp" alt=""><img src="assets/chars/tanque.webp" alt=""></div>
   </div>
   <div class="card">
@@ -153,7 +153,7 @@ table.rank tr.me td{background:rgba(255,210,74,.1)}
       <div class="err" id="fErr"></div>
       <button class="btn y" id="fGo" style="width:100%;font-size:20px;padding:14px">ENTRAR</button>
     </form>
-    <div class="alt"><a id="guest">Jogar como convidado →</a><a href="tv.html">📺 Modo TV</a></div>
+    <div class="alt"><a id="guest">Jogar como convidado →</a></div>
   </div>
 </section>
 
@@ -182,7 +182,6 @@ table.rank tr.me td{background:rgba(255,210,74,.1)}
           <div class="join"><input class="in" id="code" maxlength="5" placeholder="CÓDIGO"><button class="btn b" id="joinBtn">ENTRAR NA SALA</button></div>
           <div class="err" id="joinErr"></div>
           <div class="tiles">
-            <button class="tile" id="tvBtn"><span class="ic">📺</span><b>MODO TV</b><small>Tela dividida na TV, celulares como controle</small></button>
             <button class="tile" id="soloBtn"><span class="ic">🤖</span><b>TREINO</b><small>Sozinho contra bots, sem pressa</small></button>
           </div>
           <div class="miss"><h4>🎯 MISSÕES DE HOJE</h4><div id="missList"></div><h4 style="margin-top:12px">📅 DESAFIOS DA SEMANA</h4><div id="weekList"></div></div>

@@ -3,7 +3,7 @@ Trava: cada script pega /tmp/pesado.lock sozinho; se já foi chamado com `flock 
 import fcntl, json, os, re, sys, time
 AQUI = os.path.dirname(os.path.abspath(__file__))
 MAPAS = ['cidadela', 'campo', 'porto', 'galpao', 'selva', 'favela', 'trincheira']
-NIVEIS = ['baixo', 'medio', 'alto', 'ultra']   # baixo = tv.html com navegador de TV; medio = celular com toque; alto/ultra = PC
+NIVEIS = ['baixo', 'medio', 'alto', 'ultra']   # baixo = online.html no nível mínimo; medio = celular com toque; alto/ultra = PC
 ARGS = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--mute-audio',
         '--disable-background-networking', '--disable-component-update', '--disable-sync', '--no-first-run',
         '--proxy-server=direct://', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE localhost, EXCLUDE 127.0.0.1, EXCLUDE *.local', '--disable-features=WebRtcHideLocalIpsWithMdns']   # nada sai para a internet
@@ -86,16 +86,13 @@ def _anota(req, rede):
 
 def abrir_partida(b, porta, mapa, nivel, erros, semente=True, tam=None, telas=1, rede=None, robos=0):
     """abre o jogo no nível pedido e deixa a partida solo correndo, sem robôs. Devolve (ctx, pg)."""
-    ctx = contexto(b, nivel, semente, tam); pg = pagina(ctx, erros); tv = nivel == 'baixo'
+    ctx = contexto(b, nivel, semente, tam); pg = pagina(ctx, erros)
     if rede is not None: pg.on('requestfinished', lambda r: _anota(r, rede))
-    U = f'http://localhost:{porta}/' + ('tv.html' if tv else 'online.html')
-    pg.goto(f'http://localhost:{porta}/icon-192.png'); ajustes(pg, mapa, nivel, 'ffa' if tv else 'solo', robos)
-    pg.goto(U if tv else U + '?criar=1&solo=1'); pg.wait_for_function("window.__AS && __AS.frames>1", timeout=90000)
+    U = f'http://localhost:{porta}/' + 'online.html'
+    pg.goto(f'http://localhost:{porta}/icon-192.png'); ajustes(pg, mapa, nivel, 'solo', robos)
+    pg.goto(U + '?criar=1&solo=1'); pg.wait_for_function("window.__AS && __AS.frames>1", timeout=90000)
     modelos_prontos(pg); pg.evaluate(SEM_ADAPT); pg.wait_for_timeout(1500)
-    if tv:
-        pg.evaluate("n=>__Q(`testMode=true; for(let i=0;i<${n};i++){ const p=H[i]; p.remote=true; if(i) p.connected=true; p.prof=AS.loadProfile(); p.name=p.prof.nome||('J'+i); setChar(p,p.prof.char); } matchStart();`)", telas)
-    else:
-        pg.wait_for_function("__AS.state==='lobby'", timeout=60000); pg.evaluate("n=>{__AS.SET.bots=n; document.getElementById('rstart').click()}", robos)
+    pg.wait_for_function("__AS.state==='lobby'", timeout=60000); pg.evaluate("n=>{__AS.SET.bots=n; document.getElementById('rstart').click()}", robos)
     pg.wait_for_function("__AS.state==='countdown'||__AS.state==='play'", timeout=60000)
     Q(pg, "countT=Math.min(countT,1.02)"); pg.wait_for_function("__AS.state==='play'", timeout=90000)
     if robos: congelar(pg)
@@ -108,7 +105,7 @@ def ir(pg, v, i=0):
       if(i===(A.ME||0)){ A.LOCAL.yaw=v[3]; A.LOCAL.pitch=v[4]; } p.yaw=v[3]; p.pitch=v[4]; p.inp.yaw=v[3]; p.inp.pitch=v[4]; }""", [i, v])
 
 def mirar(pg, liga=True):
-    pg.evaluate("on=>{ const A=__AS,p=A.H[A.ME||0]; if(A.ROLE==='tv'){ p.adsT=on; return; } if((p.ads>.5)!==on) A.LOCAL.ctr.a++; }", liga)
+    pg.evaluate("on=>{ const A=__AS,p=A.H[A.ME||0]; if((p.ads>.5)!==on) A.LOCAL.ctr.a++; }", liga)
     pg.wait_for_function(f"(__AS.H[__AS.ME||0].ads>.95)==={'true' if liga else 'false'}", timeout=90000)
 
 def congelar(pg):
