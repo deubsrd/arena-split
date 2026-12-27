@@ -18,10 +18,10 @@ function tgCen(at) {
   if (TGC[at]) return TGC[at];
   return (TGC[at] = { t: 'cen_' + at, gen: 0, m: 1, lin: [.56, .56, .56], hi: {}, lo: { a: branco, n: null, r: null }, st: { hi: 1, lo: 1 } });      // as imagens entram depois, sem recompilar
 }
-CEN.mat = (at, tinta = null) => {      // face dupla só em B e C, que têm aros e calotas abertos
-  const k = at + '|' + (tinta == null ? '' : tinta); if (mats[k]) return mats[k];
+CEN.mat = (at, tinta = null, vz = false) => {      // face dupla só em B e C, que têm aros e calotas abertos
+  const k = at + '|' + (tinta == null ? '' : tinta) + (vz ? 'V' : ''); if (mats[k]) return mats[k];
   const m = new G.GFX.GMat({ roughness: .75, metalness: 0, side: at === 'A' ? T.FrontSide : T.DoubleSide }); m.name = 'cen_' + at; m.tg = tgCen(at); m._tint = tinta != null; m._col.set(tinta != null ? tinta : 0xffffff);
-  m.userData.noBump = true; m.userData.cen = 1; return (mats[k] = m);
+  m.userData.noBump = true; m.userData.cen = 1; if (vz) G.GFX.CINE.verniz(m); return (mats[k] = m);
 };
 function geoDe(m) {           // geometria em coordenadas do nó, com cor branca (o mergeStatic junta por cor de vértice)
   const g = new T.BufferGeometry(), s = m.geometry, n = s.attributes.position.count, P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), C = new Float32Array(n * 3).fill(1), v = new T.Vector3(), nm = new T.Matrix3().getNormalMatrix(m.matrixWorld);
@@ -42,13 +42,13 @@ CEN.load = pronto => {
 };
 CEN.tem = (n, leve) => CEN.ok ? ((leve || !CEN.o[n]) && CEN.o['L' + n] ? 'L' + n : CEN.o[n] ? n : null) : null;
 /* junta peças [nome, Matrix4 ou null] numa lista de malhas, uma por atlas/tinta */
-CEN.pecas = (itens, tinta = null, leve = false) => {
+CEN.pecas = (itens, tinta = null, leve = false, vz = false) => {
   const key = (leve ? 'L' : '') + itens.map(([n, m]) => n + (m ? m.elements.map(e => e.toFixed(3)) : '')).join(';'); let R = geos[key];
   if (!R) {
     const Q = {}; itens.forEach(([n, m]) => { const r = CEN.tem(n, leve); if (r) CEN.o[r].forEach(p => { const k = p.at + (p.tinta ? 'T' : ''); (Q[k] || (Q[k] = { at: p.at, tinta: p.tinta, l: [] })).l.push([p.g, m]); }); });
     R = geos[key] = Object.values(Q).map(q => ({ at: q.at, tinta: q.tinta, g: q.l.length === 1 && !q.l[0][1] ? q.l[0][0] : junta(q.l) }));
   }
-  return R.map((r, i) => { const m = new T.Mesh(r.g, CEN.mat(r.at, r.tinta ? (tinta == null ? 0xffffff : tinta) : null)); m.userData.noRay = m.userData.mdl = m.userData.cen = true; m.name = itens[0][0]; if (!leve) m.userData.leve = () => { const q = CEN.pecas(itens, tinta, true)[i]; return q && q.material === m.material && q.geometry.index.count < m.geometry.index.count * .7 ? q.geometry : null; }; return m; });      // leve(): geometria para longe (lotes do gfx-perf.js)
+  return R.map((r, i) => { const m = new T.Mesh(r.g, CEN.mat(r.at, r.tinta ? (tinta == null ? 0xffffff : tinta) : null, vz && r.tinta)); m.userData.noRay = m.userData.mdl = m.userData.cen = true; m.name = itens[0][0]; if (!leve) m.userData.leve = () => { const q = CEN.pecas(itens, tinta, true, vz)[i]; return q && q.material === m.material && q.geometry.index.count < m.geometry.index.count * .7 ? q.geometry : null; }; return m; });      // leve(): geometria para longe (lotes do gfx-perf.js)
 };
 function junta(L) {
   let vc = 0, ic = 0; L.forEach(([g]) => { vc += g.attributes.position.count; ic += g.index.count; });
@@ -201,7 +201,7 @@ let ONDC = null;
 function ondasCor() { if (ONDC) return ONDC; const n = ondas(), S = n.image.width, D = new Uint8Array(S * S * 4); for (let i = 0; i < S * S; i++) { const q = Math.max(0, Math.min(1, .42 + (n.image.data[i * 4] - 128) / 52 + (n.image.data[i * 4 + 1] - 128) / 90)), k = q * q; D[i * 4] = 112 + 70 * k; D[i * 4 + 1] = 118 + 76 * k; D[i * 4 + 2] = 116 + 90 * k; D[i * 4 + 3] = 255; } ONDC = new T.DataTexture(D, S, S); ONDC.encoding = T.sRGBEncoding; ONDC.wrapS = ONDC.wrapT = T.RepeatWrapping; ONDC.minFilter = T.LinearMipmapLinearFilter; ONDC.magFilter = T.LinearFilter; ONDC.generateMipmaps = true; ONDC.needsUpdate = true; return ONDC; }
 NAT.aguaMat = (c, opac, forca = .5, vel = [.02, .012]) => {
   const a = new T.DataTexture(new Uint8Array([52, 52, 52, 255]), 1, 1); a.wrapS = a.wrapT = T.RepeatWrapping; a.needsUpdate = true; const la = ondasCor().clone(); la.needsUpdate = true; const m = new G.GFX.GMat({ roughness: .06, metalness: 0, transparent: opac < 1, opacity: opac }); m.name = 'agua'; m.tg = { t: 'agua', gen: 0, m: 1, lin: [1, 1, 1], hi: { a, n: ondas(), r: null }, lo: { a: la }, st: { hi: 1, lo: 1 } };
-  m._tint = true; m._col.set(c); m.normalScale.set(forca, forca); m.userData.noBump = true; AG.push([a, vel], [la, vel]); return m;
+  m._tint = true; m._col.set(c); m.normalScale.set(forca, forca); m.userData.noBump = true; G.GFX.CINE.espelha(m, forca > .6 ? .05 : .03); AG.push([a, vel], [la, vel]); return m;
 };
 NAT.plano = (w, d, m, esc) => { const g = new T.PlaneGeometry(w, d), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * w / esc, u.getY(i) * d / esc); const q = new T.Mesh(g, m); q.rotation.x = -Math.PI / 2; q.userData.noRay = true; return q; };
 NAT.anima = t => { uT.value = t % 6283; AG.forEach(([a, v]) => a.offset.set(t * v[0] % 1, t * v[1] % 1)); };
@@ -221,7 +221,7 @@ function sujMat() {           // terra acumulada no pé da parede: densa em v = 
 }
 function pocaMat() {          // poça: lâmina lisa de contorno irregular
   if (!POC) { const t = desenho(256, (g, S) => { const r = rng(21); g.fillStyle = 'rgba(30,29,27,.93)'; g.filter = 'blur(5px)'; g.beginPath(); const f = [r() * 6, r() * 6, r() * 6]; for (let k = 0; k <= 80; k++) { const a = k / 80 * 6.283, q = S * (.33 + .06 * Math.sin(a * 2 + f[0]) + .045 * Math.sin(a * 3 + f[1]) + .02 * Math.sin(a * 7 + f[2])); g.lineTo(S / 2 + Math.cos(a) * q, S / 2 + Math.sin(a) * q); } g.fill(); });
-    POC = G.GFX.lam({ map: t, transparent: true, depthWrite: false, roughness: .05, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); POC.userData.noBump = true; } return POC;
+    POC = G.GFX.lam({ map: t, transparent: true, depthWrite: false, roughness: .05, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }); POC.userData.noBump = true; G.GFX.CINE.espelha(POC, .012); } return POC;
 }
 const pedraG = () => geo('pedra', () => { const g = new T.IcosahedronGeometry(1, 0), p = g.attributes.position, v = new V3(); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = .72 + .42 * Math.abs(Math.sin(v.x * 7.1 + v.y * 3.3 + v.z * 5.7)); p.setXYZ(i, v.x * k, v.y * k * .6, v.z * k); } g.computeVertexNormals(); return g; });
 /* pé das paredes, pedrisco, capim, manchas e poças. o = { OBS, H, mapa, y, nivel, livre(x, z, r), ruas } -> lista de malhas */
@@ -245,6 +245,7 @@ NAT.chao = o => {
   (o.aguas || []).forEach(([x0, z0, x1, z1]) => { for (let z = z0; z < z1; z += 3) [[x0 - 1.55, -1], [x1 + 1.55, 1]].forEach(([x, s]) => { const l = .7 + r() * .5; S.push([new V3(x + s * l / 2, .024, z + 1.5), new V3(0, 0, 1.5), new V3(s * l / 2, 0, 0), [r(), 0, 0, 1], UP]); const q = S[S.length - 1][3]; q[2] = q[0] + .9; }); });
   if (I) { solto(C.oleo | 0, (x, z) => dec(r() < .5 ? 'oleo_1' : 'oleo_2')(x, z), .9); solto((C.rach | 0) * (lv > .6 ? 1 : .5), (x, z) => dec(r() < .5 ? 'rachadura_1' : 'rachadura_2')(x, z), .8); solto(C.pneu | 0, dec('pneu'), 1); }
   solto(C.poca | 0, (x, z) => { const a = r() * 6.28, e = .7 + r() * 1.3, c = Math.cos(a) * e, s = Math.sin(a) * e; P.push([new V3(x, Y + .006, z), new V3(c * 1.5, 0, s * 1.5), new V3(-s, 0, c), [0, 0, 1, 1], UP]); }, 1.6);
+  if (P.length) G.GFX.CINE.superficie({ y: Y + .006, pontos: P.map(q => [q[0].x, q[0].z, Math.max(q[1].length(), q[2].length())]) });
   if (C.solto) { solto(C.solto * lv, (x, z) => { const e = .22 + r() * .3; K.push([x, 0, z, e * 1.5, e, e * 1.5, r() * 3, new T.Color(1.3 + r() * .6, 1.35 + r() * .4, .9)]); }, .15); solto(260 * lv, (x, z) => { const e = .02 + Math.pow(r(), 4) * .13; R.push([x, e * .15, z, e, e, e * (1 + r()), r() * 6]); }, .2); }
   (o.beira || []).forEach(([x, z]) => { const e = .06 + r() * .2; R.push([x, e * .1, z, e, e, e * (1 + r() * .6), r() * 6]); if (r() < .5 * lv) K.push([x + r() - .5, 0, z + r() - .5, .7, .5, .7, r() * 3, new T.Color(1.3, 1.5, .9)]); });
   return [quads(S, sujMat()), quads(D, decMat()), quads(P, pocaMat()), inst(pedraG(), G.GFX.mat(o.mapa === 'selva' ? 'concreto' : 'concreto', { color: o.mapa === 'selva' ? 0x6d685c : 0x8a8478 }), R, false), inst(capimG(), NAT.folhaMat(), K, false)].filter(Boolean);

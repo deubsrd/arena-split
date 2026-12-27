@@ -187,12 +187,12 @@ class Controle {
 PERF.Controle = Controle;
 /* degraus de cada nível, do completo ao mais leve. res = fração da resolução · ao, msaa = pós · sombra: 0 cheia, 1 meia,
    2 = 1/4 e curta · passo = sombra refeita a cada N quadros · det = raio do detalhe miúdo · lod = distância dos modelos cheios. Em escolha manual só a resolução anda. */
-const cheio = { res: 1, ao: 1, msaa: 1, sombra: 0, det: 1, lod: 1, passo: 1 }, monta = L => { let a = cheio; return L.map(q => (a = Object.assign({}, a, q))); };
+const cheio = { res: 1, ao: 1, msaa: 1, sombra: 0, det: 1, lod: 1, passo: 1, cine: 1 }, monta = L => { let a = cheio; return L.map(q => (a = Object.assign({}, a, q))); };
 const ESC = PERF.ESCADAS = {
-  ultra: monta([{}, { passo: 2 }, { res: .85 }, { res: .72 }, { ao: 0 }, { msaa: 0 }, { sombra: 1 }, { det: .7, lod: .75 }, { res: .6 }]),
-  alto: monta([{}, { passo: 2 }, { res: .88 }, { res: .76 }, { ao: 0 }, { msaa: 0 }, { sombra: 1 }, { det: .65, lod: .7 }, { res: .64, sombra: 2 }]),
-  medio: monta([{}, { res: .88 }, { res: .78 }, { det: .7, lod: .7 }, { res: .68 }, { res: .6, det: .5, lod: .5 }]),
+  ultra: monta([{}, { passo: 2 }, { cine: 0 }, { res: .85 }, { res: .72 }, { ao: 0 }, { msaa: 0 }, { sombra: 1 }, { det: .7, lod: .75 }, { res: .6 }]),
+  alto: monta([{}, { passo: 2 }, { cine: 0 }, { res: .88 }, { res: .76 }, { ao: 0 }, { msaa: 0 }, { sombra: 1 }, { det: .65, lod: .7 }, { res: .64, sombra: 2 }]),
+  medio: monta([{}, { res: .88, cine: 0 }, { res: .78 }, { det: .7, lod: .7 }, { res: .68 }, { res: .6, det: .5, lod: .5 }]),
   baixo: monta([{}, { res: .88 }, { res: .78 }, { det: .6, lod: .6 }, { res: .68 }, { res: .6, det: .4, lod: .4 }])
 };
-PERF.manual = q => (q === 'alto' || q === 'ultra' ? [1, .9, .8, .7, .6] : [1, .88, .78, .68, .6]).map(res => Object.assign({}, cheio, { res }));
+PERF.manual = q => (q === 'alto' || q === 'ultra' ? [1, .9, .8, .7, .6] : [1, .88, .78, .68, .6]).map(res => Object.assign({}, cheio, { res, cine: res > .75 ? 1 : 0 }));
 })(typeof window !== 'undefined' ? window : globalThis);

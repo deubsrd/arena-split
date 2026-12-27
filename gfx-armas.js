@@ -121,7 +121,7 @@ arma.customProgramCacheKey = function () { return 'arma' + (GFX.hi() ? '' : GFX.
    Mirando ele cai no centro da tela; no quadril a janela fica limpa. */
 const VID = {};
 GFX.vidroMira = tipo => VID[tipo] || (VID[tipo] = new T.ShaderMaterial({
-  transparent: true, depthWrite: false, side: T.DoubleSide, fog: false, defines: { TIPO: tipo === 'holo' ? 1 : tipo === 'acog' ? 2 : 0 },
+  transparent: true, depthWrite: false, side: T.DoubleSide, fog: false, extensions: { derivatives: true }, defines: { TIPO: tipo === 'holo' ? 1 : tipo === 'acog' ? 2 : 0 },
   vertexShader: `varying vec3 vD; varying vec2 vQ;
   void main(){ mat3 m = mat3( modelViewMatrix ); vec3 t = modelViewMatrix[3].xyz; vD = position + ( t * m ) / dot( m[0], m[0] ); vQ = uv * 2. - 1.; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1. ); }`,
   fragmentShader: `varying vec3 vD; varying vec2 vQ;

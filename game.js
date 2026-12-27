@@ -212,7 +212,7 @@ function mdl(name, x, y, z, ry = 0, tint = null, sx = 1, sy = sx, sz = sx, stat 
 // peça do cenário novo (cenario.glb, textura assada): só visual, entra na mesma malha estática do mapa. s = escala [x, y, z] ou número
 function cmdl(name, x, y, z, ry = 0, s = 1, tint = null, lv = lowProps()) {
   if (!window.CEN || !CEN.tem(name, lv)) return false;
-  CEN.pecas([[name, null]], tint, lv).forEach(m => { m.position.set(x, y, z); m.rotation.y = ry; if (Array.isArray(s)) m.scale.set(s[0], s[1], s[2]); else m.scale.setScalar(s); MAPG.add(m); STATIC.push(m); });
+  CEN.pecas([[name, null]], tint, lv, /carro|picape|moto|empilh/.test(name)).forEach(m => { m.position.set(x, y, z); m.rotation.y = ry; if (Array.isArray(s)) m.scale.set(s[0], s[1], s[2]); else m.scale.setScalar(s); MAPG.add(m); STATIC.push(m); });
   return true;
 }
 const CENOK = n => !!(window.CEN && CEN.tem(n, false));
@@ -3024,9 +3024,9 @@ function runEvent(e, mine) {
 
 /* ================= controles locais: teclado e mouse (PC) ou toque (celular) ================= */
 const LOCAL = Object.assign({ mx: 0, my: 0, f: false, sp: false, ah: false, yaw: 0, pitch: 0, rec: 0, ctr: { j: 0, r: 0, s: 0, c: 0, a: 0, g: 0, h: 0, t: 0, m: 0, q: 0, e: 0, x: 0 },
-  sens: 1, msens: 1, adsS: .7, aa: .6, af: false, inv: false, vibOn: true, adsHold: false, corporal: false, seq: 0 }, (() => { try { return JSON.parse(store('as-ctl')) || {}; } catch (e) { return {}; } })());
+  sens: 1, msens: 1, adsS: .7, aa: .6, af: false, inv: false, vibOn: true, adsHold: false, corporal: false, borrao: true, seq: 0 }, (() => { try { return JSON.parse(store('as-ctl')) || {}; } catch (e) { return {}; } })());
 LOCAL.ctr = { j: 0, r: 0, s: 0, c: 0, a: 0, g: 0, h: 0, t: 0, m: 0, q: 0, e: 0, x: 0 }; LOCAL.f = false; LOCAL.mx = LOCAL.my = 0;
-function saveCtl() { const { sens, msens, adsS, aa, af, inv, vibOn, adsHold, corporal } = LOCAL; store('as-ctl', JSON.stringify({ sens, msens, adsS, aa, af, inv, vibOn, adsHold, corporal })); }
+function saveCtl() { const { sens, msens, adsS, aa, af, inv, vibOn, adsHold, corporal, borrao } = LOCAL; store('as-ctl', JSON.stringify({ sens, msens, adsS, aa, af, inv, vibOn, adsHold, corporal, borrao })); }
 const TOUCH = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
 let looking = false;
 const inGame = () => (ROLE === 'host' || ROLE === 'client' || (ROLE === 'tv' && testMode)) && (state === 'play' || state === 'countdown') && !$('pause').classList.contains('on');
@@ -3606,10 +3606,10 @@ function onStateChange(prev, st) {
 $('again').onclick = () => { if (ROLE === 'host') matchStart(); };
 $('back').onclick = () => { if (ROLE === 'host') toLobby(); };
 /* pausa e ajustes (o jogo continua para os outros) */
-function openPause() { $('pause').classList.add('on'); $('aa').value = LOCAL.aa; if ($('af')) $('af').checked = !!LOCAL.af; if ($('corporal')) $('corporal').checked = !!LOCAL.corporal; $('hudBtn').style.display = TOUCH ? '' : 'none'; $('sens').value = LOCAL.sens; $('msens').value = LOCAL.msens; $('adsS').value = LOCAL.adsS; $('inv').checked = LOCAL.inv; $('vibOn').checked = LOCAL.vibOn; $('adsHold').checked = LOCAL.adsHold; LOCAL.f = false; }
+function openPause() { $('pause').classList.add('on'); $('aa').value = LOCAL.aa; if ($('af')) $('af').checked = !!LOCAL.af; if ($('corporal')) $('corporal').checked = !!LOCAL.corporal; if ($('borrao')) $('borrao').checked = LOCAL.borrao !== false; $('hudBtn').style.display = TOUCH ? '' : 'none'; $('sens').value = LOCAL.sens; $('msens').value = LOCAL.msens; $('adsS').value = LOCAL.adsS; $('inv').checked = LOCAL.inv; $('vibOn').checked = LOCAL.vibOn; $('adsHold').checked = LOCAL.adsHold; LOCAL.f = false; }
 function closePause() { $('pause').classList.remove('on'); }
 $('pbtn').onclick = openPause;
-$('pok').onclick = () => { LOCAL.aa = +$('aa').value; if ($('af')) LOCAL.af = $('af').checked; if ($('corporal')) LOCAL.corporal = $('corporal').checked; LOCAL.sens = +$('sens').value; LOCAL.msens = +$('msens').value; LOCAL.adsS = +$('adsS').value; LOCAL.inv = $('inv').checked; LOCAL.vibOn = $('vibOn').checked; LOCAL.adsHold = $('adsHold').checked; saveCtl(); closePause(); if (!TOUCH) { try { const r = renderer.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (_) { } } };
+$('pok').onclick = () => { LOCAL.aa = +$('aa').value; if ($('af')) LOCAL.af = $('af').checked; if ($('corporal')) LOCAL.corporal = $('corporal').checked; if ($('borrao')) LOCAL.borrao = $('borrao').checked; LOCAL.sens = +$('sens').value; LOCAL.msens = +$('msens').value; LOCAL.adsS = +$('adsS').value; LOCAL.inv = $('inv').checked; LOCAL.vibOn = $('vibOn').checked; LOCAL.adsHold = $('adsHold').checked; saveCtl(); closePause(); if (!TOUCH) { try { const r = renderer.domElement.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (_) { } } };
 /* escolha de kit ao morrer */
 let deadShown = false;
 function prende() { const cv = renderer.domElement; if (TOUCH || ROLE === 'tv' || document.pointerLockElement === cv || $('pause').classList.contains('on')) return; try { const r = cv.requestPointerLock(); if (r && r.catch) r.catch(() => { }); } catch (_) { } }
@@ -4347,7 +4347,7 @@ const SHQ = { k: 0, passo: 1, unica: false, feita: 0 };      // k = tamanho, pas
 const _rr = renderer.render.bind(renderer);
 renderer.render = (sc, cam) => {
   PERF.novaVista(); if (sc === scene) PERF.cam = cam; if (cam && cam.isCamera && sc === scene) { PERF.encheLotes(sc, cam); if (!cam.parent) cam.updateMatrixWorld(); PERF.encheFolhas(cam); }
-  if (SHADOWS && cam && cam.isCamera && sc === scene) {
+  if (SHADOWS && cam && cam.isCamera && sc === scene && !GFX.CINE.espelhando) {
     if (SHQ.unica) { if (SHQ.feita !== FRAMES) { SHQ.feita = FRAMES; GFX.shadowTudo(sun, CFG.half); shadowNear(cam); renderer.shadowMap.needsUpdate = true; } }      // tela dividida: um passe de sombra para todas as telas
     else if (!SHQ.feita || FRAMES - SHQ.feita >= SHQ.passo) { SHQ.feita = FRAMES; GFX.shadowFollow(sun, cam); shadowNear(cam); renderer.shadowMap.needsUpdate = true; }
   }
@@ -4380,26 +4380,31 @@ POST.mAO = pmat(`uniform sampler2D tDepth; uniform mat4 invProj; uniform vec2 ps
       occ += max(dot(v, n) - .06 - .022 * z, 0.) / (d2 + .05) * step(d2, R * R * 1.6); }
     float ao = clamp(1. - occ * .2, 0., 1.); ao = mix(ao, 1., smoothstep(18., 34., z));
     gl_FragColor = vec4(vec3(ao), 1.); }`, { tDepth: { value: null }, invProj: { value: new THREE.Matrix4() }, pscale: { value: new THREE.Vector2() }, seed: { value: 0 } });
-POST.mFinal = pmat(`uniform sampler2D t, b0, b1, b2, b3, b4, tAO; uniform vec2 px, apx; uniform float bloom, expo, useAO, sat, time, night, corporal; varying vec2 vUv0;
+POST.mFinal = pmat(`uniform sampler2D t, b0, b1, b2, b3, b4, tAO; uniform vec2 px, apx; uniform sampler2D tVol; uniform vec2 vpx; uniform float useVol; uniform float bloom, expo, useAO, sat, time, night, corporal; varying vec2 vUv0;
+  ${GFX.CINE.BORRAO}
   ${GFX.CURVE}
   void main(){
     vec2 cq = vUv0 - .5, vUv = .5 + cq * (1. + corporal * .34 * dot(cq, cq)) / (1. + corporal * .17);      // lente aberta: o centro (mira) não sai do lugar
     vec3 c = max(texture2D(t, vUv).rgb, 0.);                                      // luz linear, sem curva
     vec3 nb = (texture2D(t, vUv + vec2(px.x, 0.)).rgb + texture2D(t, vUv - vec2(px.x, 0.)).rgb + texture2D(t, vUv + vec2(0., px.y)).rgb + texture2D(t, vUv - vec2(0., px.y)).rgb) * .25;
     c *= clamp(1. + .22 * (c - nb) / (c + nb + .02), .85, 1.15);                  // nitidez proporcional: não estoura borda clara
+    c = borrado(t, vUv, c, px);
     if (useAO > .5) { float ao = (texture2D(tAO, vUv + apx * vec2(.5, .5)).r + texture2D(tAO, vUv + apx * vec2(-.5, .5)).r + texture2D(tAO, vUv + apx * vec2(.5, -.5)).r + texture2D(tAO, vUv + apx * vec2(-.5, -.5)).r
         + texture2D(tAO, vUv + apx * vec2(1.5, 0.)).r + texture2D(tAO, vUv + apx * vec2(-1.5, 0.)).r + texture2D(tAO, vUv + apx * vec2(0., 1.5)).r + texture2D(tAO, vUv + apx * vec2(0., -1.5)).r) * .125;
       float lit = smoothstep(.12, .9, dot(c, vec3(.2126, .7152, .0722)) * expo);  // onde bate sol a oclusão quase não pesa
       c *= mix(mix(.42, .8, lit), 1., ao); }
+    if (useVol > .5) c += (texture2D(tVol, vUv + vpx * vec2(.9, .4)).rgb + texture2D(tVol, vUv + vpx * vec2(-.4, .9)).rgb + texture2D(tVol, vUv + vpx * vec2(-.9, -.4)).rgb + texture2D(tVol, vUv + vpx * vec2(.4, -.9)).rgb
+        + texture2D(tVol, vUv + vpx * vec2(2.1, -.6)).rgb + texture2D(tVol, vUv + vpx * vec2(.6, 2.1)).rgb + texture2D(tVol, vUv + vpx * vec2(-2.1, .6)).rgb + texture2D(tVol, vUv + vpx * vec2(-.6, -2.1)).rgb) * .125;      // luz no ar
     vec3 b = texture2D(b0, vUv).rgb * .22 + texture2D(b1, vUv).rgb * .26 + texture2D(b2, vUv).rgb * .24 + texture2D(b3, vUv).rgb * .18 + texture2D(b4, vUv).rgb * .1;
     c = gfxCurve(c * expo + b * bloom);                                           // única curva do quadro, a mesma dos níveis sem pós
     c *= 1. - dot(cq, cq) * .5; c *= 1. - corporal * smoothstep(.16, .52, dot(cq, cq)) * .85;                                  // vinheta
     c = mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c));
     c += (fract(sin(dot(gl_FragCoord.xy + time, vec2(12.9898, 78.233))) * 43758.5453) - .5) * .016; // grão: tira faixas do degradê
     gl_FragColor = vec4(c, 1.); }`, { t: { value: null }, b0: { value: null }, b1: { value: null }, b2: { value: null }, b3: { value: null }, b4: { value: null }, tAO: { value: null }, px: { value: new THREE.Vector2() }, apx: { value: new THREE.Vector2() },
+  tVol: { value: null }, vpx: { value: new THREE.Vector2() }, useVol: { value: 0 }, ...GFX.CINE.uBorrao,
   corporal: { value: 0 }, bloom: { value: .16 }, expo: { value: 1 }, useAO: { value: 0 }, sat: { value: 1 }, time: { value: 0 }, night: { value: 0 } });
 POST.mFinal.vertexShader = POST.mFinal.vertexShader.replace(/vUv/g, 'vUv0');
-function postFree() { if (POST.rt) { POST.rt.depthTexture && POST.rt.depthTexture.dispose(); POST.rt.dispose(); POST.rt = null; } POST.mips.forEach(m => m.dispose()); POST.mips.length = 0; if (POST.aoRT) { POST.aoRT.dispose(); POST.aoRT = null; } POST.w = 0; }
+function postFree() { if (POST.rt) { POST.rt.depthTexture && POST.rt.depthTexture.dispose(); POST.rt.dispose(); POST.rt = null; } POST.mips.forEach(m => m.dispose()); POST.mips.length = 0; if (POST.aoRT) { POST.aoRT.dispose(); POST.aoRT = null; } if (POST.volRT) { POST.volRT.dispose(); POST.volRT = null; } POST.w = 0; }
 function postSize() {
   const sz = renderer.getDrawingBufferSize(new THREE.Vector2()), w = Math.max(8, sz.x | 0), h = Math.max(8, sz.y | 0);
   if (POST.rt && POST.w === w && POST.h === h && !!POST.aoRT === POST.ao) return;
@@ -4412,13 +4417,19 @@ function postSize() {
 }
 function postPass(mat, target) { POST.quad.material = mat; renderer.setRenderTarget(target); _rr(POST.scene, POST.cam); }
 function postRender(cam, dt) {
+  const cine = !DEGRAU || DEGRAU.cine !== 0, me = H[ME], pr = renderer.getPixelRatio();
+  GFX.CINE.ar(scene, cam, sun, hemi, performance.now() / 1000, innerHeight * pr, !renderer.capabilities.isWebGL2 || gfxApplied === 'baixo' ? 0 : POST.on ? (cine ? 1600 : 700) : cine ? 350 : 0);
   if (!POST.on) { renderer.render(scene, cam); return; }
-  postSize(); POST.t += dt || 0; POST.mBright.uniforms.expo.value = POST.mFinal.uniforms.expo.value = GFX.exposure;
+  postSize(); GFX.CINE.reflexo(renderer, scene, cam, POST.w, POST.h, cine, gfxApplied === 'ultra' ? 1 : 2); POST.t += dt || 0; POST.mBright.uniforms.expo.value = POST.mFinal.uniforms.expo.value = GFX.exposure;
   renderer.setRenderTarget(POST.rt); renderer.render(scene, cam);
   let src = POST.rt.texture, sw = POST.w, sh = POST.h;
   POST.mips.forEach((m, k) => { const M = k ? POST.mDown : POST.mBright; M.uniforms.t.value = src; M.uniforms.px.value.set(1 / sw, 1 / sh); postPass(M, m); src = m.texture; sw = m.width; sh = m.height; });
   const F = POST.mFinal.uniforms;
   if (POST.ao && POST.aoRT) { const A = POST.mAO.uniforms; A.tDepth.value = POST.rt.depthTexture; A.invProj.value.copy(cam.projectionMatrixInverse); A.pscale.value.set(cam.projectionMatrix.elements[0] * .5, cam.projectionMatrix.elements[5] * .5); A.seed.value = 0; postPass(POST.mAO, POST.aoRT); F.tAO.value = POST.aoRT.texture; F.apx.value.set(1 / POST.aoRT.width, 1 / POST.aoRT.height); }
+  const vol = cine && GFX.CINE.ligado.volume; F.useVol.value = vol ? 1 : 0;
+  if (vol) { if (!POST.volRT) POST.volRT = new THREE.WebGLRenderTarget(Math.max(2, POST.w / 3 | 0), Math.max(2, POST.h / 3 | 0), { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+    postPass(GFX.CINE.volume(sun, cam, POST.rt.depthTexture), POST.volRT); F.tVol.value = POST.volRT.texture; F.vpx.value.set(1 / POST.volRT.width, 1 / POST.volRT.height); }
+  GFX.CINE.borrao(cam, POST.rt.depthTexture, dt || .016, cine && LOCAL.borrao !== false && !!(me && me.active && me.alive), me && me.ads || 0);
   F.corporal.value = LOCAL.corporal ? 1 : 0;
   F.useAO.value = POST.ao && POST.aoRT ? 1 : 0; F.t.value = POST.rt.texture; F.px.value.set(1 / POST.w, 1 / POST.h); F.time.value = POST.t % 100; F.night.value = skyMat.uniforms.night.value;
   for (let k = 0; k < 5; k++) F['b' + k].value = POST.mips[k].texture;
@@ -4728,7 +4739,7 @@ function buildTrincheira() {
   // neve caindo na metade norte
   const sp = new Float32Array(1400 * 3); for (let i = 0; i < 1400; i++) { sp[i * 3] = R(-H, H); sp[i * 3 + 1] = R(0, 20); sp[i * 3 + 2] = R(-H, 4); }
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
-  SNOW = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: .09, transparent: true, opacity: .85, depthWrite: false })); SNOW.frustumCulled = false; MAPG.add(SNOW);
+  SNOW = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: .07, transparent: true, opacity: .85, depthWrite: false })); SNOW.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.a *= 1. - smoothstep( .15, .5, length( gl_PointCoord - .5 ) );'); };      // floco redondo e macio, não quadrado SNOW.frustumCulled = false; MAPG.add(SNOW);
 }
 
 /* ================= modos com objetivo: CAPTURA DE BANDEIRA e CONQUISTA ================= */
@@ -5734,6 +5745,7 @@ function loadMap(id) {
   D.spawns.forEach(s => SPAWNS.push(s));
   D.coop.forEach(s => COOP_SPAWN.push(s));
   for (const [cx, cz] of D.coop.slice()) for (const [dx, dz] of [[-2, 0], [2, 0], [0, 2], [0, -2], [-2, 2], [2, -2], [2, 2], [-2, -2]]) if (COOP_SPAWN.length < 12 && freeSpot(cx + dx, cz + dz, .5)) COOP_SPAWN.push([cx + dx, cz + dz]);
+  GFX.CINE.limpa(); GFX.CINE.tapa = losBlocked; GFX.CINE.mapa(id); WATERS.forEach(([x0, z0, x1, z1]) => GFX.CINE.superficie({ y: .05, x0, z0, x1, z1 })); if (id === 'porto') GFX.CINE.superficie({ y: -.4, x0: -120, z0: -CFG.half - 60, x1: 120, z1: -CFG.half - 4 });
   if (window.NAT) {      // sujeira, pedrisco, capim, manchas e poças: só visual
     const B = OBS.slice(), beira = []; WATERS.forEach(([x0, z0, x1, z1]) => { for (let z = z0 + 1; z < z1 - 1; z += .55) [x0 - .5, x1 + .5].forEach((x, i) => { const h = hash2(z, x); if (h < .6) beira.push([x + (h - .3) * (i ? 1.6 : -1.6), z]); }); });
     const naAgua = (x, z, r) => WATERS.some(w => x > w[0] - r - .3 && x < w[2] + r + .3 && z > w[1] && z < w[3]);
