@@ -2758,7 +2758,7 @@ function onIncoming(c) {
       const used = H.filter(q => q.connected).length;
       if (!p || used >= MAXH) { try { c.send({ t: 'cheia' }); setTimeout(() => c.close(), 300); } catch (_) { } return; }
       if (p.conn && p.conn !== c) try { p.conn.close(); } catch (_) { }
-      p.conn = c; p.connected = true; p.remote = true; p.uid = md.uid || ''; p.last = performance.now(); p.seen = null; p.lastQ = 0; p.rtt = 0; p.pev = [];
+      p.conn = c; p.connected = true; p.remote = true; p.uid = md.uid || ''; p.last = performance.now(); p.seen = null; p.lastQ = 0; p.rtt = 0; p.pev = []; p.dl = null;
       p.prof = AS.fixProfile(md.prof); p.name = p.prof.nome || ('P' + (p.i + 1)); p.kitI = p.prof.kit; setChar(p, p.prof.char);
       c.send({ t: 'hi', slot: p.i, room });
       sfx('pick'); feed(`${agLabel(p)} entrou na sala`); onConnChange(p, true); sendRoster();
@@ -2798,10 +2798,24 @@ const WBYNAME = Object.fromEntries(Object.entries(WEAP).map(([k, w]) => [w.name,
 const WIDS = Object.keys(WEAP), THK = ['grenade', 'molotov', 'smoke', 'flash', 'flare', 'lgren', 'rocket'];
 let BASEPICK = 0;
 const r2 = v => Math.round(v * 100) / 100;
-function snapFor(p) {
-  const a = AG.filter(x => x.active).map(x => [x.i,
+/* A parte comum da foto é montada uma vez por envio (snapBase) e a de cada convidado por cima dela (snapFor).
+   Só viaja o que mudou: um campo parado some do pacote 0,35 s depois da última mudança e volta inteiro a cada segundo. Quem recebe completa
+   com a foto anterior (snapJunta). Como a mudança é repetida por ~10 pacotes, perder alguns não deixa ninguém desatualizado. */
+const SEMPRE = { t: 1, n: 1, hT: 1, me: 1, a: 1, ev: 1, pev: 1 };
+function enxuga(p, S, now) {
+  const D = p.dl || (p.dl = {}), corta = (o, pre) => { const r = {}; for (const k in o) { if (!pre && SEMPRE[k]) { r[k] = o[k]; continue; } const j = pre ? JSON.stringify(o[k]) : S.js[k], q = D[pre + k]; if (!q || q.j !== j) { D[pre + k] = { j, mu: now, en: now }; r[k] = o[k]; } else if (now - q.mu < 350 || now - q.en > 1000) { q.en = now; r[k] = o[k]; } } return r; };
+  const o = corta(S.o, ''); o.me = corta(S.o.me, 'm.'); return o;
+}
+const JUNTA = { o: null };
+function snapJunta(d) {
+  const L = JUNTA.o; if (!L) { if (!('st' in d && 'bc' in d && 'mi' in d && 'op' in d && 'sl2' in d.me && 'cur' in d.me)) return false; JUNTA.o = d; return true; }
+  for (const k in L) if (!(k in d)) d[k] = L[k]; for (const k in L.me) if (!(k in d.me)) d.me[k] = L.me[k]; if (d.n > L.n || L.n - d.n > 5000) JUNTA.o = d; return true;
+}
+let simEm = 0;      // hora em que a regra andou pela última vez: é a hora da foto
+function snapBase() {
+  const vivos = AG.filter(x => x.active), a = vivos.map(x => [x.i,
     (x.alive ? 2 : 0) | (x.crouch ? 4 : 0) | (x.flashT > 0 ? 8 : 0) | (x.zip ? 16 : 0) | (x.healT > 0 ? 32 : 0) | (x.ads > .5 ? 64 : 0) | (x.body.visible ? 128 : 0) | (x.ground ? 256 : 0) | (x.sprint ? 512 : 0) | (x.shieldT > 0 ? 1024 : 0) | (x.cloakT > 0 ? 2048 : 0) | (x.furyT > 0 ? 4096 : 0) | (x.buffT > 0 ? 8192 : 0),
-    r2(x.pos.x), r2(x.pos.y), r2(x.pos.z), +x.yaw.toFixed(3), +x.pitch.toFixed(3), ANIMS.indexOf(x.anim || ''), WIDS.indexOf(x.cur), r2(x.vel.x), r2(x.vel.y), x.markT > 0 && enemies(p, x) && x.markBy === (TM() ? 'T' + p.team : p.i) ? 1 : x.loudT > 0 ? 2 : 0]);
+    r2(x.pos.x), r2(x.pos.y), r2(x.pos.z), +x.yaw.toFixed(3), +x.pitch.toFixed(3), ANIMS.indexOf(x.anim || ''), WIDS.indexOf(x.cur), r2(x.vel.x), r2(x.vel.y), x.loudT > 0 ? 2 : 0]);
   const z = []; ZOMB.forEach((q, k) => { if (q.alive || q.dying > 0) z.push([k, r2(q.pos.x), r2(q.pos.y), r2(q.pos.z), +q.yaw.toFixed(2), q.type, q.alive ? 1 : 0, r2(q.dying), +q.bob.toFixed(2), q.climb ? 1 : 0, q.atk > .7 ? 1 : 0, q.scale]); });
   let pk = ''; for (let k = 0; k < BASEPICK; k++) pk += PICK[k].active ? '1' : '0';
   const dr = []; for (let k = BASEPICK; k < PICK.length; k++) if (PICK[k].active) dr.push([PICK[k].type, r2(PICK[k].x), r2(PICK[k].y), r2(PICK[k].z)]);
@@ -2810,25 +2824,31 @@ function snapFor(p) {
   const fi = FIRES.filter(f => f.t > 0).map(f => [r2(f.pos.x), r2(f.pos.y), r2(f.pos.z), r2(f.t)]);
   const sm = SMOKES.filter(s => s.t > 0).map(s => [r2(s.pos.x), r2(s.pos.y), r2(s.pos.z), r2(s.t)]);
   const mi = MINES.filter(m => m.on).map(m => [r2(m.pos.x), r2(m.pos.y), r2(m.pos.z), m.arm > 0 ? 0 : 1]);
+  const ho = HORSES.map(h => [r2(h.pos.x), r2(h.pos.y), r2(h.pos.z), +h.yaw.toFixed(2), h.rider ? h.rider.i : -1, +h.sp.toFixed(1)]);
+  const o = { t: 'w', n: ++snapN, hT: Math.round(simEm || performance.now()), mp: MAPID, ho, nc: npcOn() ? npcSnap() : 0, st: state, mode, tm: Math.ceil(matchT), cd: r2(countT), wave, zl: toSpawn + zAlive(), it: r2(interT), tk: teamK, ts: teamS, ob: objSnap(), dn: droneSnap(), mx: mxSnap(), dg: DOGS.length ? dogSnap() : 0, op: opsSnap(), a, z, pk, dr, bc, th, fi, sm, mi, fl: flareT > 0 ? [r2(flareB.position.x), r2(flareB.position.y), r2(flareB.position.z)] : 0, ev: EVQ.slice() }, js = {}; for (const k in o) if (!SEMPRE[k]) js[k] = JSON.stringify(o[k]) + '';
+  return { o, js, vivos };
+}
+function snapFor(p, S, now) {
   const W = p.st[p.cur] || WEAP.rifle, w = p.w[p.cur] || { mag: 0, res: 0 };
   const me = { hp: Math.max(0, Math.round(p.hp)), ar: Math.round(p.ar), cur: p.cur, mag: w.mag, res: w.res, rl: r2(p.rl), med: p.med, et: p.expT, en: p.expN, tt: p.tacT, tn: p.tacN, he: r2(p.healT),
     al: p.alive ? 1 : 0, rt: r2(p.rt), k: p.kills, d: p.deaths, zk: p.zk, ads: r2(p.ads), sp: p.sprint ? 1 : 0, cr: p.crouch ? 1 : 0, zp: p.zip ? 1 : 0, ld: p.onLadder ? 1 : 0, sl: p.slideT > 0 ? 1 : 0,
     q: p.lastQ, dk: p.droneReady ? 1 : 0, bl: r2(p.blind), tm: p.team, kit: p.nextKit >= 0 ? p.nextKit : p.kitI, hi: p.hint || '', eh: r2(p.eyeH), inv: r2(p.inv),
     sl2: p.slots.map(s => s ? [s, (p.w[s] && p.w[s].parts) || {}] : null), won: p.won ? 1 : 0, rec: 0, tp: p.tpN | 0, ab: [Math.round((p.ab ? p.ab.q : 0) * 10) / 10, Math.round((p.ab ? p.ab.e : 0) * 10) / 10, Math.floor(p.ult || 0), p.jamT > 0 ? 1 : 0], spk: r2(p.spK || 1), ds: p.dashT > 0 ? 1 : 0 };
-  const ev = EVQ.slice(), pev = p.pev || []; p.pev = [];
-  const ho = HORSES.map(h => [r2(h.pos.x), r2(h.pos.y), r2(h.pos.z), +h.yaw.toFixed(2), h.rider ? h.rider.i : -1, +h.sp.toFixed(1)]);
-  return { t: 'w', n: ++snapN, hT: Math.round(performance.now()), mp: MAPID, ho, nc: npcOn() ? npcSnap() : 0, st: state, mode, tm: Math.ceil(matchT), cd: r2(countT), wave, zl: toSpawn + zAlive(), it: r2(interT), tk: teamK, ts: teamS, ob: objSnap(), dn: droneSnap(), mx: mxSnap(), dg: DOGS.length ? dogSnap() : 0, op: opsSnap(), me, a, z, pk, dr, bc, th, fi, sm, mi, fl: flareT > 0 ? [r2(flareB.position.x), r2(flareB.position.y), r2(flareB.position.z)] : 0, ev, pev };
+  const pev = p.pev || [], lado = TM() ? 'T' + p.team : p.i; p.pev = [];
+  const a = S.o.a.map((l, k) => { const x = S.vivos[k]; if (!(x.markT > 0 && x.markBy === lado && enemies(p, x))) return l; l = l.slice(); l[11] = 1; return l; });
+  return enxuga(p, { o: Object.assign({}, S.o, { me, a, pev }), js: S.js }, now);
 }
-let snapT = 0, rosterT = 0, pingT = 0;
-function hostNet(dt, now) {
-  snapT -= dt; rosterT -= dt; pingT -= dt;
+let snapT = 0, rosterT = 0, pingT = 0, netEm = 0;
+function hostNet(now) {
+  const dt = Math.min(1, (now - (netEm || now)) / 1000); netEm = now; rosterT -= dt; pingT -= dt; snapT -= dt;
   if (pingT <= 0) { pingT = 1; H.forEach(p => { if (p.remote && p.conn) send(p, { t: 'p', ts: now }); }); }
   if (rosterT <= 0) { rosterT = 2; sendRoster(); }
   // queda: 6 s sem nada
   H.forEach(p => { if (p.remote && p.conn && now - p.last > 6000) { p.connected = false; try { p.conn.close(); } catch (_) { } p.conn = null; onConnChange(p, false); sendRoster(); } });
   if (snapT > 0) return;
-  snapT = state === 'play' || state === 'countdown' ? (relayConns.size ? 1 / 12 : 1 / 20) : .25;
-  H.forEach(p => { if (p.remote && p.conn && p.conn.open && (p.i !== ME)) send(p, snapFor(p)); });
+  // soma o intervalo (em vez de recomeçar) para o ritmo médio ser o pedido; atraso grande não vira rajada
+  const iv = state === 'play' || state === 'countdown' ? (relayConns.size ? 1 / 12 : 1 / 30) : .25; snapT = Math.max(snapT + iv, iv * .25);
+  let S = null; H.forEach(p => { if (p.remote && p.conn && p.conn.open && p.i !== ME) send(p, snapFor(p, S || (S = snapBase()), now)); });
   EVQ.length = 0;
 }
 
@@ -2872,7 +2892,7 @@ function clientConnect(again) {
     }
   }, 300);
   const to = setTimeout(() => { clearInterval(watch); if (hostConn !== c) { try { c.close(); } catch (_) { } relayJoin(again); } }, 12000);
-  c.on('open', () => { hostConn = c; clearTimeout(to); clearInterval(watch); joinFails = 0; showWarn(''); });
+  c.on('open', () => { hostConn = c; JUNTA.o = null; clearTimeout(to); clearInterval(watch); joinFails = 0; showWarn(''); });
   c.on('data', d => NETLAG ? setTimeout(() => clientData(d), NETLAG / 2) : clientData(d));
   c.on('close', () => { clearInterval(watch); if (hostConn === c) { hostConn = null; showWarn('Conexão com o anfitrião caiu. Reconectando…'); joinFails = 0; joinT = setTimeout(() => clientJoin(room), 1500); } });
   c.on('error', () => { });
@@ -2885,7 +2905,7 @@ function clientData(d) {
   if (d.t === 'hi') { ME = d.slot; room = d.room; H[ME].connected = true; H[ME].remote = false; H[ME].prof = AS.loadProfile(); showRoom(); return; }
   if (d.t === 'cheia') { $('joinMsg').textContent = 'A sala está cheia (6 jogadores).'; return; }
   if (d.t === 'ro') { ROSTER = d.list; mode = d.mode; Object.assign(SET, d.set); mapaRefaz(SET.map); applyRoster(); onRoster(d.list); return; }
-  if (d.t === 'w') { if (lastSnap && d.n <= lastSnap.n && lastSnap.n - d.n < 5000) { (d.ev || []).forEach(e => runEvent(e, false)); (d.pev || []).forEach(e => runEvent(e, true)); return; } applySnap(d); lastSnap = d; }
+  if (d.t === 'w') { if (!snapJunta(d)) return; if (lastSnap && d.n <= lastSnap.n && lastSnap.n - d.n < 5000) { (d.ev || []).forEach(e => runEvent(e, false)); (d.pev || []).forEach(e => runEvent(e, true)); return; } applySnap(d); lastSnap = d; }
 }
 function applyRoster() {
   const seen = new Set();
@@ -2912,7 +2932,7 @@ function netClock(hT) {
   NCLK.jit = e > NCLK.jit ? NCLK.jit + (e - NCLK.jit) * 0.25 : NCLK.jit * 0.997;
   NCLK.gap = NCLK.last ? NCLK.gap ? NCLK.gap * 0.9 + (hT - NCLK.last) * 0.1 : hT - NCLK.last : 50; NCLK.last = hT;
 }
-const netDelay = () => Math.max(70, Math.min(350, (NCLK.gap || 50) * 1.4 + NCLK.jit));
+const netDelay = () => Math.max(55, Math.min(350, (NCLK.gap || 50) * 1.4 + NCLK.jit));
 function interpRemote(a, nowT) {
   const B = a.nb, rt = nowT - NCLK.off - netDelay();
   let A = null, C = null;
@@ -3394,11 +3414,11 @@ let FRAMES = 0;
    - engasgo isolado não vira salto: só se recupera até 2,5 vezes o quadro típico (mínimo 250 ms)
    - se a própria regra pesar, ela não passa de metade do quadro (senão um atraso puxaria o outro) */
 const RELOGIO = { L: [], ms: 0, real: 0 };
-function passos(bruto, f) {
+function passos(bruto, f, solto) {
   const L = RELOGIO.L; L.push(bruto); if (L.length > 7) L.shift(); const tip = L.slice().sort((a, b) => a - b)[L.length >> 1];
   const real = Math.max(0, bruto > 4000 ? .05 : Math.min(bruto, 2500, Math.max(250, tip * 2.5)) / 1000); let n = Math.max(1, Math.ceil(real / .05 - .01)); if (n > 1 && RELOGIO.ms > 0) n = Math.min(n, Math.max(1, Math.floor(bruto * .5 / RELOGIO.ms)));
   const h = Math.min(.05, real / n), a = performance.now(); RELOGIO.real = h * n;
-  for (let i = 0; i < n; i++) { if (i) AG.forEach(p => { if (!p.active) return; const B = p.body; B.position.copy(p.pos); B.rotation.y = p.yaw; B.updateWorldMatrix(false, false); p.hb.updateMatrixWorld(true); p.hh.updateMatrixWorld(true); }); f(h); }      // o tiro testa as caixas: precisam acompanhar cada passo
+  for (let i = 0; i < n; i++) { if (i || solto) AG.forEach(p => { if (!p.active) return; const B = p.body; B.position.copy(p.pos); B.rotation.y = p.yaw; B.updateWorldMatrix(false, false); p.hb.updateMatrixWorld(true); p.hh.updateMatrixWorld(true); }); f(h); }      // o tiro testa as caixas: precisam acompanhar cada passo
   RELOGIO.ms += ((performance.now() - a) / n - RELOGIO.ms) * .1;
 }
 function simula(dt, t) {
@@ -3423,6 +3443,20 @@ function simula(dt, t) {
   flareT -= dt; if (flareT <= 0) { flareB.visible = false; flareL.intensity = 0; } else { flareL.intensity = 2 + Math.sin(t * 17) * .6; flareB.position.y -= dt * .3; }
   opsWorld(dt);
 }
+/* ---------- a partida não espera a tela ----------
+   Quem cria a sala calcula o jogo de todos. Isso acontecia só ao desenhar um quadro: tela a 12 quadros/s = convidados recebendo 12 fotos/s.
+   Agora um relógio à parte (um Worker, que o navegador não freia nem com a aba escondida) bate 60 vezes por segundo: envia no ritmo certo e,
+   se a tela está atrasada, faz a regra andar entre um quadro e outro. Com a tela rápida nada muda: a regra segue andando junto do quadro. */
+let simUlt = 0;
+function anfitriao(now, solto) {
+  const ag = Math.max(now, simUlt), bruto = simUlt ? ag - simUlt : 16; simUlt = ag;
+  passos(bruto, h => simula(h, ag / 1000), solto); simEm = ag; lagRecord(ag);
+}
+function batida() {
+  if (ROLE !== 'host') { simUlt = 0; return; } const now = performance.now();
+  try { if (simUlt && now - simUlt > Math.max(34, RELOGIO.ms * 2.5)) anfitriao(now, true); hostNet(now); } catch (e) { setTimeout(() => { throw e; }); }
+}
+try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 16)'], { type: 'text/javascript' }))); w.onmessage = batida; w.onerror = () => setInterval(batida, 16); } catch (_) { setInterval(batida, 16); }
 function frame(now) { FRAMES++;
   requestAnimationFrame(frame);
   const bruto = now - last, dt = Math.min(.05, bruto / 1000); last = now; const t = now / 1000;
@@ -3430,9 +3464,7 @@ function frame(now) { FRAMES++;
   localInput(dt);
   const me = H[ME];
   if (ROLE === 'host') {
-    passos(bruto, h => simula(h, t));
-    lagRecord(now);
-    hostNet(RELOGIO.real, now);
+    anfitriao(now, false);
   } else if (ROLE === 'client') {
     // suaviza posições recebidas
     const k = Math.min(1, dt * 14), kp = Math.min(1, dt * 16), nowT = performance.now();
@@ -4044,7 +4076,7 @@ function relayJoin(again) {
     if (!c.open) { c.open = true; clearTimeout(helloT); c.emit('open'); }
     c.emit('data', m.d);
   });
-  c.on('open', () => { hostConn = c; joinFails = 0; showWarn(''); relayMode = true; });
+  c.on('open', () => { hostConn = c; JUNTA.o = null; joinFails = 0; showWarn(''); relayMode = true; });
   c.on('data', d => NETLAG ? setTimeout(() => clientData(d), NETLAG / 2) : clientData(d));
   c.on('close', () => { if (hostConn === c) { hostConn = null; showWarn('Conexão com o anfitrião caiu. Reconectando…'); joinT = setTimeout(() => relayJoin(again), 1500); } });
 }
