@@ -230,7 +230,7 @@ function vesteNpc(grupo, J, tipo, tons, pronto) {
 function armaNpc(B, arma, M) { arma.traverse(o => { if (o.isMesh) o.raycast = () => { }; }); const m = new M4().makeBasis(new V3(-1, 0, 0), new V3(0, 0, 1), new V3(0, 1, 0)), gr = M && M.gr ? new V3(0, M.gr[1], -M.gr[0]) : new V3(0, -.1, 0); arma.quaternion.setFromRotationMatrix(m); arma.position.set(0, -.325, .025).sub(gr.applyMatrix4(m)); B.maoD.add(arma); }
 const BL = { x: 0, y: 0, rolo: 0 };
 function balanco(p) { const l = p.alive && escadaDe(p); if (!l) { BL.x = BL.y = BL.rolo = 0; return BL; } const u = p.pos.y / PASSO * Math.PI; BL.rolo = Math.sin(u) * .018; BL.x = Math.sin(u) * .022; BL.y = Math.abs(Math.sin(u)) * -.018; return BL; }
-G.CORPO = { solta, guarda, init(c) { CX = c; fpCarrega(); return G.CORPO; }, material, carrega, conj, relevo, ik, agarra, pisa, esqueleto, escadaDe, tirolesaDe, poseEscada, poseTirolesa, terceira, primeira, balanco, arma, vesteNpc, armaNpc, PASSO,
+G.CORPO = { solta, guarda, init(c) { CX = c; if (!c.vitrine) fpCarrega(); return G.CORPO; }, material, carrega, conj, relevo, ik, agarra, pisa, esqueleto, escadaDe, tirolesaDe, poseEscada, poseTirolesa, terceira, primeira, balanco, arma, vesteNpc, armaNpc, PASSO,
   // nível gráfico mudou: baixa o relevo que faltar
   nivel() { for (const k in SETS) relevo(SETS[k], k); }, some(p) { if (p.fp) p.fp.g.visible = false; if (p.rol) p.rol.visible = false; } };
 })(typeof window !== 'undefined' ? window : globalThis);

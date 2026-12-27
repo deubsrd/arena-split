@@ -4,6 +4,12 @@ Jogo de tiro 3D em primeira pessoa no navegador, online, para até 6 jogadores p
 
 Ao vivo: https://arena-split.pages.dev
 
+## v19: menus novos e partida independente da tela
+- `index.html` + `hub.js` + `cena.js`: hub com cenário 3D ao vivo (operador e arma da conta), arsenal com a arma girando. `ui.css` é a base visual do hub e da sala.
+- Sala (`online.html`, `FILA` em `game.js`): os jogadores aparecem lado a lado no mapa escolhido. Fotos dos mapas em `assets/mapas/`.
+- Rede: um relógio à parte (`batida`, `anfitriao` em `game.js`) mantém 30 envios por segundo mesmo com a tela do criador lenta ou a aba escondida; só viaja o que mudou (`enxuga`/`snapJunta`). Anfitrião e convidados precisam estar na mesma versão.
+- `gfx-modelos.js`: modelos das armas, usados pelo jogo e pelo menu.
+
 ## Contas (v10)
 - Login com e-mail e senha (Supabase). Sem conta, joga como convidado e o progresso fica no aparelho; com conta, dinheiro, compras, kits, patente, missões e estatísticas ficam salvos na nuvem e aparecem em qualquer aparelho. Ranking dos jogadores por XP.
 - Para ativar: criar um projeto no Supabase, rodar `supabase/001_perfis.sql` no SQL Editor e preencher `AS_SUPA` em `config.js` com a URL do projeto e a chave pública "anon".

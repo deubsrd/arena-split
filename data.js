@@ -52,8 +52,8 @@ AS.GG = ['vetor', 'smg', 'ak', 'rifle', 'burst', 'fal', 'auto12', 'shotgun', 'lm
 AS.opCard = id => { const O = AS.opOf(id); return `<div class="opCard" style="--opc:${O.cor}"><b class="opRole">${O.papel}</b>` + ['q', 'e', 'x'].map(k => `<div class="opRow"><span class="opIc">${O[k].ic}</span><div><b>${O[k].nome}${k === 'x' ? ' <em>SUPREMA</em>' : ` <em>${O[k].cd}s</em>`}</b><small>${O[k].desc}</small></div></div>`).join('') + '</div>'; };
 AS.opCSS = () => { if (document.getElementById('opCss')) return; const st = document.createElement('style'); st.id = 'opCss';
   st.textContent = `.opCard{border:1px solid rgba(255,255,255,.14);border-left:4px solid var(--opc);border-radius:12px;padding:10px 12px;background:rgba(10,14,12,.55);text-align:left;margin-top:10px;max-width:560px}
-.opRole{font:700 13px Oswald,sans-serif;letter-spacing:3px;color:var(--opc)}.opRow{display:flex;gap:10px;align-items:flex-start;margin-top:8px}.opIc{font-size:22px;width:30px;text-align:center;flex:none}
-.opRow b{font:700 15px Oswald,sans-serif;letter-spacing:1px;color:#fff}.opRow em{font:600 11px Inter,sans-serif;font-style:normal;opacity:.6;margin-left:6px}.opRow small{display:block;font-size:12.5px;opacity:.75;line-height:1.35;color:#fff}`;
+.opRole{font:700 13px Arena,sans-serif;letter-spacing:3px;color:var(--opc)}.opRow{display:flex;gap:10px;align-items:flex-start;margin-top:8px}.opIc{font-size:22px;width:30px;text-align:center;flex:none}
+.opRow b{font:700 15px Arena,sans-serif;letter-spacing:1px;color:#fff}.opRow em{font:600 11px Saira,sans-serif;font-style:normal;opacity:.6;margin-left:6px}.opRow small{display:block;font-size:12.5px;opacity:.75;line-height:1.35;color:#fff}`;
   document.head.appendChild(st); };
 // personagens exclusivos: só aparecem para a conta que tem o direito (lista vem do servidor ao entrar)
 AS.exclusivos = (() => { try { return JSON.parse(localStorage.getItem('as-excl')) || []; } catch (e) { return []; } })();
@@ -435,12 +435,12 @@ AS.money = v => 'R$ ' + Math.round(v || 0).toLocaleString('pt-BR');
 AS.shopCSS = () => {
   if (typeof document === 'undefined' || document.getElementById('shopcss')) return;
   const st = document.createElement('style'); st.id = 'shopcss';
-  st.textContent = `.shop{display:flex;flex-direction:column;gap:12px;text-align:left}.shop .saldo{font:700 26px Oswald,sans-serif;color:#7ee06a;display:flex;justify-content:space-between;align-items:center;gap:10px}
-.shop .saldo small{font:500 13px Inter,sans-serif;color:#cfd6c4;opacity:.8}.shop h4{margin:6px 0 0;font:700 15px Oswald,sans-serif;letter-spacing:1px;color:#d9c48f}
+  st.textContent = `.shop{display:flex;flex-direction:column;gap:12px;text-align:left}.shop .saldo{font:700 26px Arena,sans-serif;color:#7ee06a;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.shop .saldo small{font:500 13px Saira,sans-serif;color:#cfd6c4;opacity:.8}.shop h4{margin:6px 0 0;font:700 15px Arena,sans-serif;letter-spacing:1px;color:#d9c48f}
 .shop .it{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:10px;align-items:center;background:rgba(255,255,255,.06);border-radius:10px;padding:9px 10px}
-.shop .ic{font-size:22px;text-align:center}.shop .it b{display:block;font:700 15px Oswald,sans-serif;letter-spacing:.5px}.shop .it small{display:block;opacity:.75;font-size:12px;line-height:1.35}
+.shop .ic{font-size:22px;text-align:center}.shop .it b{display:block;font:700 15px Arena,sans-serif;letter-spacing:.5px}.shop .it small{display:block;opacity:.75;font-size:12px;line-height:1.35}
 .shop .lv{display:flex;gap:3px;margin-top:4px}.shop .lv i{width:16px;height:5px;border-radius:2px;background:rgba(255,255,255,.18)}.shop .lv i.on{background:#7ee06a}
-.shop button.buy{font:700 13px Oswald,sans-serif;letter-spacing:1px;padding:9px 12px;border-radius:9px;border:0;background:#3a9d3a;color:#fff;min-height:40px;white-space:nowrap;cursor:pointer}
+.shop button.buy{font:700 13px Arena,sans-serif;letter-spacing:1px;padding:9px 12px;border-radius:9px;border:0;background:#3a9d3a;color:#fff;min-height:40px;white-space:nowrap;cursor:pointer}
 .shop button.buy:disabled{background:rgba(255,255,255,.12);color:rgba(255,255,255,.5)}.shop button.buy.ok{background:transparent;border:1px solid rgba(126,224,106,.5);color:#7ee06a}
 .shop .sw{width:22px;height:22px;border-radius:6px;display:inline-block;border:2px solid rgba(255,255,255,.3)}.shop .msg{min-height:18px;font-size:13px;color:#ffd36b}`;
   document.head.appendChild(st);
@@ -495,5 +495,20 @@ AS.MODES = {
   gg:    { nome: 'CORRIDA ARMADA',      desc: 'Cada abate troca a sua arma pela próxima da lista. Abate de faca rouba um nível do inimigo. Quem matar com a última arma vence.' },
   br:    { nome: 'BATTLE ROYALE',       desc: 'Todos saltam de paraquedas só com faca. Armas no chão, gás fechando, sem renascer. Último de pé vence.' },
   coop:  { nome: 'NÓS × ZUMBIS',        desc: 'Cooperativo em ondas, até 6 jogadores.' }
+};
+/* mapas e grupos de modos para os menus (nome curto; o jogo tem a descrição completa em MAPS) */
+AS.MAPAS = {
+  cidadela: ['Cidadela', 'Três corredores, praça e passarelas'], campo: ['Campo de treino', 'Pátio, colina com torre e vila'], porto: ['Porto', 'Contêineres e guindastes, fim de tarde'],
+  galpao: ['Galpão', 'Armazém com mezanino, à noite'], selva: ['Selva', 'Mata, igarapé, pontes e palafitas'], favela: ['Favela', 'Morro em três níveis, becos e lajes'], trincheira: ['Trincheira', 'Front de inverno com neve e bunkers']
+};
+AS.GRUPOS = [['Rápidos', ['teams', 'ffa', 'gg']], ['Objetivo', ['dom', 'ctf', 'rei', 'sd', 'ref', 'cmb']], ['Especiais', ['br', 'inf', 'coop']], ['Treino', ['solo']]];
+AS.MODON = { solo: 'Sozinho contra bots', ffa: 'Todos contra todos', teams: 'Equipes', ctf: 'Captura de bandeira', dom: 'Conquista', rei: 'Rei do morro', sd: 'Busca e destruição', ref: 'Resgate de refém', cmb: 'Comboio', inf: 'Infecção', gg: 'Corrida armada', br: 'Battle royale', coop: 'Nós contra zumbis' };
+AS.DICAS = ['Quem agacha para atirar espalha menos os tiros.', 'O radar aparece com 3 abates seguidos. Com 9 vem o RPG.', 'Porta fechada não segura tiro de fuzil: atire através dela.', 'Na favela, as lajes ligam quase todas as casas.', 'Troque para a secundária em vez de recarregar no meio da troca de tiros.', 'Segure a granada menos tempo do que parece: ela rola.', 'Passos correndo dão para ouvir a 20 metros. Andar agachado não faz barulho.'];
+/* tela de carga, igual no hub e no jogo */
+AS.carga = (on, o = {}) => {
+  let el = document.getElementById('carga'); if (!el) { if (!on) return; el = document.createElement('div'); el.id = 'carga'; document.body.appendChild(el); }
+  if (!on) { el.classList.remove('on'); return; } const m = AS.MAPAS[o.mapa] ? o.mapa : 'campo';
+  if (el.dataset.k !== m + o.modo + o.txt) { el.dataset.k = m + o.modo + o.txt; el.style.backgroundImage = `url(assets/mapas/${m}.webp)`; el.innerHTML = `<div><div class="t">${o.modo ? AS.MAPAS[m][0] : 'Arena Split'}</div><p>${o.modo ? AS.MODON[o.modo] || '' : ''}</p><p class="dica">${o.txt || AS.DICAS[Math.random() * AS.DICAS.length | 0]}</p><div class="barra"><i></i></div></div>`; }
+  el.classList.add('on'); if (o.p !== undefined) { const b = el.querySelector('.barra i'); requestAnimationFrame(() => { b.style.width = Math.round(o.p * 100) + '%'; }); }
 };
 })(typeof window !== 'undefined' ? window : globalThis);

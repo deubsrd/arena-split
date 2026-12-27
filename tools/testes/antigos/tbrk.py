@@ -17,12 +17,12 @@ async def main():
         await h.wait_for_timeout(1500); await h.evaluate("document.getElementById('criar').click()"); await h.wait_for_timeout(2500)
         code = await h.evaluate("document.getElementById('rcode').textContent")
         await c.evaluate("document.getElementById('code').value='%s'; document.getElementById('entrar').click()" % code)
-        await c.wait_for_timeout(5000); await h.evaluate("document.getElementById('rstart').click()"); await c.wait_for_timeout(8000)
+        await c.wait_for_timeout(5000); await h.evaluate("document.getElementById('rstart').click(); setInterval(()=>{const m=__AS.H[0]; if(m.alive){m.inv=99;m.hp=100}},100)"); await c.wait_for_timeout(8000)
         print('state', await h.evaluate("__AS.state"), await c.evaluate("__AS.state"))
         info = "(()=>{const C=__AS.CRATES; const k={}; C.forEach(c=>{const n=c.kind||'crate'; k[n]=k[n]||[0,0,0]; k[n][0]++; if(c.alive)k[n][1]++; if(c.open)k[n][2]++;}); return JSON.stringify(k)})()"
         print('host', await h.evaluate(info)); print('client', await c.evaluate(info))
         r = await h.evaluate("""(async()=>{ const A=__AS, me=A.H[0], D=A.CRATES.find(c=>c.kind==='door'), G=A.CRATES.find(c=>c.kind==='glass'); if(!D) return 'sem porta';
-           me.pos.set(D.x + (D.w>D.d?0:1.2), D.y0, D.z + (D.w>D.d?1.2:0)); me.vel.set(0,0); A.LOCAL.ctr.m++; await new Promise(r=>setTimeout(r,600)); const o1=D.open, off1=D.o.off;
+           me.pos.set(D.x + (D.w>D.d?0:1.2), D.y0, D.z + (D.w>D.d?1.2:0)); me.vel.set(0,0); me.inv=99; A.LOCAL.ctr.m++; await new Promise(r=>setTimeout(r,600)); const o1=D.open, off1=D.o.off;
            A.breakCrate(G, me); return JSON.stringify({open:o1, off:off1, hint: me.hint, glassAlive:G.alive}); })()""")
         print('porta/vidro', r); await h.wait_for_timeout(1200)
         print('client', await c.evaluate(info))
