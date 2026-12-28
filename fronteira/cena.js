@@ -11,7 +11,7 @@ const TOQUE = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in G, CA
 let R, S, cam, sol, ceu, op = null, opId = '', arma = null, armaId = '', vit = null, pivo, kit = null, pose = 'mirar', giro = 0, giroV = 0, mx = 0, my = 0, zoom = 0, ult = 0, nome = 'jogar', poeira, frente, altK = 1;
 // câmera: posição, alvo, abertura e para que lado o assunto vai (fração da tela; livre = sem o menu por cima)
 const V = {
-  entrada: { p: [-1.5, 1.35, -4.6], a: [.1, 1.2, 0], f: 34, x: -.22 },
+  entrada: { p: [-1.5, 1.35, -4.6], a: [.1, 1.2, 0], f: 34, x: .2 },
   jogar: { p: [-1.25, 1.12, -3.9], a: [0, 1.1, 0], f: 31, x: .13 },
   soldado: { p: [.75, 1.5, -2.55], a: [0, 1.32, 0], f: 31, x: .2 },
   arsenal: { p: [-2.6, 1.46, -4.6], a: [-4.4, 1.42, -4.6], f: 34, x: .19 },
