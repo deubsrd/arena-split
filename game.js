@@ -3421,6 +3421,7 @@ function frame(now) { FRAMES++;
   const dta = Math.min(.25, bruto / 1000);      // animação no tempo de verdade mesmo com poucos quadros
   AG.forEach(a => { if (!a.active) return; placeBody(a, t);  if (a !== me || !inMatch) syncChar(a, dta, me && me.active ? me : null); else if (a.char) { a.char.update(dta); syncGun3(a); } });
   let cam = menuCam;
+  if (state !== 'lobby') FILA.g.visible = false;      // os bonecos da sala só existem na sala
 
   if (me && me.char) { const want = inMatch && me.alive ? 1 : 0; if (me.char._l !== want) { me.char.setLayer(want); me.char._l = want; if (me.gun3) me.gun3.traverse(o => o.layers.set(want)); } }
   if (inMatch && me && me.active) { syncLocalCam(me, t, dt); cam = me.cam; flashUpd(me); }
