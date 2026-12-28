@@ -4,6 +4,12 @@ Jogo de tiro 3D em primeira pessoa no navegador, online, para até 6 jogadores p
 
 Ao vivo: https://arena-split.pages.dev
 
+## Fronteira Norte (demonstração, pasta `fronteira/`)
+- A raiz continua sendo a versão clássica. O botão **Trocar versão** do menu leva de uma para a outra; a conta e o progresso são os mesmos, modo e mapa escolhidos são guardados à parte (`fn-set`, `fn-mode`).
+- `fronteira/` tem código próprio e usa `../assets`, `../lib` e `../config.js`. Mudança na raiz não entra na demo sozinha, e vice-versa. Não apagar de `assets/` algo que só a demo usa (`emblemas/`, `chars/tex/ID.<farda>_a*.webp`).
+- Salas separadas: o código da demo sempre começa com 1. Digitar ou abrir o link de uma sala da outra versão leva para a versão certa.
+- Vestiário: `P.fn = { cab, f }` (cabeça e farda), em `data.js` (`AS.CAB`, `AS.FARDAS`, `AS.vestUI`); `gfx-chapeu.js` faz gorro, capacete e boné; `tools/personagens/fardas.py` gera os tecidos.
+
 ## v19: menus novos e partida independente da tela
 - `index.html` + `hub.js` + `cena.js`: hub com cenário 3D ao vivo (operador e arma da conta), arsenal com a arma girando. `ui.css` é a base visual do hub e da sala.
 - Sala (`online.html`, `FILA` em `game.js`): os jogadores aparecem lado a lado no mapa escolhido. Fotos dos mapas em `assets/mapas/`.

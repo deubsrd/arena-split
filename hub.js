@@ -141,7 +141,7 @@
   $('cartaz').onclick = () => { const L = Object.keys(AS.MAPAS); escolheMapa(L[(L.indexOf(mapa) + 1) % L.length]); const s = $('mapas').querySelector('.sel'); if (s) s.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); };
   $('mapas').addEventListener('wheel', e => { if (!e.shiftKey && Math.abs(e.deltaY) > Math.abs(e.deltaX)) { $('mapas').scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
   renderJogar();
-  const ir = url => { const minha = /criar=1/.test(url); AS.carga(true, minha ? { mapa, modo, p: .12 } : { mapa: 'porto', modo: '', txt: 'Procurando a sala…', p: .12 }); setTimeout(() => { location.href = url; }, 240); };
+  const ir = url => { const minha = /criar=1/.test(url); if (/[?&]sala=1/.test(url)) url = 'fronteira/' + url;      /* código que começa com 1 é sala do Fronteira Norte */ AS.carga(true, minha ? { mapa, modo, p: .12 } : { mapa: 'porto', modo: '', txt: 'Procurando a sala…', p: .12 }); setTimeout(() => { location.href = url; }, 240); };
   addEventListener('pageshow', e => { if (e.persisted) AS.carga(false); });
   $('playBtn').onclick = () => ir('online.html?criar=1' + (modo === 'solo' ? '&solo=1' : ''));
   $('joinBtn').onclick = () => { const c = $('code').value.trim().toUpperCase(); if (c.length < 4) { $('joinErr').textContent = 'Digite as 5 letras do código que seu amigo mandou.'; return; } ir(`online.html?sala=${c}&entrar=1`); };

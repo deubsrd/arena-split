@@ -253,7 +253,7 @@ input[type=color]{width:44px;height:32px;border:0;background:none}
 </head>
 <body>
 <script>/* carga desde o primeiro instante, antes de qualquer outro arquivo */
-(() => { const q = new URLSearchParams(location.search), c = q.get('criar'); if (!c && !(q.get('entrar') && q.get('sala'))) return; let m = 'porto'; if (c) try { m = JSON.parse(localStorage.getItem('as-set')).map || 'campo'; } catch (_) { m = 'campo'; } const d = document.createElement('div'); d.id = 'carga'; d.className = 'on'; d.style.transition = 'none'; d.style.backgroundImage = 'url(assets/mapas/' + String(m).replace(/\W/g, '') + '.webp)'; document.body.appendChild(d); setTimeout(() => { d.style.transition = ''; }, 300); })();</script>
+(() => { const q = new URLSearchParams(location.search), c = q.get('criar'); if ((q.get('sala') || '')[0] === '1') { location.replace('fronteira/online.html' + location.search); return; } if (!c && !(q.get('entrar') && q.get('sala'))) return; let m = 'porto'; if (c) try { m = JSON.parse(localStorage.getItem('as-set')).map || 'campo'; } catch (_) { m = 'campo'; } const d = document.createElement('div'); d.id = 'carga'; d.className = 'on'; d.style.transition = 'none'; d.style.backgroundImage = 'url(assets/mapas/' + String(m).replace(/\W/g, '') + '.webp)'; document.body.appendChild(d); setTimeout(() => { d.style.transition = ''; }, 300); })();</script>
 <div id="vig" style="position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse at center,transparent 58%,rgba(0,0,0,.36) 100%)"></div>
 <div class="vp hide" id="vp0"></div>
 <div id="score" class="hide"></div>

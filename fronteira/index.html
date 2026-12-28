@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1612">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="../icon-192.png">
+<link rel="apple-touch-icon" href="../icon-192.png">
+<title>Fronteira Norte</title>
+<link rel="preload" href="../assets/fontes/arena-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="ui.css">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--aco);overflow:hidden}
+.hide{display:none!important}
+#palco{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:pan-y;cursor:grab;opacity:0;transition:opacity .9s}#palco.on{opacity:1}#palco.pegou{cursor:grabbing}
+#reserva{position:fixed;inset:0;background:#1d2921 url(img/menu.webp) center/cover;transition:filter .35s}body:not([data-aba=jogar]) #reserva{filter:blur(9px) brightness(.72);inset:-24px}
+#veu{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 34% 62% at 96% 92%,rgba(12,19,15,.82),rgba(12,19,15,0)),linear-gradient(90deg,rgba(12,19,15,.9),rgba(12,19,15,.62) 30%,rgba(12,19,15,0) 52%),linear-gradient(0deg,rgba(12,19,15,.85),rgba(12,19,15,0) 22%),linear-gradient(180deg,rgba(12,19,15,.8),rgba(12,19,15,0) 18%);transition:background-color .3s}
+body.largo #veu{background-color:rgba(12,19,15,.35)}
+.logo svg,.ent .t svg{height:1.05em;width:auto;vertical-align:-.16em;margin-right:.3em}.trocaV{position:fixed;z-index:5;top:76px;right:clamp(14px,2.4vw,40px);text-decoration:none;display:flex;align-items:center;background:rgba(15,22,18,.72)!important;color:var(--giz)}.trocaV:hover{background:var(--giz)!important}body.largo .trocaV{top:auto;bottom:52px}
+.vcab{display:grid;grid-template-columns:1fr 1fr;gap:4px}.vcab button,.vfar button{border:0;background:rgba(15,22,18,.6);padding:11px 13px;text-align:left}.vcab button:hover,.vfar button:hover{background:rgba(238,242,241,.2)}.vcab b,.vfar b{display:block;font:700 18px/1.1 Arena,sans-serif}.vcab small,.vfar small{color:var(--nevoa);font-size:13px}.vcab .sel,.vfar .sel{background:var(--giz)!important;color:var(--aco)}.vcab .sel small,.vfar .sel small{color:#46524a}.vfar{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.vfar button{padding:0 0 9px}.vfar i{display:block;height:62px;background:center/cover;margin-bottom:8px}.vfar b,.vfar small{padding:0 9px;display:block}
+.logo{font:700 30px/1 Arena,sans-serif;letter-spacing:.01em;white-space:nowrap}
+
+/* ---- entrada ---- */
+#login{position:fixed;inset:0;overflow:auto;display:flex;align-items:center;padding:24px clamp(18px,6vw,96px)}
+.ent{width:min(400px,100%)}
+.ent .t{font-size:clamp(64px,11vh,108px);line-height:.86;margin-bottom:14px}
+.ent p{margin:0 0 20px;color:var(--nevoa)}
+.duas{display:flex;box-shadow:inset 0 0 0 1px var(--ln);margin-bottom:12px}.duas button{flex:1;border:0;background:none;padding:12px;font:700 18px Arena,sans-serif}.duas button.sel{background:var(--giz);color:var(--aco)}
+#login form{display:flex;flex-direction:column;gap:8px}#fCriar{display:flex;flex-direction:column;gap:8px}
+.uhint{font-size:13px;color:var(--nevoa)}
+.err{color:#ff9a8c;font-size:14px;min-height:20px}.ok{color:var(--verde)!important}
+#login .b1{width:100%}
+#guest{display:block;width:100%;margin-top:10px}
+
+/* ---- topo ---- */
+.topo{position:fixed;left:0;right:0;top:0;z-index:6;display:flex;align-items:center;gap:20px;height:68px;padding:env(safe-area-inset-top) clamp(14px,2.4vw,40px) 0}
+.nav{display:flex;align-items:center;gap:2px}.nav button{border:0;background:none;padding:11px 14px;font:700 21px/1 Arena,sans-serif;color:var(--nevoa)}.nav button:hover{color:var(--giz)}.nav button.sel{background:var(--giz);color:var(--aco)}.nav kbd{margin:0 6px}
+.topo .sp{flex:1}
+.chip{display:flex;align-items:center;gap:9px;font:700 18px/1 Arena,sans-serif;white-space:nowrap}
+#rkChip{flex-direction:column;align-items:stretch;gap:6px;min-width:118px}#rkChip .barra{height:3px}
+.me{display:flex;align-items:center;gap:10px;border:0;background:none;padding:4px;text-align:left}.me img{width:42px;height:42px;object-fit:cover;object-position:top;background:rgba(238,242,241,.12)}.me b{display:block;font:700 18px/1.1 Arena,sans-serif}.me small{color:var(--nevoa);font-size:13px}
+#friendsBtn{position:relative}.badge{background:var(--verm);color:#fff;font:700 13px/1 Arena,sans-serif;padding:3px 7px;margin-left:7px}
+
+/* ---- painéis ---- */
+.pane{position:fixed;z-index:3;top:68px;bottom:44px;left:clamp(14px,2.4vw,40px);width:min(430px,calc(100vw - 28px));display:none;overflow:auto;scrollbar-width:thin;scrollbar-color:rgba(238,242,241,.3) transparent;padding:10px 4px 14px 0}
+.pane.on{display:block;animation:entra .22s ease-out}@keyframes entra{from{opacity:0;transform:translateX(-14px)}}
+.pane.gde{width:min(860px,calc(100vw - 28px))}
+.pane h2{font-size:34px;margin-bottom:12px}.pane h3{font-size:22px;margin:22px 0 9px}
+/* jogar */
+.cartaz{position:relative;display:block;width:100%;border:0;padding:0;text-align:left;background:#000;height:clamp(140px,22vh,200px);overflow:hidden}
+.cartaz .foto{position:absolute;inset:0;background:center/cover;transition:transform .5s}.cartaz:hover .foto{transform:scale(1.04)}
+.cartaz::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(6,9,11,.86),rgba(6,9,11,0) 70%)}
+.cartaz span{position:absolute;z-index:1;left:16px;right:16px;bottom:13px}.cartaz b{display:block;font:700 34px/1 Arena,sans-serif}.cartaz small{font-size:14.5px;color:#d5dddf;display:block;margin-top:4px}
+#playBtn{width:100%;font-size:27px!important;min-height:58px;text-align:left}
+.grupos{display:flex;margin:14px 0 4px;gap:18px;box-shadow:inset 0 -1px 0 var(--ln)}.grupos button{border:0;background:none;padding:9px 0;font:700 18px/1 Arena,sans-serif;color:var(--nevoa)}.grupos button.sel{color:var(--giz);box-shadow:inset 0 -3px 0 var(--giz)}
+.modos{min-height:126px}.modos button{display:block;width:100%;border:0;background:none;text-align:left;padding:9px 12px;font:700 22px/1.05 Arena,sans-serif}.modos button:hover{background:rgba(238,242,241,.1)}.modos button.sel{background:var(--giz);color:var(--aco)}.modos button small{display:none;font:500 13.5px/1.35 Saira,sans-serif;margin-top:3px}.modos button.sel small{display:block}
+.mapas{display:flex;gap:6px;overflow-x:auto;padding:12px 0 8px;scrollbar-width:thin;scrollbar-color:rgba(238,242,241,.3) transparent}.mapas button{position:relative;flex:0 0 112px;height:66px;border:0;padding:0;background:center/cover;filter:brightness(.72)}.mapas button::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(6,9,11,.8),rgba(6,9,11,0) 60%)}.mapas button:hover,.mapas button.sel{filter:none}.mapas button.sel{box-shadow:0 0 0 3px var(--giz) inset}.mapas button.sel::after{box-shadow:inset 0 0 0 3px var(--giz)}.mapas b{position:absolute;z-index:1;left:8px;bottom:6px;font:700 15px/1 Arena,sans-serif}
+.join{display:flex;gap:8px;margin-top:8px}.join .cx{flex:1;min-width:0;text-transform:uppercase;font:700 21px Arena,sans-serif;letter-spacing:.14em}.join .cx::placeholder{letter-spacing:.01em;text-transform:none;font-size:18px}
+/* placa do operador e missões */
+#placa{position:fixed;z-index:2;right:clamp(14px,2.4vw,40px);bottom:58px;width:300px;pointer-events:none}
+#placa{text-shadow:0 1px 10px rgba(12,19,15,.8),0 0 3px rgba(12,19,15,.7)}#placa .t{font-size:46px;overflow-wrap:anywhere}#placa p{margin:4px 0 0;color:var(--nevoa)}
+#placa .miss{pointer-events:auto;margin-top:16px;background:rgba(12,19,15,.62);padding:12px 14px}
+.miss .cab{display:flex;gap:16px;margin-bottom:6px}.miss .cab button{border:0;background:none;padding:4px 0;font:700 17px/1 Arena,sans-serif;color:var(--nevoa)}.miss .cab button.sel{color:var(--giz);box-shadow:0 2px 0 var(--giz)}
+.mi{padding:7px 0;font-size:14px}.mi div{display:flex;justify-content:space-between;gap:10px}.mi b{font:700 16px/1.2 Arena,sans-serif;color:var(--giz)}.mi .barra{margin-top:5px;display:block}.mi.ok{opacity:.6}
+/* soldado */
+.chars{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.ch{position:relative;border:0;padding:0;background:rgba(238,242,241,.08);text-align:left;overflow:hidden}.ch img{width:100%;aspect-ratio:1/1.05;object-fit:cover;object-position:top;display:block}.ch span{display:block;padding:7px 9px 8px}.ch b{display:block;font:700 19px/1 Arena,sans-serif}.ch small{font-size:12.5px;color:var(--nevoa)}
+.ch:hover{background:rgba(238,242,241,.2)}.ch.sel{background:var(--giz);color:var(--aco)}.ch.sel small{color:#4a565c}
+#opBox{margin-top:18px}
+/* arsenal */
+.seg{display:flex;gap:2px}.seg button{flex:1 1 auto;border:0;background:rgba(238,242,241,.08);padding:12px 8px;font:700 18px/1 Arena,sans-serif;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.seg button:hover{background:rgba(238,242,241,.18)}.seg button.sel{background:var(--giz);color:var(--aco)}
+#aUsar{white-space:nowrap}.linha{display:flex;gap:8px;align-items:center;margin:10px 0}
+.lst{display:flex;flex-direction:column;gap:2px;margin-top:10px}.lst button{display:flex;justify-content:space-between;align-items:center;gap:10px;border:0;background:rgba(12,19,15,.45);padding:11px 13px;font:700 20px/1.05 Arena,sans-serif;text-align:left}.lst button:hover{background:rgba(238,242,241,.16)}.lst button.sel{background:var(--giz);color:var(--aco)}.lst small{font:500 13.5px/1.3 Saira,sans-serif;opacity:.8}.lst button.trc{color:var(--nevoa)}.lst button.col{flex-direction:column;align-items:flex-start;gap:3px}
+#banca{position:fixed;z-index:3;right:clamp(14px,2.4vw,40px);bottom:56px;left:calc(clamp(14px,2.4vw,40px) + 460px);display:none}
+body[data-aba=arsenal] #banca{display:block}
+#banca .nomeA{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:14px}#banca .nomeA .t{font-size:54px}#banca .nums{width:270px}
+.nb{display:grid;grid-template-columns:92px 1fr;gap:10px;align-items:center;font-size:13.5px;margin:4px 0;color:var(--nevoa)}.nb .barra{position:relative;height:5px}.nb .barra u{position:absolute;top:0;bottom:0;background:var(--verde)}.nb .barra u.dn{background:var(--verm)}
+.pecas{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}.pecas>button{border:0;background:rgba(12,19,15,.66);text-align:left;padding:9px 11px;min-height:58px}.pecas>button:hover{background:rgba(238,242,241,.18)}.pecas>button.sel{background:var(--giz);color:var(--aco)}.pecas small{display:block;font-size:12.5px;opacity:.75}.pecas b{font:700 17px/1.1 Arena,sans-serif}
+.escolhas{display:flex;flex-wrap:wrap;gap:3px;margin-bottom:8px;min-height:42px}.escolhas button{border:0;background:rgba(12,19,15,.78);padding:11px 13px;font:700 17px/1 Arena,sans-serif;display:flex;align-items:center;gap:8px}.escolhas button:hover{background:rgba(238,242,241,.2)}.escolhas button.sel{background:var(--giz);color:var(--aco)}.escolhas button.trc{color:var(--nevoa)}.sw{width:16px;height:16px;display:inline-block;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+.xprev{height:150px;display:grid;place-items:center;background:linear-gradient(#7d8d94 50%,#5e5a52 50%);margin:12px 0}.xprev svg{overflow:visible}
+.fld{display:grid;grid-template-columns:110px 1fr;align-items:center;margin:9px 0}.fld input[type=range]{width:100%;accent-color:var(--giz)}
+/* passe, ranking */
+.passHead{display:flex;align-items:center;gap:18px;margin-bottom:16px}.passHead b{font:700 30px/1 Arena,sans-serif;display:block}.passHead small{color:var(--nevoa)}.passHead .barra{flex:1;height:8px}
+.passTrack{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:4px}
+.pl{background:rgba(12,19,15,.6);padding:9px 10px;min-height:104px;font-size:13.5px}.pl u{display:block;text-decoration:none;font:700 15px Arena,sans-serif;color:var(--nevoa)}.pl span{display:block;font-size:25px;margin:4px 0}.pl i{display:block;width:26px;height:26px;margin:7px 0}.pl.ok{background:rgba(111,211,106,.2)}.pl.next{box-shadow:inset 0 0 0 2px var(--giz)}
+.kits{display:flex;flex-wrap:wrap;gap:3px}.kit{border:0;background:rgba(238,242,241,.08);padding:11px 14px;font:700 17px/1 Arena,sans-serif}.kit.sel{background:var(--giz);color:var(--aco)}
+table.rank{width:100%;border-collapse:collapse;background:rgba(12,19,15,.6)}table.rank td,table.rank th{padding:10px 13px;text-align:left;box-shadow:inset 0 -1px 0 var(--ln)}table.rank th{font:700 16px Arena,sans-serif;color:var(--nevoa)}table.rank td{font-variant-numeric:tabular-nums}table.rank td b{font:700 19px Arena,sans-serif}table.rank tr.me td{background:var(--giz);color:var(--aco)}.pos{font:700 21px Arena,sans-serif!important;width:52px}
+.empty{color:var(--nevoa);font-size:14px;padding:6px 0}
+/* amigos */
+.side{position:fixed;z-index:12;right:0;top:0;bottom:0;width:min(370px,100vw);background:rgba(15,22,18,.97);padding:18px;overflow:auto;transform:translateX(102%);visibility:hidden;transition:transform .22s ease-out,visibility 0s .22s;display:flex;flex-direction:column;gap:10px}.side.open{transform:none;visibility:visible;transition:transform .22s ease-out}
+.side .cab{display:flex;justify-content:space-between;align-items:center}.side h2{font-size:32px}.side h3{font-size:18px;margin:12px 0 4px;color:var(--nevoa)}
+.add{display:flex;gap:6px}.fr{display:flex;align-items:center;gap:10px;padding:8px 0;box-shadow:inset 0 -1px 0 var(--ln)}
+.av{width:38px;height:38px;background:rgba(238,242,241,.12);display:grid;place-items:center;font:700 19px Arena,sans-serif;flex:none;box-shadow:inset 0 -3px 0 #66727a}.av.on{box-shadow:inset 0 -3px 0 var(--verde)}.av.game{box-shadow:inset 0 -3px 0 var(--ambar)}
+.nm{flex:1;min-width:0}.nm b{display:block;font:700 18px/1.1 Arena,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nm small{color:var(--nevoa);font-size:13px}.acts{display:flex;gap:4px}
+/* rodapé */
+.rodape{position:fixed;z-index:4;left:0;right:0;bottom:0;height:44px;display:flex;align-items:center;gap:22px;padding:0 clamp(14px,2.4vw,40px);font-size:14px;color:var(--nevoa)}.rodape kbd{margin-right:7px}.rodape button{border:0;background:none;color:var(--nevoa);font-size:14px;padding:8px 0}.rodape button:hover{color:var(--giz)}.rodape .sp{flex:1}
+.modal{position:fixed;inset:0;z-index:30;background:rgba(6,9,11,.78);display:none;align-items:center;justify-content:center;padding:16px}.modal.on{display:flex}.modal .card{width:min(420px,100%);background:var(--aco);padding:22px;box-shadow:inset 0 0 0 1px var(--ln)}.modal h2{font-size:30px}.modal .pilha{display:flex;flex-direction:column;gap:8px}
+@media (max-height:800px) and (min-width:861px){.modos button{padding:6px 12px;font-size:20px}.modos{min-height:0}.cartaz{height:118px}.grupos{margin:9px 0 3px}.mapas button{height:56px}.mapas{padding:8px 0 5px}}
+.toast{position:fixed;left:50%;bottom:62px;transform:translateX(-50%);background:var(--giz);color:var(--aco);padding:12px 18px;z-index:50;font:500 15px/1.4 Saira,sans-serif;max-width:92vw}
+#fecha{display:none}
+@media (max-width:1180px){.nav kbd{display:none}#rkChip{display:none}.nav button{padding:11px 10px;font-size:19px}#banca .nomeA .t{font-size:40px}#banca .nums{width:220px}#placa{width:250px}}
+/* celular em pé: operador em cima, menu na metade de baixo */
+@media (max-width:860px){
+  #veu{background:linear-gradient(0deg,rgba(12,19,15,.96) 46%,rgba(12,19,15,.1) 66%),linear-gradient(180deg,rgba(12,19,15,.7),rgba(12,19,15,0) 16%)}
+  .vfar{grid-template-columns:1fr 1fr}.trocaV,body.largo .trocaV{top:62px;bottom:auto}body.largo .trocaV{display:none}.topo{gap:10px;height:56px}.logo{font-size:24px}.me div{display:none}.me img{width:36px;height:36px}.chip{font-size:16px}
+  .nav{position:fixed;left:0;right:0;bottom:0;height:calc(54px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:var(--aco);z-index:9;gap:0}.nav button{flex:1;height:54px;padding:0 2px;font-size:17px}
+  .pane,.pane.gde{top:40vh;bottom:calc(54px + env(safe-area-inset-bottom));left:14px;right:14px;width:auto}
+  .pane.gde{top:56px}body.largo #veu{background-color:rgba(12,19,15,.8)}
+  .rodape,#placa .miss,#stUser{display:none!important}#aSlots button{font-size:15.5px;padding:12px 5px}#placa{left:14px;right:auto;bottom:61vh;width:60vw}#placa .t{font-size:32px}
+  .cartaz{height:92px}.cartaz b{font-size:26px}.toast{bottom:70px}
+  .ent .t{font-size:54px;margin-bottom:8px}#login{align-items:flex-end;padding-bottom:26px}#aPecas .pecas{grid-template-columns:repeat(3,1fr)}
+  #banca{left:14px;right:14px;top:58px;bottom:auto}#banca .nomeA .t{font-size:28px}#banca .nums{display:none}#banca .nomeA{margin:0}#banca .escolhas,#banca .pecas{display:none}
+  body:not([data-aba=jogar]) #placa{display:none}
+}
+/* celular deitado */
+@media (max-height:480px) and (min-width:560px){
+  .trocaV,body.largo .trocaV{top:50px;bottom:auto}body.largo .trocaV{display:none}.topo{height:46px}.logo{font-size:21px}.nav{position:static;height:auto;background:none;padding:0}.nav button{height:auto;flex:none;padding:8px 9px;font-size:16px}.me img{width:30px;height:30px}.chip{font-size:15px}.me div{display:none}
+  .pane,.pane.gde{top:46px;bottom:0;left:14px;right:auto;width:min(400px,54vw)}.pane.gde{width:calc(100vw - 28px)}.rodape{display:none}#placa{right:14px;left:auto;bottom:12px;width:220px}#placa .miss{display:none}#placa .t{font-size:28px}
+  #veu{background:linear-gradient(90deg,rgba(12,19,15,.92),rgba(12,19,15,.6) 45%,rgba(12,19,15,0) 64%)}
+  .cartaz{height:90px}.cartaz b{font-size:26px}#aPecas .pecas{grid-template-columns:repeat(3,1fr)}#banca{top:auto;bottom:10px;left:58vw;right:14px}.ent .t{font-size:46px}
+}
+</style>
+</head>
+<body class="ui" data-aba="jogar">
+<div id="reserva"></div><canvas id="palco" aria-hidden="true"></canvas><div id="veu"></div>
+
+<a class="b2 sm trocaV" id="trocaV" href="../index.html" title="Voltar para o Arena Split, a versão atual do jogo">Trocar versão</a>
+
+<!-- entrada -->
+<section id="login" class="hide">
+  <div class="ent">
+    <h1 class="t"><svg viewBox="0 0 184 210" aria-hidden="true"><path fill="#f4cf1f" d="M92 0l50 118-50-26-50 26Z"/><path fill="#f4cf1f" d="M82 108l10-5 10 5v102H82Z"/><path fill="currentColor" d="M0 146h64v18H0ZM120 146h64v18h-64Z"/></svg>Fronteira Norte</h1>
+    <p>A conta guarda castanhas, armas, patente e amigos em qualquer aparelho.</p>
+    <div class="duas tabs"><button data-t="entrar" class="sel">Entrar</button><button data-t="criar">Criar conta</button></div>
+    <form id="lgF" autocomplete="on" onsubmit="return false">
+      <div id="fCriar" class="hide">
+        <input class="cx" id="fNome" maxlength="16" placeholder="Nome no jogo" aria-label="Nome no jogo">
+        <input class="cx" id="fUser" maxlength="16" placeholder="@usuário" aria-label="Usuário" autocapitalize="none" autocomplete="username">
+        <div class="uhint" id="fUserH">3 a 16 letras, números ou _. É assim que os amigos te acham.</div>
+      </div>
+      <input class="cx" id="fEmail" type="email" placeholder="E-mail" aria-label="E-mail" autocomplete="email">
+      <input class="cx" id="fSenha" type="password" placeholder="Senha (mínimo 6)" aria-label="Senha" autocomplete="current-password">
+      <div class="err" id="fErr" role="alert"></div>
+      <button class="b1" id="fGo">Entrar</button>
+    </form>
+    <button class="b2" id="guest">Jogar como convidado</button>
+  </div>
+</section>
+
+<!-- hub -->
+<section id="hub" class="hide">
+  <header class="topo">
+    <div class="logo"><svg viewBox="0 0 184 210" aria-hidden="true"><path fill="#f4cf1f" d="M92 0l50 118-50-26-50 26Z"/><path fill="#f4cf1f" d="M82 108l10-5 10 5v102H82Z"/><path fill="currentColor" d="M0 146h64v18H0ZM120 146h64v18h-64Z"/></svg>Fronteira Norte</div>
+    <nav class="nav"><kbd class="k soPC">Q</kbd><button data-p="jogar" class="sel">Jogar</button><button data-p="soldado">Vestiário</button><button data-p="arsenal">Arsenal</button><button data-p="passe">Passe</button><button data-p="loja">Loja</button><button data-p="ranking">Ranking</button><kbd class="k soPC">E</kbd></nav>
+    <div class="sp"></div>
+    <div class="chip" id="cash" title="Suas castanhas">🌰 0</div>
+    <div class="chip" id="rkChip"><span id="rkNome"></span><span class="barra"><i id="rkBar"></i></span></div>
+    <button class="b2 sm" id="friendsBtn">Amigos<span class="badge hide" id="frBadge">0</span></button>
+    <button class="me" id="meBtn"><img id="meImg" src="retratos/rainha.webp" alt=""><div><b id="meNome">Soldado</b><small id="meUser">convidado</small></div></button>
+  </header>
+
+  <div class="pane on" id="p-jogar">
+    <button class="cartaz" id="cartaz" aria-label="Trocar mapa"><div class="foto" id="czFoto"></div><span><b id="czModo"></b><small id="czMapa"></small></span></button>
+    <button class="b1" id="playBtn">Criar sala</button>
+    <div class="grupos" id="grupos"></div>
+    <div class="modos" id="modos"></div>
+    <div class="mapas" id="mapas"></div>
+    <div class="join"><input class="cx" id="code" maxlength="5" placeholder="Código da sala" aria-label="Código da sala" autocomplete="off"><button class="b2" id="joinBtn">Entrar na sala</button></div>
+    <div class="err" id="joinErr" role="alert"></div>
+  </div>
+
+  <div class="pane" id="p-soldado">
+    <h2>Vestiário</h2>
+    <div class="chars" id="chars"></div>
+    <div id="vest"></div>
+    <div id="opBox"></div>
+  </div>
+
+  <div class="pane" id="p-arsenal"><div class="seg" id="aKits"></div><div class="linha"><input class="cx" id="aNome" maxlength="14" aria-label="Nome do kit"><button class="b2" id="aUsar">Usar este kit</button></div><div class="seg" id="aSlots"></div><div id="aCorpo"></div></div>
+  <div id="banca"><div class="nomeA"><div><div class="t" id="bNome"></div><div id="bInfo" class="empty" style="padding:6px 0 0"></div></div><div class="nums" id="bNums"></div></div><div class="escolhas" id="bEsc"></div><div class="pecas" id="bPecas"></div></div>
+
+  <div class="pane gde" id="p-passe">
+    <h2 id="passT">Passe</h2>
+    <div class="passHead"><div><b id="passLv">Nível 0</b><small id="passXp"></small></div><div class="barra"><i id="passBar"></i></div></div>
+    <div class="passTrack" id="passTrack"></div>
+    <p class="empty">O XP vem de cada partida, das missões do dia e dos desafios da semana. As recompensas caem sozinhas quando você sobe de nível. A temporada zera todo mês.</p>
+    <h3>Título</h3><div id="titulos" class="kits"></div>
+  </div>
+  <div class="pane gde" id="p-loja"><h2>Loja</h2><div id="loja"></div></div>
+  <div class="pane gde" id="p-ranking"><h2>Ranking por XP</h2><table class="rank"><thead><tr><th>#</th><th>Jogador</th><th>XP</th><th>Abates</th><th>Vitórias</th></tr></thead><tbody id="rankB"><tr><td colspan="5" class="empty">Carregando…</td></tr></tbody></table></div>
+
+  <div id="placa"><div class="t" id="stNome">Soldado</div><p id="stRank"></p><p id="stUser"></p>
+    <div class="miss"><div class="cab"><button class="sel" data-m="missList">Missões de hoje</button><button data-m="weekList">Da semana</button></div><div id="missList"></div><div id="weekList" class="hide"></div></div></div>
+
+  <footer class="rodape"><span class="soPC" id="dica1"><kbd class="k">Enter</kbd>Criar sala</span><span class="soPC"><kbd class="k">F</kbd>Amigos</span><span class="soPC" id="dica2">Arraste o soldado para girar</span><span class="sp"></span><button id="somBtn"></button></footer>
+
+  <aside class="side" id="side" aria-label="Amigos">
+    <div class="cab"><h2>Amigos</h2><div class="acts"><button class="b2 sm" id="linkBtn">Copiar meu link</button><button class="b2 sm" id="sideX" aria-label="Fechar">✕</button></div></div>
+    <div id="sideGuest" class="hide"><p class="empty">Entre na sua conta para adicionar amigos e receber convites.</p><button class="b1 sm" id="sideLogin">Entrar ou criar conta</button></div>
+    <div id="sideOk">
+      <div class="add"><input class="cx" id="addIn" placeholder="@usuário do amigo" aria-label="Usuário do amigo" autocapitalize="none"><button class="b2 sm" id="addBtn">Adicionar</button></div>
+      <div class="err" id="addMsg"></div>
+      <div id="convL"></div>
+      <h3>Pedidos <span id="pedN"></span></h3><div id="pedL"></div>
+      <h3>Online</h3><div id="onL"></div>
+      <h3>Offline</h3><div id="offL"></div>
+      <div id="envL"></div>
+    </div>
+  </aside>
+</section>
+
+<div class="modal" id="userM"><div class="card"><h2>Escolha seu @usuário</h2><p class="empty">É assim que os amigos te encontram e te convidam.</p><input class="cx" id="umIn" maxlength="16" placeholder="@usuário" aria-label="Usuário" autocapitalize="none"><div class="err" id="umErr"></div><div class="pilha"><button class="b1" id="umGo">Salvar</button></div></div></div>
+<div class="modal" id="meM"><div class="card"><h2>Minha conta</h2><p id="meInfo" class="empty"></p><div class="pilha"><button class="b2" id="meUser2">Trocar @usuário</button><button class="b2" id="meOut">Sair da conta</button><button class="b2" id="meClose">Fechar</button></div></div></div>
+
+<script>if (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window) document.body.classList.add('toca');</script>
+<script src="../config.js"></script>
+<script src="data.js"></script>
+<script src="../lib/supabase.min.js"></script>
+<script src="conta.js"></script>
+<script src="hub.js"></script>
+<script>
+/* o cenário 3D baixa depois do menu: os botões já funcionam antes dele */
+(async () => { try { for (const f of ['../lib/three.min.js', 'gfx-core.js', 'gfx-cine.js', 'gfx-armas.js', '../lib/meshopt_decoder.js', '../lib/GLTFLoader.js', 'gfx-perf.js', '../lib/SkeletonUtils.js', 'gfx-modelos.js', 'gfx-natureza.js', 'gfx-corpo.js', 'gfx-chapeu.js', 'chars.js', 'cena.js']) await new Promise((ok, no) => { const s = document.createElement('script'); s.src = f; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); const p = document.getElementById('palco'); CENA.aoAparecer = () => p.classList.add('on'); if (CENA.monta(p)) AS.hub.cena(); } catch (e) { console.warn('cenário do menu', e); } })();
+</script>
+</body>
+</html>

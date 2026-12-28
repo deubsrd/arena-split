@@ -1,0 +1,39 @@
+/* Arena Split v19 — base visual dos menus (hub e sala).
+   Regra da casa: invertido (giz sobre escuro) = o que está escolhido · âmbar = a ação principal da tela, uma só por tela. */
+@font-face{font-family:Arena;font-weight:500 600;font-display:swap;src:url(../assets/fontes/arena-600.woff2) format("woff2")}
+@font-face{font-family:Arena;font-weight:700 900;font-display:swap;src:url(../assets/fontes/arena-700.woff2) format("woff2")}
+@font-face{font-family:Saira;font-weight:100 900;font-display:swap;src:url(../assets/fontes/saira.woff2) format("woff2")}
+:root{--aco:#0f1612;--chapa:#1d2921;--giz:#eef2ea;--nevoa:#c3cdc2;--ambar:#f4cf1f;--azul:#4f9bff;--verm:#ff5a45;--verde:#6fd36a;--ln:rgba(238,242,241,.16);--vd:rgba(15,22,18,.72);--ylw:#f4cf1f;--sand:#d8cfb4;--ink:#eef2f1;--grn:#6fd36a;--red:#ff5a45;--pan:rgba(15,22,18,.72)}
+.ui,.ui button,.ui input,.ui select{font-family:Saira,system-ui,sans-serif}
+.ui{color:var(--giz);font-size:15px;line-height:1.4}
+.ui h1,.ui h2,.ui h3,.ui h4,.t{font-family:Arena,sans-serif;font-weight:700;line-height:1;margin:0;letter-spacing:.01em}
+.ui button{cursor:pointer;color:inherit}
+.ui :focus-visible{outline:2px solid var(--ambar);outline-offset:2px}
+.b1,.b2{border:0;font:700 22px/1 Arena,sans-serif!important;padding:15px 22px;min-height:52px;letter-spacing:.02em}
+.b1{background:var(--ambar);color:#1c1303!important}.b1:hover{background:#ffe04a}.b1:active{background:#dcb90f}
+.b2{background:rgba(238,242,241,.1);box-shadow:inset 0 0 0 1px var(--ln);font-size:18px!important;padding:12px 16px;min-height:44px}.b2:hover{background:var(--giz);color:var(--aco)!important}
+.b2.sm{font-size:15px!important;padding:7px 11px;min-height:34px}.b1.sm{font-size:16px!important;padding:8px 12px;min-height:34px}
+.ui button:disabled{opacity:.45;cursor:default}
+.cx{width:100%;min-height:46px;padding:10px 13px;border:0;box-shadow:inset 0 0 0 1px var(--ln);background:rgba(6,9,11,.7);color:var(--giz);font-size:16px;outline:none;border-radius:0}.cx:focus{box-shadow:inset 0 0 0 2px var(--ambar)}
+.cx::placeholder{color:rgba(238,242,241,.5)}
+kbd.k{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;font:700 13px/1 Arena,sans-serif;box-shadow:inset 0 0 0 1px rgba(238,242,241,.5);color:var(--giz);background:rgba(6,9,11,.5)}
+.barra{height:4px;background:rgba(238,242,241,.18);overflow:hidden}.barra i{display:block;height:100%;background:var(--giz)}.barra.ok i{background:var(--verde)}
+.toca .soPC{display:none!important}
+/* tela de carga: a mesma no hub e no jogo, para a troca de página não aparecer */
+#carga{position:fixed;inset:0;z-index:60;background:#0c130f center/cover no-repeat;display:flex;flex-direction:column;justify-content:flex-end;opacity:0;visibility:hidden;transition:opacity .28s,visibility 0s .28s;color:var(--giz);font-family:Saira,sans-serif}
+#carga.on{opacity:1;visibility:visible;transition:opacity .18s}
+#carga::before{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(8,12,14,.94),rgba(8,12,14,.12) 55%,rgba(8,12,14,.4))}
+#carga>div{position:relative;padding:0 clamp(18px,5vw,72px) clamp(22px,6vh,58px)}
+#carga .t{font-size:clamp(44px,9vw,104px)}#carga p{margin:6px 0 0;font-size:clamp(15px,1.7vw,20px);max-width:56ch}
+#carga .dica{color:var(--nevoa);font-size:15px;margin-top:18px}
+#carga .barra{margin-top:16px;height:3px}#carga .barra i{width:0;transition:width .5s;background:var(--ambar)}
+/* cartões que vêm de data.js (loja e operador), no traço dos menus */
+.ui .opCard{border:0;border-left:0;border-radius:0;background:none;padding:0;margin:0;max-width:none}
+.ui .opRole{font:700 17px Arena,sans-serif;letter-spacing:.02em}.ui .opRow{padding:9px 0;margin:0;box-shadow:inset 0 1px 0 var(--ln)}
+.ui .opRow b{font:700 17px Arena,sans-serif;letter-spacing:.01em}.ui .opRow em{font:500 13px Saira,sans-serif}.ui .opRow small{font-size:13.5px}
+.ui .shop{color:var(--giz)}.ui .shop .sw{border-radius:0}.ui .shop h4{color:var(--giz);font:700 22px Arena,sans-serif;margin:22px 0 8px;letter-spacing:.01em}
+.ui .shop .it{border-radius:0;background:rgba(12,19,15,.62);border:0;margin:0 0 2px}.ui .shop .buy{border-radius:0;font:700 17px Arena,sans-serif;background:var(--giz);color:var(--aco)}.ui .shop .buy.ok{background:none;color:var(--verde)}.ui .shop .buy:disabled:not(.ok){background:rgba(238,242,241,.18);color:var(--giz)}
+.ui .shop .saldo{border-radius:0}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01s!important;transition-duration:.01s!important}}
+
+.msr .vcab{display:grid;grid-template-columns:1fr 1fr;gap:4px}.msr .vfar{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.msr .vcab button,.msr .vfar button{border:0;background:rgba(238,242,234,.09);padding:9px 11px;text-align:left}.msr .vfar button{padding:0 0 8px}.msr .vfar i{display:block;height:46px;background:center/cover;margin-bottom:6px}.msr .vcab b,.msr .vfar b{display:block;font:700 16px/1.1 Arena,sans-serif}.msr .vfar b,.msr .vfar small{padding:0 8px;display:block}.msr .vcab .sel,.msr .vfar .sel{background:var(--giz);color:var(--aco)}

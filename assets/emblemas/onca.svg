@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 260 260">
+<defs><radialGradient id="g" gradientUnits="userSpaceOnUse" cx="100" cy="90" r="115"><stop offset="0" stop-color="#ffd36b"/><stop offset=".6" stop-color="#e09a2c"/><stop offset="1" stop-color="#a8641a"/></radialGradient>
+<g id="h">
+<path fill="url(#g)" stroke="#1b1207" stroke-width="6" stroke-linejoin="round" d="M100 34 C114 33 126 36 136 43 C140 27 158 18 171 28 C182 38 178 58 164 68 C173 84 175 99 170 112 C180 119 180 132 169 139 C163 154 152 164 140 174 C130 188 114 197 100 197"/>
+<path fill="#1b1207" d="M144 46 C147 35 159 30 166 36 C172 43 169 54 160 61 C156 55 151 50 144 46Z"/>
+<path fill="#f7ead0" d="M160 112 C168 122 166 134 156 140 C152 152 142 160 134 168 L128 150 C140 142 152 128 160 112Z"/>
+<path fill="#f7ead0" d="M108 74 C120 66 134 62 146 64 C140 70 124 76 112 84Z"/>
+<path fill="#1b1207" d="M108 96 C116 82 134 74 152 74 C150 90 136 102 118 103 C113 103 110 100 108 96Z"/>
+<path fill="#c9f05a" d="M116 95 C122 86 134 81 145 80 C142 90 132 97 121 98Z"/><ellipse cx="131" cy="89" rx="4" ry="7" fill="#1b1207"/>
+<path fill="#f7ead0" stroke="#1b1207" stroke-width="3" d="M100 128 C112 122 130 124 138 134 C142 146 134 156 122 157 C112 157 104 151 100 146Z"/>
+<path fill="#1b1207" d="M100 143 C106 154 122 160 134 153 C134 168 124 182 100 183Z"/>
+<path fill="#a3252a" d="M100 165 C110 164 118 168 121 172 C115 178 108 180 100 180Z"/>
+<path fill="#fffbee" d="M112 152 L125 156 L117 174Z M108 181 L118 178 L112 167Z"/>
+<path fill="#5a2418" stroke="#1b1207" stroke-width="3" d="M100 108 C110 107 119 110 121 115 C117 126 107 130 100 131Z"/>
+<g fill="#1b1207"><circle cx="116" cy="136" r="2.2"/><circle cx="124" cy="140" r="2.2"/><circle cx="127" cy="133" r="2.2"/>
+<path d="M104 42 l7 3 l-2 12 l-6 5Z M116 45 l10 4 l-4 9 l-8 2Z M131 51 l9 5 l-7 5 l-7 -1Z M103 68 l6 -3 l0 10 l-6 5Z M158 78 l8 9 l-3 8 l-8 -8Z M151 98 l13 1 l-6 9 l-10 -1Z M138 108 l9 3 l-5 9 l-9 -4Z M146 124 l8 -2 l-3 10 l-8 2Z M126 109 l6 0 l-1 7Z"/></g>
+</g></defs><path d="M130 7 L236 34 C246 120 226 200 130 253 C34 200 14 120 24 34Z" fill="#f4cf1f" stroke="#1b1207" stroke-width="8" stroke-linejoin="round"/><g transform="translate(40 24) scale(.9)"><use xlink:href="#h"/><use xlink:href="#h" transform="translate(200 0) scale(-1 1)"/></g></svg>
