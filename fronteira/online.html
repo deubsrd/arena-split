@@ -363,6 +363,8 @@ document.getElementById('menu').querySelector('#mHub').onclick = () => { locatio
 <script src="gfx-chapeu.js"></script>
 <script src="chars.js"></script>
 <script>document.body.classList.add(matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window ? 'touch' : 'pc');</script>
+<script>/* medidor de desempenho: ?perf=1 liga nesta aba, ?perf=0 desliga */
+(() => { let p = new URLSearchParams(location.search).get('perf'); try { if (p !== null) sessionStorage.setItem('fn-perf', p); else p = sessionStorage.getItem('fn-perf'); } catch (_) { } if (p === '1') document.write('<script src="medidor.js"><\/script>'); })();</script>
 <script src="game.js"></script>
 </body>
 </html>

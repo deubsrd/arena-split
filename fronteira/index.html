@@ -215,6 +215,8 @@ table.rank{width:100%;border-collapse:collapse;background:rgba(12,19,15,.6)}tabl
 <div class="modal" id="meM"><div class="card"><h2>Minha conta</h2><p id="meInfo" class="empty"></p><div class="pilha"><button class="b2" id="meUser2">Trocar @usuário</button><button class="b2" id="meOut">Sair da conta</button><button class="b2" id="meClose">Fechar</button></div></div></div>
 
 <script>if (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window) document.body.classList.add('toca');</script>
+<script>/* medidor de desempenho: ?perf=1 liga nesta aba, ?perf=0 desliga */
+(() => { let p = new URLSearchParams(location.search).get('perf'); try { if (p !== null) sessionStorage.setItem('fn-perf', p); else p = sessionStorage.getItem('fn-perf'); } catch (_) { } if (p === '1') document.documentElement.dataset.perf = 1; })();</script>
 <script src="../config.js"></script>
 <script src="data.js"></script>
 <script src="../lib/supabase.min.js"></script>

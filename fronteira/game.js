@@ -3371,7 +3371,8 @@ function batida() {
   try { if (simUlt && now - simUlt > Math.max(34, RELOGIO.ms * 2.5)) anfitriao(now, true); hostNet(now); } catch (e) { setTimeout(() => { throw e; }); }
 }
 try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 16)'], { type: 'text/javascript' }))); w.onmessage = batida; w.onerror = () => setInterval(batida, 16); } catch (_) { setInterval(batida, 16); }
-function frame(now) { FRAMES++;
+const MED = window.MEDIDOR || null;      // só existe com ?perf=1 (medidor.js)
+function frame(now) { FRAMES++; if (MED) MED.inicio(now);
   requestAnimationFrame(frame);
   const bruto = now - last, dt = Math.min(.05, bruto / 1000); last = now; const t = now / 1000;
   qualidade(bruto, now);
@@ -3436,7 +3437,7 @@ function frame(now) { FRAMES++;
   $('touch').classList.toggle('on', editing || (inMatch && TOUCH && !$('pause').classList.contains('on')));
   renderer.setViewport(0, 0, innerWidth, innerHeight); renderer.setScissor(0, 0, innerWidth, innerHeight);
   tracerFix(inMatch && me && me.active ? me : null); GFX.FX.quadro(dt, cam, FIRES, SMOKES, CFG.half, t);
-  postRender(cam, dt);
+  postRender(cam, dt); if (MED) MED.fim();
   msFrame(dt);
 }
 // ronco da moto mais próxima (um som só, contínuo)
@@ -4215,9 +4216,9 @@ function postPass(mat, target) { POST.quad.material = mat; renderer.setRenderTar
 function postRender(cam, dt) {
   const cine = !DEGRAU || DEGRAU.cine !== 0, me = H[ME], pr = renderer.getPixelRatio();
   GFX.CINE.ar(scene, cam, sun, hemi, performance.now() / 1000, innerHeight * pr, !renderer.capabilities.isWebGL2 || gfxApplied === 'baixo' ? 0 : POST.on ? (cine ? 1600 : 700) : cine ? 350 : 0);
-  if (!POST.on) { renderer.render(scene, cam); return; }
-  postSize(); GFX.CINE.reflexo(renderer, scene, cam, POST.w, POST.h, cine, gfxApplied === 'ultra' ? 1 : 2); POST.t += dt || 0; POST.mBright.uniforms.expo.value = POST.mFinal.uniforms.expo.value = GFX.exposure;
-  renderer.setRenderTarget(POST.rt); renderer.render(scene, cam);
+  if (!POST.on) { if (MED) MED.fase('cena'); renderer.render(scene, cam); return; }
+  postSize(); if (MED) MED.fase('reflexo'); GFX.CINE.reflexo(renderer, scene, cam, POST.w, POST.h, cine, gfxApplied === 'ultra' ? 1 : 2); POST.t += dt || 0; POST.mBright.uniforms.expo.value = POST.mFinal.uniforms.expo.value = GFX.exposure;
+  if (MED) MED.fase('cena'); renderer.setRenderTarget(POST.rt); renderer.render(scene, cam); if (MED) MED.fase('efeitos');
   let src = POST.rt.texture, sw = POST.w, sh = POST.h;
   POST.mips.forEach((m, k) => { const M = k ? POST.mDown : POST.mBright; M.uniforms.t.value = src; M.uniforms.px.value.set(1 / sw, 1 / sh); postPass(M, m); src = m.texture; sw = m.width; sh = m.height; });
   const F = POST.mFinal.uniforms;
@@ -5862,5 +5863,13 @@ if (AS.conta) AS.conta.aoConvite = c => { if (room && c.sala === room) return fa
   }
   if (sala && Q.get('entrar')) { querEntrar = true; $('code').value = sala; setTimeout(() => $('entrar').click(), 50); }
 })();
+if (MED) MED.liga({      // o que o medidor lê e mexe; mover o jogador só vale sozinho na sala
+  renderer, toque: TOUCH, estado: () => ({ mapa: MAPID, nivel: gfxApplied, degrau: ESCADA.indexOf(DEGRAU), w: renderer.domElement.width, h: renderer.domElement.height }),
+  trava(on) { window.__bancada = on; if (on) degrau(0); else if (CTL) { degrau(CTL.g); CTL.zera(3); } },
+  podeTestar(jaVai) { if (ROLE !== 'host' || state !== 'play') return 'comece uma partida sozinho primeiro.'; if (AG.some(a => a.active && !a.bot && a !== H[ME])) return 'tem outra pessoa na sala.'; return !H[ME].alive && !jaVai ? 'espere voltar à vida.' : ''; },
+  prepara() { const p = H[ME], B = AG.filter(a => a.bot && a.active); B.forEach(a => { a.active = false; a.body.visible = false; if (a.char) a.char.g.visible = false; if (a.blob) a.blob.visible = false; }); return { B, pos: p.pos.clone(), yaw: LOCAL.yaw, pitch: LOCAL.pitch, inv: p.inv, hp: p.hp, matchT, aqui: p.pos.clone() }; },
+  segura(v, c) { const p = H[ME], a = c || [v.aqui.x, v.aqui.y, v.aqui.z, v.yaw, v.pitch]; matchT = SET.time || CFG.time; p.pos.set(a[0], a[1], a[2]); p.vel.set(0, 0); p.vy = 0; p.shake = 0; p.hp = Math.max(p.hp, 100); p.inv = 5; LOCAL.yaw = p.yaw = p.inp.yaw = a[3]; LOCAL.pitch = p.pitch = p.inp.pitch = a[4]; },
+  devolve(v) { const p = H[ME]; v.B.forEach(a => { a.active = true; a.body.visible = true; if (a.char) a.char.g.visible = true; }); matchT = v.matchT; p.pos.copy(v.pos); LOCAL.yaw = v.yaw; LOCAL.pitch = v.pitch; p.inv = Math.max(0, v.inv); p.hp = v.hp; }
+});
 requestAnimationFrame(frame);
 })();
