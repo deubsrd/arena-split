@@ -198,10 +198,13 @@ const depois = f => new Promise((ok, no) => { FILA.push(() => Promise.resolve(f(
 let vez = Promise.resolve(); const umPorQuadro = f => (vez = vez.then(() => new Promise(ok => { const q = G.requestAnimationFrame && !G.document.hidden ? requestAnimationFrame : k => setTimeout(k, 16); q(() => { f(); ok(); }); })));
 // decodifica fora do quadro: senão a imagem é aberta no meio do desenho
 const pronta = t => t && t.image && t.image.decode ? t.image.decode().then(() => t, () => t) : t;
+// nitidez do chão visto de lado no médio: só os tipos de piso, 2 leituras no toque e 4 no PC. No baixo fica 1
+const PISO = { terra: 1, concreto_piso: 1, asfalto: 1 }, anisoLeve = t => LEVEL === 'medio' && PISO[t] ? Math.min(LEVE ? 2 : 4, ANISO) : 1;
+function pisoNitido() { if (HI) return; for (const t in PISO) { const a = TG[t] && TG[t].lo.a, n = anisoLeve(t); if (a && a.anisotropy !== n) { a.anisotropy = n; a.needsUpdate = true; } } }
 function loadTex(file, srgb) { return new Promise((ok, no) => LD.load(BASE + file, t => { t.wrapS = t.wrapT = T.RepeatWrapping; if (srgb) t.encoding = T.sRGBEncoding; t.anisotropy = HI ? ANISO : 1; ok(pronta(t)); }, undefined, no)); }
 // pede as texturas do tipo só quando um material dele vai mesmo ser desenhado; falhou = fica a cor média ou o desenho provisório
 function want(g) {
-  if (!g.st.lo) { g.st.lo = 1; loadIdx().then(() => { if (IDX[g.t]) return loadTex(g.t + '_a_m.webp', true).then(a => { g.lo = { a, n: null, r: null }; g.gen++; GFX.dirty = true; if (HI && g.hi.a) a.dispose(); }); }).catch(() => { }); }
+  if (!g.st.lo) { g.st.lo = 1; loadIdx().then(() => { if (IDX[g.t]) return loadTex(g.t + '_a_m.webp', true).then(a => { if (!HI) a.anisotropy = anisoLeve(g.t); g.lo = { a, n: null, r: null }; g.gen++; GFX.dirty = true; if (HI && g.hi.a) a.dispose(); }); }).catch(() => { }); }
   if (!HI || LEVE || g.st.hi) return; g.st.hi = 1;
   depois(() => loadIdx().then(() => { if (!HI) { g.st.hi = 0; return; } if (!IDX[g.t]) return;
     if (U.gMacT.value === grey && !want.mac) { want.mac = 1; loadTex('macro.webp').then(t => { U.gMacT.value = t; }).catch(() => { }); }
@@ -428,7 +431,7 @@ const GFX = G.GFX = {
   setLevel(q) {
     if (q === LEVEL && GEN) return; const was = HI; LEVEL = q; HI = q === 'alto' || q === 'ultra'; GEN++; if (!HI) assaTudo(); else for (const t in TG) if (TG[t].st.lo && !TG[t].st.hi) want(TG[t]);
     if (was !== HI) for (const t in TG) { const s = was ? TG[t].hi : TG[t].lo; for (const k in s) if (s[k]) s[k].dispose(); }      // tira da placa o conjunto que saiu de uso
-    if (cur) setTime(curK, true);
+    pisoNitido(); if (cur) setTime(curK, true);
   },
   /* céu, ambiente, exposição e neblina do mapa. E = env do mapa (posição do sol e distâncias) */
   env(id, E, OBS, RAMPS, half) {
@@ -459,6 +462,7 @@ const GFX = G.GFX = {
   // ao trocar de mapa: libera da placa as texturas de tipos que a cena nova não usa (voltam sozinhas se forem precisas)
   trim(scene) { const on = new Set(); scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { if (m.tg) on.add(m.tg); }); }); for (const t in TG) if (!on.has(TG[t])) [TG[t].hi, TG[t].lo].forEach(s => { for (const k in s) if (s[k]) s[k].dispose(); }); },
   // sombra de contato antiga dos cantos, agora fora da cor: só escurece a luz ambiente (atributo 'gocc', níveis leves)
-  occMat(m) { const c = m.clone(); c.occA = true; c.userData = { tile: m.userData.tile, noBump: m.userData.noBump }; return c; }
+  // clone() do three não leva onBeforeCompile: sem copiar, efeito próprio do material (verniz dos carros) sumia na malha parada
+  occMat(m) { const c = m.clone(); for (const k of ['onBeforeCompile', 'customProgramCacheKey']) if (Object.prototype.hasOwnProperty.call(m, k)) c[k] = m[k]; c.occA = true; c.userData = { tile: m.userData.tile, noBump: m.userData.noBump }; return c; }
 };
 })(typeof window !== 'undefined' ? window : globalThis);

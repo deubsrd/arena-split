@@ -513,7 +513,7 @@ function prop(kind, x, z, y0 = 0, ry = 0, opt) {
   else if (kind === 'pallet') { bx(1.2, .14, 1, M.plank); t = .14; }
   else if (kind === 'tire') { const m = cy(PGEO.tire, M.tire, .24); m.rotation.x = Math.PI / 2; t = .24; }
   else if (kind === 'sack') { bx(.6, .2, .36, M.sand); t = .2; }
-  if (t > .3) { const r = kind === 'drum' ? .3 : .25; OBS.push({ x0: x - r, x1: x + r, z0: z - r, z1: z + r, b: y0, t: y0 + t }); }
+  if (t > .3) { const r = kind === 'drum' ? .3 : .25; OBS.push({ x0: x - r, x1: x + r, z0: z - r, z1: z + r, b: y0, t: y0 + t, miudo: true }); }
 }
 const lightCap = () => LOWGFX ? 0 : 4;
 // mancha de luz no chão (barata: soma cor) e, se couber, uma luz de verdade
@@ -3409,7 +3409,7 @@ function frame(now) { FRAMES++; if (MED) MED.inicio(now);
   engineUpd();
   const pv = me && me.active && LOWGFX ? me.pos : null;
   PICK.forEach(k => { if (!k.active) return; if (pv) { const v = Math.abs(k.x - pv.x) + Math.abs(k.z - pv.z) < 45; k.mesh.visible = v; if (!v) return; } });
-  if (window.NAT) NAT.anima(t);
+  if (window.NAT) NAT.anima(t); skyMat.uniforms.t.value = t;      // nuvens andando
   if (window.CEN) CEN.marcas(scene, ROLE === 'client' && CLDROPS.length ? PICK.concat(CLDROPS) : PICK, PCOL);
   PADS.forEach(pd => { pd.t -= dt; pd.ring.position.y = .2 + Math.max(0, pd.t) * 1.5 + Math.sin(t * 5) * .04; });
   ZIPS.forEach(z => { z.tag.position.y = z.a.y - .9 + Math.sin(t * 4) * .08; z.tag.rotation.y = t * 2; });
@@ -4179,6 +4179,7 @@ POST.mAO = pmat(`uniform sampler2D tDepth; uniform mat4 invProj; uniform vec2 ps
     gl_FragColor = vec4(vec3(ao), 1.); }`, { tDepth: { value: null }, invProj: { value: new THREE.Matrix4() }, pscale: { value: new THREE.Vector2() }, seed: { value: 0 } });
 POST.mFinal = pmat(`uniform sampler2D t, b0, b1, b2, b3, b4, tAO; uniform vec2 px, apx; uniform sampler2D tVol; uniform vec2 vpx; uniform float useVol; uniform float bloom, expo, useAO, sat, time, night, corporal; varying vec2 vUv0;
   ${GFX.CINE.BORRAO}
+  ${GFX.CINE.AMPLIA}
   ${GFX.CURVE}
   void main(){
     vec2 cq = vUv0 - .5, vUv = .5 + cq * (1. + corporal * .34 * dot(cq, cq)) / (1. + corporal * .17);      // lente aberta: o centro (mira) não sai do lugar
@@ -4190,15 +4191,14 @@ POST.mFinal = pmat(`uniform sampler2D t, b0, b1, b2, b3, b4, tAO; uniform vec2 p
         + texture2D(tAO, vUv + apx * vec2(1.5, 0.)).r + texture2D(tAO, vUv + apx * vec2(-1.5, 0.)).r + texture2D(tAO, vUv + apx * vec2(0., 1.5)).r + texture2D(tAO, vUv + apx * vec2(0., -1.5)).r) * .125;
       float lit = smoothstep(.12, .9, dot(c, vec3(.2126, .7152, .0722)) * expo);  // onde bate sol a oclusão quase não pesa
       c *= mix(mix(.42, .8, lit), 1., ao); }
-    if (useVol > .5) c += (texture2D(tVol, vUv + vpx * vec2(.9, .4)).rgb + texture2D(tVol, vUv + vpx * vec2(-.4, .9)).rgb + texture2D(tVol, vUv + vpx * vec2(-.9, -.4)).rgb + texture2D(tVol, vUv + vpx * vec2(.4, -.9)).rgb
-        + texture2D(tVol, vUv + vpx * vec2(2.1, -.6)).rgb + texture2D(tVol, vUv + vpx * vec2(.6, 2.1)).rgb + texture2D(tVol, vUv + vpx * vec2(-2.1, .6)).rgb + texture2D(tVol, vUv + vpx * vec2(-.6, -2.1)).rgb) * .125;      // luz no ar
+    if (useVol > .5) c += luzAr(tVol, vUv, vpx);      // luz no ar
     vec3 b = texture2D(b0, vUv).rgb * .22 + texture2D(b1, vUv).rgb * .26 + texture2D(b2, vUv).rgb * .24 + texture2D(b3, vUv).rgb * .18 + texture2D(b4, vUv).rgb * .1;
     c = gfxCurve(c * expo + b * bloom);                                           // única curva do quadro, a mesma dos níveis sem pós
     c *= 1. - dot(cq, cq) * .5; c *= 1. - corporal * smoothstep(.16, .52, dot(cq, cq)) * .85;                                  // vinheta
     c = mix(c * 12.92, 1.055 * pow(max(c, vec3(1e-5)), vec3(1. / 2.4)) - .055, step(.0031308, c));
     c += (fract(sin(dot(gl_FragCoord.xy + time, vec2(12.9898, 78.233))) * 43758.5453) - .5) * .016; // grão: tira faixas do degradê
     gl_FragColor = vec4(c, 1.); }`, { t: { value: null }, b0: { value: null }, b1: { value: null }, b2: { value: null }, b3: { value: null }, b4: { value: null }, tAO: { value: null }, px: { value: new THREE.Vector2() }, apx: { value: new THREE.Vector2() },
-  tVol: { value: null }, vpx: { value: new THREE.Vector2() }, useVol: { value: 0 }, ...GFX.CINE.uBorrao,
+  tVol: { value: null }, vpx: { value: new THREE.Vector2() }, useVol: { value: 0 }, ...GFX.CINE.uBorrao, ...GFX.CINE.uAmplia,
   corporal: { value: 0 }, bloom: { value: .16 }, expo: { value: 1 }, useAO: { value: 0 }, sat: { value: 1 }, time: { value: 0 }, night: { value: 0 } });
 POST.mFinal.vertexShader = POST.mFinal.vertexShader.replace(/vUv/g, 'vUv0');
 function postFree() { if (POST.rt) { POST.rt.depthTexture && POST.rt.depthTexture.dispose(); POST.rt.dispose(); POST.rt = null; } POST.mips.forEach(m => m.dispose()); POST.mips.length = 0; if (POST.aoRT) { POST.aoRT.dispose(); POST.aoRT = null; } if (POST.volRT) { POST.volRT.dispose(); POST.volRT = null; } POST.w = 0; }
@@ -4536,7 +4536,8 @@ function buildTrincheira() {
   // neve caindo na metade norte
   const sp = new Float32Array(1400 * 3); for (let i = 0; i < 1400; i++) { sp[i * 3] = R(-H, H); sp[i * 3 + 1] = R(0, 20); sp[i * 3 + 2] = R(-H, 4); }
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(sp, 3));
-  SNOW = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: .07, transparent: true, opacity: .85, depthWrite: false })); SNOW.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.a *= 1. - smoothstep( .15, .5, length( gl_PointCoord - .5 ) );'); };      // floco redondo e macio, não quadrado SNOW.frustumCulled = false; MAPG.add(SNOW);
+  SNOW = new THREE.Points(sg, new THREE.PointsMaterial({ color: 0xffffff, size: .07, transparent: true, opacity: .85, depthWrite: false })); SNOW.material.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.a *= 1. - smoothstep( .15, .5, length( gl_PointCoord - .5 ) );'); };      // floco redondo e macio, não quadrado
+  SNOW.frustumCulled = false; MAPG.add(SNOW);
 }
 
 /* ================= modos com objetivo: CAPTURA DE BANDEIRA e CONQUISTA ================= */
@@ -5546,7 +5547,7 @@ function loadMap(id) {
   if (window.NAT) {      // sujeira, pedrisco, capim, manchas e poças: só visual
     const B = OBS.slice(), beira = []; WATERS.forEach(([x0, z0, x1, z1]) => { for (let z = z0 + 1; z < z1 - 1; z += .55) [x0 - .5, x1 + .5].forEach((x, i) => { const h = hash2(z, x); if (h < .6) beira.push([x + (h - .3) * (i ? 1.6 : -1.6), z]); }); });
     const naAgua = (x, z, r) => WATERS.some(w => x > w[0] - r - .3 && x < w[2] + r + .3 && z > w[1] && z < w[3]);
-    NAT.chao({ OBS: B, H: CFG.half, mapa: id, nivel: gfxApplied || (LOWGFX ? 'medio' : 'alto'), beira, aguas: WATERS, livre: (x, z, r) => !naAgua(x, z, r) && !B.some(o => o.b < .5 && x > o.x0 - r && x < o.x1 + r && z > o.z0 - r && z < o.z1 + r) && !RAMPS.some(q => x > q.x0 - r && x < q.x1 + r && z > q.z0 - r && z < q.z1 + r) }).forEach(m => MAPG.add(m));
+    NAT.chao({ OBS: B, H: CFG.half, mapa: id, nivel: gfxApplied || (LOWGFX ? 'medio' : 'alto'), beira, aguas: WATERS, livre: (x, z, r, semMiudo) => !naAgua(x, z, r) && !B.some(o => o.b < .5 && !(semMiudo && o.miudo) && x > o.x0 - r && x < o.x1 + r && z > o.z0 - r && z < o.z1 + r) && !RAMPS.some(q => x > q.x0 - r && x < q.x1 + r && z > q.z0 - r && z < q.z1 + r) }).forEach(m => MAPG.add(m));
   }
   D.picks(); BASEPICK = PICK.length;
   buildHorses(D.horses, D.motos);

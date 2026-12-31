@@ -2,7 +2,8 @@
      verniz(mat)    segunda camada lisa sobre a pintura (carros, motos): reflexo nítido do céu e do sol por cima da cor
      espelha(mat)   material de água/poça passa a ler o reflexo planar; superficie({...}) diz onde há espelho no mapa
      reflexo(...)   desenha a cena espelhada no plano mais próximo (só em alto/ultra, com superfície à vista)
-     volume(...)    luz volumétrica: marcha pelo ar lendo o mapa de sombra do sol e, fora dele, a grade de oclusão
+     volume(...)    luz volumétrica: marcha pelo ar lendo o mapa de sombra do sol e, fora dele, a grade de oclusão; o alfa leva a distância
+     AMPLIA         soma a luz do ar (1/3 da resolução) no passe final só com amostras da mesma distância: a claridade do céu não vaza na folha
      borrao(...)    matriz do quadro anterior para o desfoque de movimento da câmera (o desfoque roda no passe final)
      ar(...)        partículas do ar (poeira, folhas, cinza) calculadas inteiras na placa de vídeo
    Tudo é visual: nada muda colisão, regra ou rede. DEGRAU.cine (gfx-perf.js) desliga o que é caro quando o aparelho não acompanha. */
@@ -101,8 +102,17 @@ C.mVol = new T.ShaderMaterial({ depthTest: false, depthWrite: false, vertexShade
     float d = texture2D(tDepth, vUv).x; vec4 w = invVP * vec4(vUv * 2. - 1., d * 2. - 1., 1.); vec3 v = w.xyz / w.w - olho; float L = length(v); v /= L; L = min(L, 46.);
     float mu = dot(v, solD), f = (1. - g * g) / (12.566 * pow(1. + g * g - 2. * g * mu, 1.5)), dt = L / 14., t = dt * ign(gl_FragCoord.xy + tempo), s = 0.;
     for (int i = 0; i < 14; i++) { vec3 p = olho + v * t; s += sol(p) * exp(-max(p.y, 0.) * .07) * exp(-t * dens); t += dt; }
-    gl_FragColor = vec4(solC * (s * dt * dens * f * 3.1416), 1.); }`,
+    gl_FragColor = vec4(solC * (s * dt * dens * f * 3.1416), L); }`,
   uniforms: { gOccT: U.gOccT, gOccO: U.gOccO, gOccS: U.gOccS, tDepth: { value: null }, tSom: { value: null }, invVP: { value: new T.Matrix4() }, somM: { value: new T.Matrix4() }, olho: { value: new V3() }, solD: { value: new V3() }, solC: { value: new T.Color() }, dens: { value: .01 }, g: { value: .6 }, temSom: { value: 0 }, tempo: { value: 0 } } });
+C.AMPLIA = `
+  uniform mat4 invVP; uniform vec3 olho;
+  vec3 luzAr(sampler2D tv, vec2 uv, vec2 p){
+    vec4 w = invVP * vec4(uv * 2. - 1., texture2D(tDepth, uv).x * 2. - 1., 1.); float L = min(length(w.xyz / w.w - olho), 46.), k = 1. / (.02 + .01 * L * L), sw = 0., md = 1e9; vec3 s = vec3(0.), mc = vec3(0.);
+    vec2 a = vec2(.9, .4), b = vec2(2.1, -.6);
+    for (int i = 0; i < 8; i++) { vec2 o = i < 4 ? a : b; vec4 q = texture2D(tv, uv + o * p); float d = abs(q.a - L), e = exp(-d * d * k); s += q.rgb * e; sw += e; if (d < md) { md = d; mc = q.rgb; }
+      if (i < 4) a = vec2(-a.y, a.x); else b = vec2(-b.y, b.x); }
+    return sw > .05 ? s / sw : mc; }`;
+C.uAmplia = { invVP: C.mVol.uniforms.invVP, olho: C.mVol.uniforms.olho };
 C.mapa = id => { const a = AR_MAPA[id] || [.005, .55]; C.mVol.uniforms.dens.value = a[0]; C.mVol.uniforms.g.value = a[1]; TIPO = id === 'selva' ? 1 : id === 'trincheira' ? 2 : 0; };
 C.volume = (sun, cam, depth, t) => {      // prepara; quem chama desenha com postPass
   const u = C.mVol.uniforms, s = sun.shadow; u.tDepth.value = depth; u.invVP.value.multiplyMatrices(cam.matrixWorld, cam.projectionMatrixInverse); u.olho.value.setFromMatrixPosition(cam.matrixWorld);
